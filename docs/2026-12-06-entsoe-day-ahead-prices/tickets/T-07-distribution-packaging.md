@@ -28,7 +28,7 @@ Inspect installed/distributable structure; validate JSON/YAML and image
 format/dimensions with existing tooling; run available hassfest/HACS packaging
 validators. If private access prevents HACS validation, record the unavailable
 check and exact owner action needed, not a passing result. Repeat available
-packaging checks after merge. Add/run no tests for this configuration-only work.
+packaging checks after integration on the epic branch. Add/run no tests for this configuration-only work.
 
 **Expected files:** manifest/HACS metadata, original brand assets, focused
 validation workflow settings.

@@ -30,6 +30,11 @@ a repeatable, verified operator demonstration.
 6. Confirm all ticket changes and reports are committed on the integration
    branch. Do not use or clean up worktrees or per-ticket branches.
    No mandatory operator sign-off was requested for this epic.
+7. With operator authorization, push the epic branch and open a draft pull
+   request to `main` so CI runs. Record the Ruff, client-test and hassfest
+   results for the final revision; the HACS job remains gated while the
+   repository is private. Without authorization, record CI as awaiting
+   operator action rather than passed.
 
 ## Completion evidence
 

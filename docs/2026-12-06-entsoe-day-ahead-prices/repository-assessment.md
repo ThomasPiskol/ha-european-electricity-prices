@@ -212,8 +212,9 @@ during this documentation-only assessment.
    research/review findings, per the [repository policy](../../AGENTS.md).
 6. Review the whole epic, resolve findings, and write/run an operator demo.
 
-The original [ticket plan](tickets.md) was approved. Its current
-workflow/path revision awaits separate approval before any migration commit.
+The original [ticket plan](tickets.md) was approved. Its workflow/path revision
+was committed as `8e6fe2e` without changing scope, IDs or dependencies; this
+review's revision is recorded in the [ticket plan](tickets.md).
 There are no new implementation assignments or epic-completion claims in this
 migration.
 

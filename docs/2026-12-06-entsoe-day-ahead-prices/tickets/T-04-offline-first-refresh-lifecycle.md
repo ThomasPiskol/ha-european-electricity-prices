@@ -19,16 +19,27 @@ restarts while refresh/storage problems remain explicit.
    attempt upstream recovery after invalid storage. Initialization/restoration
    never counts as a newly successful refresh.
 3. Current price stays usable during transient failure only while covered.
-   Expose separate refresh health and last-success timestamp plus safe error
-   category. Storage failures are reported separately from successful HTTP
-   retrieval; do not claim persistence succeeded.
+   Expose refresh health through a refresh-status enum sensor (`ok`/`pending`/
+   `error`) with a safe `error_category` attribute, and a last-successful-refresh
+   timestamp sensor restored from the cache, using the shared vocabulary in
+   [tickets.md](../tickets.md). No diagnostics download in this epic. Storage
+   failures are reported separately from successful HTTP retrieval; do not
+   claim persistence succeeded. The coordinator fetches each delivery day
+   separately: a failure for one day does not discard another day's validated
+   result, and the successful day is stored. After authentication or
+   rate-limit errors, the remaining day is not requested in the same refresh.
+   Last successful refresh advances only when every requested day returns
+   `complete`, `partial` or `no_data`; health is `error` if any day failed.
 4. Normal refresh is hourly; refresh every 15 minutes while tomorrow is absent/
    partial, independent of a fixed publication hour. Use a 30-second request
    timeout. No overlapping refreshes or sensor-specific polling.
 5. On 429, wait at least ten minutes and honor valid longer Retry-After advice.
    For transient network/server failures use bounded exponential backoff
    starting at one minute, capped at one hour, with jitter; scheduled/manual
-   refresh cannot bypass active rate-limit backoff.
+   refresh cannot bypass active rate-limit backoff. Invalid, ambiguous or
+   rejected responses use the normal hourly schedule, not the 15-minute
+   incomplete-tomorrow cadence or exponential retry; health shows `error` with
+   that category until a real fetch succeeds.
 6. Valid no-data remains a publication outcome; unclassified rejection is an
    error. Authentication triggers reauthentication and stops unauthorized
    retry loops. Recovery resets failure health only after a real successful
@@ -53,12 +64,15 @@ using framework storage and controlled clock/upstream boundaries.
 - Failed refresh leaves valid current coverage usable; later successful fetch
   updates corrected prices and clears refresh failure. Reauthentication does
   not create duplicate timers or unauthorized retries.
+- Today valid plus tomorrow ambiguous: today's current price updates and is
+  stored, tomorrow keeps its previous cached state, refresh status is `error`
+  with `ambiguous_data`, and last successful refresh does not advance.
 - Ordinary unload/reload retains usable storage; entry removal deletes only its
   own cache and pending callbacks.
 
 Run
 `python -m pytest -q tests/test_lifecycle.py tests/test_refresh.py tests/test_sensor.py`
-plus Ruff. Repeat on the merged result; include client tests if error/client
+plus Ruff. Repeat on the integrated result; include client tests if error/client
 contracts change.
 
 **Expected files:** coordinator, storage/runtime/lifecycle, health reporting,

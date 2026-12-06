@@ -40,7 +40,7 @@ Public seam: entity states and request counts with controlled time.
 
 Run
 `python -m pytest -q tests/test_sensor.py tests/test_binary_sensor.py tests/test_refresh.py`
-plus Ruff. Repeat on the merged result.
+plus Ruff. Repeat on the integrated result.
 
 **Expected files:** sensor/binary-sensor platform, descriptions/constants/
 English text and focused entity tests.

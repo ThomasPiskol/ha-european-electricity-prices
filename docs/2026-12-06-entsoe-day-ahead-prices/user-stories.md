@@ -298,8 +298,8 @@ Shared completion requirements for every story:
   Packaging/configuration passes its relevant validators; documentation has
   source/consistency review. No test execution is required for documentation-only
   planning.
-- Implementation tickets are committed and merged to the epic integration
-  branch, with relevant merged-result verification before dependents proceed.
+- Implementation tickets are committed to the epic integration branch, with
+  relevant integrated-result verification before dependents proceed.
 - Whole-epic review against these stories is recorded and actionable findings
   resolved; final relevant checks pass. The demo is documented and verified as
   far as available access permits.
@@ -356,4 +356,7 @@ Shared completion requirements for every story:
   covers US-01 through US-07 and supporting planning artifacts.
 - 2026-12-06: The separate whole ticket/verification plan was approved as
   written for commitment. See [tickets](tickets.md).
+- 2026-12-06: Post-migration review revision approved as a whole together with
+  the ticket plan; the definition of done now says "integrated" instead of
+  "merged". Story outcomes and acceptance criteria are unchanged.
 - Code implementation: **not requested at this planning stage**.

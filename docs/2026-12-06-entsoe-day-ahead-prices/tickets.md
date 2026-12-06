@@ -1,11 +1,12 @@
 # ENTSO-E day-ahead price tickets
 
-Status: **Original plan approved on 2026-12-06; the workflow/path revision (`docs/` layout, ADR in `docs/adr/`, one file per ticket in `tickets/`) was directed by the operator on 2026-12-06 without changing scope, IDs or dependencies.**
+Status: **Original plan approved on 2026-12-06; the workflow/path revision (`docs/` layout, ADR in `docs/adr/`, one file per ticket in `tickets/`) was directed by the operator on 2026-12-06 without changing scope, IDs or dependencies; the post-migration review revision was approved as a whole on 2026-12-06 (see the approval record).**
 Epic ID: `entsoe-day-ahead-prices`.
 Approved stories and supporting artifacts:
 `c8ea60c519f4c03d6481a8efd7ce2f1c76641d1d`.
 Original template baseline: `09b4d8699e137bb12cb41d68255a7429a7f47d09`.
-Implementation remains paused during this migration; no ticket is started here.
+The layout migration was committed as `8e6fe2e`. T-03 is the next ready ticket
+and has not started.
 
 This plan derives from [US-01 through US-07](user-stories.md),
 [research](research.md), [repository assessment](repository-assessment.md) and
@@ -64,8 +65,14 @@ flowchart TB
 - The main agent writes and commits each report at
   `docs/2026-12-06-entsoe-day-ahead-prices/reports/T-XX.md` on the integration
   branch, including criteria evidence, exact checks/results, limitations and
-  revision tested. Commit completed tickets with the available git-commit skill
-  when implementing. Every commit includes the required coauthor trailer.
+  revision tested. Every commit includes the required coauthor trailer.
+- Commit format: `<gitmoji> <type>(<scope>): <subject>`. The main agent drafts
+  the Conventional Commits part with the `commit-message-storyteller` skill,
+  prefixes the gitmoji for its type (`feat` ✨, `fix` 🐛, `docs` 📝,
+  `build` 📦️, `ci` 👷, `test` ✅, `refactor` ♻️, `chore` 🔧), then stages and
+  commits each ticket with its report. The skill never commits by itself.
+  No commit hooks are installed; the `gitmoji-setup` agent is not run during
+  this epic. Existing history is not rewritten.
 - Record status and integration commit SHA in the status table below; progress
   updates do not need renewed approval. Scope/criteria/dependency changes do:
   pause affected work, revise and approve the complete plan, commit, then resume.
@@ -140,6 +147,20 @@ environment. HACS validation/public installation remains explicitly awaiting
 an owner-controlled public repository if still private. Never change visibility
 or claim a skipped validation passed.
 
+## Shared vocabulary
+
+Entities (T-04) and the schedule action (T-06) use the same values:
+
+- Refresh status: `ok` (latest refresh succeeded for every requested
+  delivery day), `pending` (no refresh attempt has finished since setup,
+  including after cache restoration) or `error` (any requested day failed).
+- Error category, or null when there is no current failure:
+  `authentication`, `rate_limit`, `communication`, `server`, `invalid_data`,
+  `ambiguous_data`, `request_rejected`, `storage`.
+- Last successful refresh: the time of the latest refresh in which every
+  requested day returned `complete`, `partial` or `no_data`. Cache restoration
+  and partially successful refreshes never advance it.
+
 ## Tickets
 
 Each ticket is a separate file with its stories, prerequisites, acceptance
@@ -185,6 +206,11 @@ integration record below.
 - The operator's main-agent-only write constraint changes execution ownership,
   not ticket scope, acceptance criteria or prerequisites. The dependency graph
   remains unchanged; no implementation subagent may be assigned.
+- The live DE-LU response shape (curve type, resolution, omitted positions,
+  mixed resolutions) and invalid-token response are unverified. T-03 AC7
+  verifies them with the operator's token before T-04 builds on them.
+- CI triggers only on `main`, so the epic branch has no CI evidence until
+  T-09 AC7 opens an authorized draft pull request.
 
 ## Approval record
 
@@ -201,6 +227,17 @@ integration record below.
   the recorded epic integration branch.
 - 2026-12-06: Operator directed a layout revision: workflow documents live
   under `docs/`, the ADR moved to `docs/adr/`, and each ticket is its own file
-  in `tickets/` (text unchanged apart from heading levels and a status header).
+  in `tickets/` (text unchanged apart from heading levels, a status header,
+  and T-09 AC2/AC6, which replace worktree/merge cleanup wording with
+  sequential integration-branch commits, re-approved in the revision below).
   This file remains the plan index. Reports and historical references to
   earlier paths in `reports/` are retained as written.
+- 2026-12-06: Post-migration review (grill-with-docs) revision, approved as a
+  whole with the story set: "merged" wording replaced by "integrated" in open
+  tickets and the story definition of done; stale migration status corrected;
+  commit format and `commit-message-storyteller` use defined; shared refresh
+  vocabulary added; T-03 AC7 live response-shape and invalid-token check
+  added; T-04 AC3/AC5 clarified (per-day fetch isolation, health entities,
+  hourly retry for invalid/ambiguous/rejected data); T-06 AC3 references the
+  shared vocabulary; T-09 AC7 authorized CI draft pull request added.
+  IDs, prerequisites and the dependency graph are unchanged.

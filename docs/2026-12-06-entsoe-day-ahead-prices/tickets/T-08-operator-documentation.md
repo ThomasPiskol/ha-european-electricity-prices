@@ -32,6 +32,6 @@ the implemented integration.
 Review links, examples and YAML/schema syntax against the implemented public
 interfaces and cited sources. Exercise documentation steps against the already
 running integration where available, recording any credential/access blockers.
-Repeat consistency review after merge; no tests are added/run for prose.
+Repeat consistency review after integration on the epic branch; no tests are added/run for prose.
 
 **Expected files:** README and directly related contributor/usage instructions.

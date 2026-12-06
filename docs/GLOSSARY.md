@@ -52,6 +52,7 @@ or partial publication is not a zero-price schedule.
 _Avoid_: API availability
 
 **Refresh health**:
-Whether the latest attempt to retrieve prices succeeded. It is distinct from
-whether previously retrieved intervals still cover the present time.
+Whether the latest refresh, covering every requested delivery day, succeeded.
+It is distinct from whether previously retrieved intervals still cover the
+present time.
 _Avoid_: Price validity

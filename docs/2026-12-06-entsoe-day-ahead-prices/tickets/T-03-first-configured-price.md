@@ -27,6 +27,15 @@ current wholesale price through the real Home Assistant lifecycle.
 6. Keep the implementation green without persistence or advanced-feature stubs.
    Offline setup without usable data retries; resilient restoration arrives
    in T-04.
+7. Live response check (operator-run, non-test evidence): with the operator's
+   own token, run one read-only fetch for today and tomorrow, plus one request
+   with a deliberately invalid token. Record in the T-03 report only a shape
+   summary (curve type, resolution, series and point counts, schedule status)
+   and the invalid-token HTTP status and acknowledgment reason code. Record no
+   prices, token or raw body. If curve/resolution semantics contradict the
+   client's assumptions (for example, omitted positions labelled A01, or
+   overlapping PT15M/PT60M series), or an invalid token does not return
+   HTTP 401/403, pause and revise the plan before T-04.
 
 ## TDD behaviors and concrete evidence
 
@@ -45,7 +54,7 @@ Public seam: Home Assistant flow results, registered entities and lifecycle.
 Run one combined command:
 `python -m pytest -q tests/test_price_client.py tests/test_config_flow.py tests/test_lifecycle.py tests/test_sensor.py`,
 plus Ruff and the available hassfest path.
-Repeat relevant checks on the merged result.
+Repeat relevant checks on the integrated result.
 
 **Expected files:** integration conversion, flow/setup/current sensor/English
 text, configuration logger reference, focused Home Assistant tests.

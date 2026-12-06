@@ -23,7 +23,9 @@ through an explicit, documented Home Assistant response contract.
    `price`, sorted by start with half-open semantics.
 3. `status` is `complete`, `partial` or `no_data`; no_data requires a valid
    explicit upstream no-matching-data outcome for that day.
-   `refresh_status` is `ok`, `pending` or `error`; last-success/error category
+   `refresh_status` is `ok`, `pending` or `error` and `error_category` uses
+   the shared vocabulary in [tickets.md](../tickets.md), matching the T-04
+   health entities; last-success/error category
    may be null when no such event exists. Failed refresh can accompany a
    usable cached schedule, never a fabricated successful retrieval.
 4. Invalid/unloaded targets, invalid days or lack of a usable day snapshot
@@ -47,7 +49,7 @@ Public seam: registered Home Assistant service/action call with response.
   from all response/error/log data.
 
 Run `python -m pytest -q tests/test_services.py tests/test_refresh.py`
-plus Ruff. Repeat on the merged result.
+plus Ruff. Repeat on the integrated result.
 
 **Expected files:** services module/registration, `services.yaml`, constants/
 English text and `tests/test_services.py`.
