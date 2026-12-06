@@ -1,0 +1,57 @@
+# Grid Price
+
+Language for a read-only integration that exposes wholesale electricity prices
+for a selected market.
+
+## Language
+
+**Bidding zone**:
+A market area with a common day-ahead electricity price. Germany/Luxembourg is
+one bidding zone, not a choice between two country prices.
+_Avoid_: Country price, grid region
+
+**Day-ahead price**:
+The wholesale market price for electricity delivered during a specified interval
+on the next delivery day. It is not the customer's final electricity tariff.
+_Avoid_: Household tariff, total energy cost
+
+**Delivery day**:
+The calendar day in the bidding zone's market time zone during which the
+electricity is delivered. Its elapsed duration can change at daylight-saving
+transitions.
+_Avoid_: UTC day, fixed 24-hour day
+
+**Price interval**:
+A half-open delivery interval, including its start and excluding its end, with
+one price and its currency/unit. The interval need not last one hour.
+_Avoid_: Hourly price, slot number
+
+**Price schedule**:
+An ordered collection of price intervals for a delivery day. A complete schedule
+covers that entire day without gaps or conflicting overlaps.
+_Avoid_: Price array, 24 prices
+
+**Current price**:
+The price of the interval containing the present instant. A previously fetched
+price is not current after that interval ends.
+_Avoid_: Latest fetched price
+
+**Next price**:
+The price of the interval starting immediately after the current interval,
+including across delivery-day boundaries when that interval is known.
+_Avoid_: Next hour price
+
+**Daily average price**:
+The price averaged across a complete delivery day, weighted by each interval's
+elapsed duration.
+_Avoid_: Simple point average
+
+**Tomorrow-data availability**:
+Whether a complete price schedule is known for the next delivery day. Missing
+or partial publication is not a zero-price schedule.
+_Avoid_: API availability
+
+**Refresh health**:
+Whether the latest attempt to retrieve prices succeeded. It is distinct from
+whether previously retrieved intervals still cover the present time.
+_Avoid_: Price validity
