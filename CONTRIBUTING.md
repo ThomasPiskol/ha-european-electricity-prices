@@ -44,7 +44,7 @@ People *love* thorough bug reports. I'm not even kidding.
 
 ## Use a Consistent Coding Style
 
-Use [black](https://github.com/ambv/black) to make sure the code follows the style.
+Use [Ruff](https://docs.astral.sh/ruff/) to check and format code.
 
 ## Test your code modification
 
@@ -55,6 +55,47 @@ if you use Visual Studio Code. With this container you will have a stand alone
 Home Assistant instance running and already configured with the included
 [`configuration.yaml`](./config/configuration.yaml)
 file.
+
+### Verification environment
+
+Use the existing Debian devcontainer with Python 3.14.2 or newer in the 3.14
+series, matching Home Assistant 2026.6.4. Native Windows/Python 3.13 is not an
+equivalent Home Assistant test environment.
+
+From a clean checkout in the devcontainer:
+
+```bash
+scripts/setup
+python -m pip check
+python -m ruff check .
+python -m ruff format . --check
+```
+
+The development requirements pin `pytest-homeassistant-custom-component` to
+0.13.340, whose Home Assistant requirement is exactly 2026.6.4. It supplies the
+compatible pytest and Home Assistant test fixtures; do not upgrade it
+independently of the Home Assistant runtime.
+
+Once behavior tests exist, run the smallest relevant selector:
+
+```bash
+python -m pytest -q tests/test_price_client.py
+```
+
+Use one invocation with multiple test files when a change spans boundaries.
+Do not treat pytest's "no tests collected" exit as a passing test suite. The
+pytest CI job is introduced alongside the first real tests, not before them.
+Documentation/configuration-only tickets use their stated non-test checks.
+
+Lint and hassfest CI jobs have read-only repository contents permission so
+checkout can access this private repository. A successful local check does not
+prove CI checkout passed; confirm an actual run after an authorized push.
+
+HACS action validation is explicitly skipped while the repository is private:
+the upstream action supports only public repositories. Packaging can be reviewed
+locally, but public HACS validation/installation requires an owner-controlled
+public repository. A skipped job is not a passed validation, and contributors
+must not change visibility to make it run.
 
 ## License
 
