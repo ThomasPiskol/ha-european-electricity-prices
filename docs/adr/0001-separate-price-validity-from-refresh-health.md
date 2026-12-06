@@ -14,5 +14,5 @@ The alternative was the coordinator's default behavior of making all entities
 unavailable after any failed refresh. The operator selected continued use of
 valid known prices, including after an offline restart. This requires explicit
 coverage checks and separate health reporting, not swallowing refresh errors.
-See [US-03, US-05 and US-07](../user-stories.md) and the
+See [US-03, US-05 and US-07](../2026-12-06-entsoe-day-ahead-prices/user-stories.md) and the
 [Home Assistant coordinator guidance](https://contributors.home-assistant.io/core/integrations/fetching-data/).

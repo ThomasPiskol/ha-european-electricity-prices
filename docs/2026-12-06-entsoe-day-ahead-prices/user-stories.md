@@ -14,7 +14,7 @@ repository is a demonstration template, not an electricity-price integration.
 Use the [project vocabulary](../GLOSSARY.md),
 [upstream research](research.md) and
 [repository assessment](repository-assessment.md) as planning context.
-The [validity/refresh-health decision](adr/0001-separate-price-validity-from-refresh-health.md)
+The [validity/refresh-health decision](../adr/0001-separate-price-validity-from-refresh-health.md)
 records the selected cached-data behavior.
 Research recommendations are not automatically approved scope.
 

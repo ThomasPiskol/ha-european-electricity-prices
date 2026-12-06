@@ -1,6 +1,6 @@
 # Agent execution policy
 
-Only the main agent may write files in this repository or its workflow worktrees.
+Only the main agent may write files in this repository.
 VS Code background agents can stall on invisible file-write permission requests.
 
 - Subagents are read-only. Delegate only bounded research, exploration or review,
@@ -16,6 +16,23 @@ VS Code background agents can stall on invisible file-write permission requests.
   A steering message does not cancel an already-pending permission request;
   never claim it has been cancelled without confirmation.
 
+For epic work, use the existing checkout and integration branch sequentially.
+Do not create, use, inspect, or clean up Git worktrees, and do not create
+per-ticket branches. Verify each ticket on the integration branch before
+starting a dependent ticket.
+Do not invoke `implement-spec` or another skill that requires a worktree or
+per-ticket branch workflow.
+
 This policy overrides instructions to have subagents implement tickets, commit
-work or save research/review reports. It does not waive approval gates, TDD,
-isolated ticket worktrees or merged-result verification.
+work or save research/review reports. It does not waive approval gates, TDD, or
+integrated-result verification.
+
+## Agent skills
+
+### Issue tracker
+
+Tickets are local markdown files, one per ticket, in `tickets/` inside the owning epic directory `docs/<YYYY-MM-DD>-<epic-slug>/`. See `docs/agents/issue-tracker.md`.
+
+### Domain docs
+
+Single-context: shared glossary at `docs/GLOSSARY.md`; ADRs in `docs/adr/`. See `docs/agents/domain.md`.
