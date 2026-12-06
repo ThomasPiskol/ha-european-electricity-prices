@@ -1,6 +1,6 @@
 # ENTSO-E day-ahead price tickets
 
-Status: **Approved as a whole set on 2026-12-06; planning complete.**
+Status: **Approved; implementation started on 2026-12-06.**
 Epic ID: `entsoe-day-ahead-prices`.
 Approved stories and supporting artifacts:
 `c8ea60c519f4c03d6481a8efd7ce2f1c76641d1d`.
@@ -9,7 +9,8 @@ Original template baseline: `09b4d8699e137bb12cb41d68255a7429a7f47d09`.
 This plan derives from [US-01 through US-07](user-stories.md),
 [research](research.md), [repository assessment](repository-assessment.md) and
 the [cached-validity decision](adr/0001-separate-price-validity-from-refresh-health.md).
-No implementation is authorized by approval of the story set alone.
+The operator authorized implementation on 2026-12-06 after approval of both
+the story set and this complete ticket/verification plan.
 
 ## Dependency graph
 
@@ -42,15 +43,13 @@ flowchart TB
   may write files or perform mutating commands**. Subagents are limited to
   read-only research/exploration/review and return findings as messages.
   This explicit operator constraint overrides implementation-agent dispatch.
-- Planned integration branch: `epic/entsoe-day-ahead-prices`.
-- **Actual integration starting commit: not yet established.** Before the first
-  implementation worktree, create the integration branch from the approved,
-  committed ticket plan; record its exact starting SHA here and commit that
-  record before implementing code. Do not substitute the story commit for the
-  actual implementation baseline.
-- Current stage: planning only; no worktrees, ticket branches or assignments.
-  Approval of this plan authorizes its commit, not automatic code implementation:
-  the current user request is to create an implementation plan.
+- Integration branch: `epic/entsoe-day-ahead-prices`.
+- **Actual integration starting commit:**
+  `5bf504a`, the committed plan and main-agent-only execution policy from which
+  the integration branch was created. Record committed status before creating
+  ticket worktrees; do not substitute the earlier story commit for this baseline.
+- Current stage: implementation authorized; T-01 is the first ready ticket.
+  All code and mutating verification remain main-agent-only.
 - At implementation time, each ready ticket uses its own worktree/branch based
   on the current verified integration head, managed and implemented by the
   main agent. Suggested branch names:
@@ -560,7 +559,7 @@ approved corrective implementation/test changes.
 
 | Ticket | Status | Assigned worktree/branch | Verified merge SHA |
 | --- | --- | --- | --- |
-| T-01 | Approved; not started | none | none |
+| T-01 | In progress | pending creation | none |
 | T-02 | Approved; not started | none | none |
 | T-03 | Approved; not started | none | none |
 | T-04 | Approved; not started | none | none |
@@ -597,4 +596,5 @@ approved corrective implementation/test changes.
 - 2026-12-06: Operator explicitly required that subagents never write files and
   only the main agent perform writes. Applied that execution-policy override
   throughout the plan and in repository instructions.
-- Code implementation: **not requested at this planning stage**.
+- 2026-12-06: Operator requested "start with implementation"; begin T-01 on
+  the recorded epic integration branch.
