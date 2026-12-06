@@ -559,7 +559,7 @@ approved corrective implementation/test changes.
 
 | Ticket | Status | Assigned worktree/branch | Verified merge SHA |
 | --- | --- | --- | --- |
-| T-01 | In progress; local verification passed | `E:\git\ha-grid-price-t-01`; `ticket/entsoe-day-ahead-prices-t-01` | none |
+| T-01 | Complete; merged-result local checks passed | cleaned up after verification | `1427031906004c5c1cb77eb01032202c913f204f` |
 | T-02 | Approved; not started | none | none |
 | T-03 | Approved; not started | none | none |
 | T-04 | Approved; not started | none | none |
