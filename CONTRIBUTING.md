@@ -76,7 +76,7 @@ The development requirements pin `pytest-homeassistant-custom-component` to
 compatible pytest and Home Assistant test fixtures; do not upgrade it
 independently of the Home Assistant runtime.
 
-Once behavior tests exist, run the smallest relevant selector:
+Run the smallest relevant selector:
 
 ```bash
 python -m pytest -q tests/test_price_client.py
@@ -84,8 +84,13 @@ python -m pytest -q tests/test_price_client.py
 
 Use one invocation with multiple test files when a change spans boundaries.
 Do not treat pytest's "no tests collected" exit as a passing test suite. The
-pytest CI job is introduced alongside the first real tests, not before them.
+client-test CI job runs this selector with the same pinned development tooling.
 Documentation/configuration-only tickets use their stated non-test checks.
+
+Client tests use synthetic ENTSO-E XML through localhost HTTP fixtures. They
+require no API token and permit sockets only to `127.0.0.1`; upstream requests
+must not be enabled. Suppress fixture-server access logs because the API
+credentials are query parameters.
 
 Lint and hassfest CI jobs have read-only repository contents permission so
 checkout can access this private repository. A successful local check does not

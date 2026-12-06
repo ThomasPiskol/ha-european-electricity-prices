@@ -21,5 +21,12 @@ fixture-parentheses = false
 [lint.pyupgrade]
 keep-runtime-typing = true
 
+[lint.per-file-ignores]
+"tests/**/*.py" = [
+    "S101", # Assertions are the test runner's public verification interface.
+    "PLR2004", # Expected values must be independent literal examples.
+    "PLR0913", # Parameterized behavior tests and HTTP fixtures need several inputs.
+]
+
 [lint.mccabe]
 max-complexity = 25

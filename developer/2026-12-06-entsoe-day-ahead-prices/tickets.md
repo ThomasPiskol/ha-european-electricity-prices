@@ -48,7 +48,7 @@ flowchart TB
   `5bf504a`, the committed plan and main-agent-only execution policy from which
   the integration branch was created. Record committed status before creating
   ticket worktrees; do not substitute the earlier story commit for this baseline.
-- Current stage: implementation authorized; T-01 is the first ready ticket.
+- Current stage: T-01 complete; T-02 implemented and awaiting its merge gate.
   All code and mutating verification remain main-agent-only.
 - At implementation time, each ready ticket uses its own worktree/branch based
   on the current verified integration head, managed and implemented by the
@@ -560,7 +560,7 @@ approved corrective implementation/test changes.
 | Ticket | Status | Assigned worktree/branch | Verified merge SHA |
 | --- | --- | --- | --- |
 | T-01 | Complete; merged-result local checks passed | cleaned up after verification | `1427031906004c5c1cb77eb01032202c913f204f` |
-| T-02 | Approved; not started | none | none |
+| T-02 | Implemented; 62 client tests and local checks passed; awaiting merge verification | `E:\git\ha-grid-price-t-02`, `ticket/entsoe-day-ahead-prices-t-02` | none |
 | T-03 | Approved; not started | none | none |
 | T-04 | Approved; not started | none | none |
 | T-05 | Approved; not started | none | none |
