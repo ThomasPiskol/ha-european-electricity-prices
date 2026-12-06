@@ -61,6 +61,8 @@ file.
 Use the existing Debian devcontainer with Python 3.14.2 or newer in the 3.14
 series, matching Home Assistant 2026.6.4. Native Windows/Python 3.13 is not an
 equivalent Home Assistant test environment.
+Select the devcontainer's Python 3.14 interpreter in VS Code as well; native
+Python 3.13 analysis reports valid Python 3.14 exception syntax as errors.
 
 From a clean checkout in the devcontainer:
 
