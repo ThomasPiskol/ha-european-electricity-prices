@@ -38,22 +38,27 @@ flowchart TB
 
 ## Integration and execution rules
 
+- The [repository agent policy](../../AGENTS.md) applies: **only the main agent
+  may write files or perform mutating commands**. Subagents are limited to
+  read-only research/exploration/review and return findings as messages.
+  This explicit operator constraint overrides implementation-agent dispatch.
 - Planned integration branch: `epic/entsoe-day-ahead-prices`.
 - **Actual integration starting commit: not yet established.** Before the first
   implementation worktree, create the integration branch from the approved,
   committed ticket plan; record its exact starting SHA here and commit that
-  record before dispatching code. Do not substitute the story commit for the
+  record before implementing code. Do not substitute the story commit for the
   actual implementation baseline.
 - Current stage: planning only; no worktrees, ticket branches or assignments.
   Approval of this plan authorizes its commit, not automatic code implementation:
   the current user request is to create an implementation plan.
 - At implementation time, each ready ticket uses its own worktree/branch based
-  on the current verified integration head. Suggested branch names:
+  on the current verified integration head, managed and implemented by the
+  main agent. Suggested branch names:
   `ticket/entsoe-day-ahead-prices-t-01`, etc.
 - Merge one green ticket at a time. Verify the merged result with its relevant
   checks before marking complete or releasing dependents. On failure, repair
   before any more merges; retain the ticket branch/worktree until green.
-- Commit each report at
+- The main agent writes and commits each report at
   `developer/2026-12-06-entsoe-day-ahead-prices/reports/T-XX.md` on its ticket
   branch, including criteria evidence, exact checks/results, limitations and
   revision tested. Commit completed tickets with the available git-commit skill
@@ -67,8 +72,10 @@ flowchart TB
 
 ### Shared-code conflicts versus dependencies
 
-- T-04 and T-07 are independent after T-03 and can run in parallel:
-  lifecycle/cache modules versus distribution metadata/assets/validation.
+- T-04 and T-07 are independent after T-03: lifecycle/cache modules versus
+  distribution metadata/assets/validation. Their bounded read-only research
+  can run in parallel when warranted; the main agent performs their writes
+  and verification. Independence does not authorize implementation subagents.
 - T-05 and T-06 share constants and English translations and may share setup
   registration. **Serialize their merges and implementation**, preferably
   T-05 then T-06. Neither requires the other's behavior, so there is no
@@ -82,9 +89,10 @@ flowchart TB
   existing sample callers. T-03 migrates all remaining callers and removes
   the old sample form. This expand/migrate/contract sequence keeps the
   intermediate template functional without temporary success-shaped stubs.
-- Do not dispatch extra agents for tasks that fit direct execution. Use
-  independent ready-ticket agents only when their actual implementation scope
-  warrants them, and obey the worktree isolation rules.
+- Do not dispatch extra agents for tasks that fit direct execution. When a
+  separate context is warranted, explicitly restrict it to read-only work and
+  response-only findings. The main agent owns all implementation, verification,
+  reports, commits, merges and cleanup.
 
 ## Shared definition of done and checks
 
@@ -574,6 +582,9 @@ approved corrective implementation/test changes.
   when recovery was authorized. Its recovered report is committed in the
   approved story artifact set; do not dispatch another research worker or
   approve a late duplicate overwrite.
+- The operator's main-agent-only write constraint changes execution ownership,
+  not ticket scope, acceptance criteria or prerequisites. The dependency graph
+  remains unchanged; no implementation subagent may be assigned.
 
 ## Approval record
 
@@ -583,4 +594,7 @@ approved corrective implementation/test changes.
   **approved as written on 2026-12-06** after presentation of the whole
   document and its verification/dependency summary. User explicitly requested
   that the plan be committed without starting implementation.
+- 2026-12-06: Operator explicitly required that subagents never write files and
+  only the main agent perform writes. Applied that execution-policy override
+  throughout the plan and in repository instructions.
 - Code implementation: **not requested at this planning stage**.

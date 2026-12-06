@@ -206,7 +206,9 @@ during this documentation-only assessment.
 4. Derive and approve `tickets.md`, including a Mermaid dependency graph,
    concrete verification, and shared-code conflicts; commit it before coding.
 5. Record an integration branch and starting commit. Implement approved ready
-   tickets with TDD in isolated worktrees; merge and verify one at a time.
+   tickets with TDD in isolated worktrees; the main agent performs all writes
+   and verification, merging one at a time. Subagents may only return read-only
+   research/review findings, per the [repository policy](../../AGENTS.md).
 6. Review the whole epic, resolve findings, and write/run an operator demo.
 
 The [ticket plan](tickets.md) is approved. There are no implementation
