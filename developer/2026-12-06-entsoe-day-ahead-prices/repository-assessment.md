@@ -2,7 +2,8 @@
 
 Recorded: 2026-12-06. Planning baseline: `main`, commit `09b4d86`.
 Status: supporting the story set approved on 2026-12-06;
-not an approved ticket or implementation plan.
+the derived ticket/verification plan was separately approved on 2026-12-06.
+Implementation has not been requested.
 
 ## Existing template
 
@@ -76,7 +77,8 @@ The user selected:
 The user confirmed shared understanding, Europe/Berlin delivery days and the
 proposed public test seams. The complete `user-stories.md` and supporting
 artifacts were subsequently presented and approved as a whole on 2026-12-06.
-Ticket planning requires a separate whole-set approval.
+The derived ticket/verification plan subsequently received its own whole-set
+approval. This approval completes planning, not implementation.
 
 ## Proposed structure
 
@@ -207,8 +209,9 @@ during this documentation-only assessment.
    tickets with TDD in isolated worktrees; merge and verify one at a time.
 6. Review the whole epic, resolve findings, and write/run an operator demo.
 
-There are no approved tickets, implementation assignments, integration branch,
-or completion claims at this stage.
+The [ticket plan](tickets.md) is approved. There are no implementation
+assignments, integration branch or epic-implementation completion claims at
+this planning stage.
 
 ## Research recovery and reconciliation
 

@@ -308,7 +308,8 @@ Shared completion requirements for every story:
 
 - Shared-understanding confirmation was obtained for scope and test seams;
   the complete story set and supporting planning artifacts were then approved
-  on 2026-12-06. Ticket-plan approval remains a separate gate.
+  on 2026-12-06. The separately presented ticket/verification plan was also
+  approved on 2026-12-06; implementation has not been requested.
 - Preserve the template's pinned runtime. Current online Home Assistant
   examples may use APIs introduced after that runtime.
 - Proposed runtime approach: a small direct asynchronous ENTSO-E client using
@@ -353,4 +354,6 @@ Shared completion requirements for every story:
 - 2026-12-06: User selected "Approve as written; commit stories and draft
   tickets" after the complete document and research were presented. Approval
   covers US-01 through US-07 and supporting planning artifacts.
-- Ticket plan and code implementation: **not yet approved**.
+- 2026-12-06: The separate whole ticket/verification plan was approved as
+  written for commitment. See [tickets](tickets.md).
+- Code implementation: **not requested at this planning stage**.
