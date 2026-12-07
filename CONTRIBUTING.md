@@ -90,9 +90,51 @@ client-test CI job runs this selector with the same pinned development tooling.
 Documentation/configuration-only tickets use their stated non-test checks.
 
 Client tests use synthetic ENTSO-E XML through localhost HTTP fixtures. They
-require no API token and permit sockets only to `127.0.0.1`; upstream requests
+require no security token and permit sockets only to `127.0.0.1`; upstream requests
 must not be enabled. Suppress fixture-server access logs because the API
 credentials are query parameters.
+
+### Development secrets
+
+Only two development activities use a real ENTSO-E security token: the local
+Home Assistant instance and the operator-run live smoke check. The test suite
+and CI stay token-free. Use your own token; never share it.
+
+The token lives only in your **host** environment as `ENTSOE_SECURITY_TOKEN`.
+`.devcontainer.json` forwards it into the container via `remoteEnv`. Do not put
+it in `.env` files, `config/secrets.yaml` or any other workspace file.
+
+`${localEnv:...}` reads the environment of the host VS Code process, so VS Code
+must start with the variable already set:
+
+- macOS/Linux: add `export ENTSOE_SECURITY_TOKEN='...'` to your shell profile,
+  open a new terminal and start VS Code with `code .`. Launching from the Dock or
+  a desktop launcher may skip your profile; on macOS
+  `launchctl setenv ENTSOE_SECURITY_TOKEN '...'` is an alternative.
+- Windows: `setx ENTSOE_SECURITY_TOKEN "..."`, then open a new terminal.
+
+After setting or rotating the token, fully quit VS Code and reopen the
+container; a window reload is not enough. Verify inside the container without
+revealing it:
+
+```bash
+test -n "$ENTSOE_SECURITY_TOKEN" && echo set || echo missing
+```
+
+An unset or empty token does not affect building the container, running Home
+Assistant or the test suite; only the live smoke check fails, with a clear
+message.
+
+- **Local Home Assistant** (`scripts/develop`): paste the token into the
+  integration's config flow. It is stored in `config/.storage`, which is
+  gitignored and survives container rebuilds; re-enter it only after deleting
+  `config/`.
+- **Live smoke check** (introduced by T-03): reads `ENTSOE_SECURITY_TOKEN` and
+  prints only a shape summary and status/reason codes, never prices, the token,
+  token-bearing URLs or raw bodies.
+
+Never print the token, dump `env`, or run token-handling commands under
+`set -x`.
 
 Lint and hassfest CI jobs have read-only repository contents permission so
 checkout can access this private repository. A successful local check does not

@@ -27,6 +27,15 @@ This policy overrides instructions to have subagents implement tickets, commit
 work or save research/review reports. It does not waive approval gates, TDD, or
 integrated-result verification.
 
+## Development secrets
+
+`ENTSOE_SECURITY_TOKEN` may be set in the devcontainer. Agents may pass it to
+commands that need it, but must never print, log, commit or write its value, or
+a token-bearing URL, into output, reports or files. Check presence with
+`test -n "$ENTSOE_SECURITY_TOKEN"`; never echo it, dump `env`, or use `set -x`
+around it. Do not create `.env` files. See CONTRIBUTING.md, "Development
+secrets".
+
 ## Agent skills
 
 ### Issue tracker

@@ -36,6 +36,9 @@ current wholesale price through the real Home Assistant lifecycle.
    client's assumptions (for example, omitted positions labelled A01, or
    overlapping PT15M/PT60M series), or an invalid token does not return
    HTTP 401/403, pause and revise the plan before T-04.
+   Implement it as `scripts/live-check` (not a pytest test) reading the token
+   from `ENTSOE_SECURITY_TOKEN`; an unset or empty value exits non-zero with a
+   clear message. Follow CONTRIBUTING.md, "Development secrets".
 
 ## TDD behaviors and concrete evidence
 

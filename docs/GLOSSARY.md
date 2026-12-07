@@ -51,6 +51,11 @@ Whether a complete price schedule is known for the next delivery day. Missing
 or partial publication is not a zero-price schedule.
 _Avoid_: API availability
 
+**Security token**:
+The operator's personal ENTSO-E credential that authorizes price requests. Each
+operator uses their own; it is never shared, published or redistributed.
+_Avoid_: API key, project token
+
 **Refresh health**:
 Whether the latest refresh, covering every requested delivery day, succeeded.
 It is distinct from whether previously retrieved intervals still cover the
