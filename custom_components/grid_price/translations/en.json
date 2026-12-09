@@ -1,0 +1,28 @@
+{
+    "config": {
+        "step": {
+            "user": {
+                "description": "Enter an ENTSO-E security token for Germany/Luxembourg.",
+                "data": {
+                    "security_token": "ENTSO-E security token"
+                }
+            },
+            "reauth_confirm": {
+                "description": "Replace the ENTSO-E security token.",
+                "data": {
+                    "security_token": "ENTSO-E security token"
+                }
+            }
+        },
+        "error": {
+            "auth": "The ENTSO-E security token was rejected.",
+            "connection": "ENTSO-E could not be reached.",
+            "rate_limit": "ENTSO-E is temporarily rate limiting requests.",
+            "invalid_data": "ENTSO-E returned unusable price data.",
+            "unknown": "ENTSO-E rejected the price request."
+        },
+        "abort": {
+            "already_configured": "DE-LU day-ahead prices are already configured."
+        }
+    }
+}

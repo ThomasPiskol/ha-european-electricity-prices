@@ -1,6 +1,6 @@
 # T-03 - Configure the real integration and show its first price
 
-Status: open
+Status: resolved
 Epic: `entsoe-day-ahead-prices`; plan, dependency graph and integration record in [tickets.md](../tickets.md).
 
 **Stories:** US-01; US-03 current price and lifecycle; US-06 domain identity.

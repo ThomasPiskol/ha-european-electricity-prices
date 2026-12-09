@@ -183,7 +183,7 @@ integration record below.
 | --- | --- | --- | --- |
 | T-01 | Complete; merged-result local checks passed | Historical isolated execution; report retained | `1427031906004c5c1cb77eb01032202c913f204f` |
 | T-02 | Complete; 62 client tests and merged-result local checks passed | Historical isolated execution; report retained | `c83c34d2d556dfa47564f3b08315063be5c9db66` |
-| T-03 | Ready; not started | Existing checkout; not started | none |
+| T-03 | Complete; combined local and live shape checks passed | Main-agent-only implementation on existing epic checkout | pending commit |
 | T-04 | Approved; not started | Existing checkout; not started | none |
 | T-05 | Approved; not started | Existing checkout; not started | none |
 | T-06 | Approved; not started | Existing checkout; not started | none |

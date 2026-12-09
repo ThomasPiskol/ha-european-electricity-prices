@@ -1,3 +1,4 @@
+# ruff: noqa: EXE002
 """Verify price requests and schedules at the HTTP boundary."""
 
 import gzip
@@ -13,7 +14,7 @@ import pytest
 from aiohttp import web
 from freezegun import freeze_time
 
-from custom_components.integration_blueprint.price_client import (
+from custom_components.grid_price.price_client import (
     EntsoeAmbiguousDataError,
     EntsoeAuthenticationError,
     EntsoeCommunicationError,
@@ -23,7 +24,7 @@ from custom_components.integration_blueprint.price_client import (
     EntsoeRequestError,
     EntsoeServerError,
 )
-from custom_components.integration_blueprint.price_models import (
+from custom_components.grid_price.price_models import (
     DE_LU,
     PriceSchedule,
     ScheduleStatus,
@@ -100,7 +101,7 @@ async def fetch_prices(
     app.router.add_get("/api", respond)
     server = await aiohttp_server(app, access_log=None)
     with patch(
-        "custom_components.integration_blueprint.price_client.API_URL",
+        "custom_components.grid_price.price_client.API_URL",
         str(server.make_url("/api")),
     ):
         async with aiohttp.ClientSession() as session:
@@ -125,7 +126,7 @@ async def test_requests_market_day_and_preserves_signed_kwh_prices(
     app.router.add_get("/api", respond)
     server = await aiohttp_server(app, access_log=None)
     with patch(
-        "custom_components.integration_blueprint.price_client.API_URL",
+        "custom_components.grid_price.price_client.API_URL",
         str(server.make_url("/api")),
     ):
         async with aiohttp.ClientSession() as session:
@@ -462,7 +463,7 @@ async def test_today_and_tomorrow_have_independent_publication_outcomes(
     app.router.add_get("/api", respond)
     server = await aiohttp_server(app, access_log=None)
     with patch(
-        "custom_components.integration_blueprint.price_client.API_URL",
+        "custom_components.grid_price.price_client.API_URL",
         str(server.make_url("/api")),
     ):
         async with aiohttp.ClientSession() as session:
