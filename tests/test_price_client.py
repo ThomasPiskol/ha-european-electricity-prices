@@ -1,4 +1,3 @@
-# ruff: noqa: EXE002
 """Verify price requests and schedules at the HTTP boundary."""
 
 import gzip
