@@ -8,12 +8,20 @@ API token. It provides current, next and daily-statistic price sensors, a
 "tomorrow's prices are known" sensor, refresh-health sensors and an action that
 returns a full price schedule to your automations.
 
-Grid Price never controls devices. It is an independent project and is not
-affiliated with, sponsored by or endorsed by ENTSO-E or Home Assistant.
+Grid Price never controls devices. It is an independent project and is **not**
+affiliated with, sponsored by or endorsed by ENTSO-E, its members, the owners
+of the price data or Home Assistant.
 
 > **These are wholesale market prices, not your tariff.** They exclude
 > supplier margins, network charges, taxes, levies and VAT. Grid Price does not
 > calculate bills.
+
+> **Data source:** all price data comes from the
+> [ENTSO-E Transparency Platform](https://transparency.entsoe.eu/), dataset
+> [Energy Prices (Article 12.1.D)](https://transparencyplatform.zendesk.com/hc/en-us/articles/16647234190100-Energy-Prices-12-1-D),
+> retrieved directly from ENTSO-E's API at `https://web-api.tp.entsoe.eu/api`.
+> Use of the data is subject to ENTSO-E's terms; see
+> [Data source, attribution and your responsibilities](#data-source-attribution-and-your-responsibilities).
 
 ## Contents
 
@@ -115,7 +123,7 @@ Removing the entry also deletes its cached prices.
 ## Entities
 
 All entities share one device and carry the attribution
-"Data provided by ENTSO-E." The entity IDs below are the defaults Home Assistant
+"Source: ENTSO-E Transparency Platform". The entity IDs below are the defaults Home Assistant
 generates from the names; they can differ if you rename entities or if IDs are
 already taken.
 
@@ -345,27 +353,57 @@ token, but you should confirm.
 
 ## Data source, attribution and your responsibilities
 
-- **Source:** prices are ENTSO-E Transparency Platform day-ahead prices
-  ([Article 12.1.D](https://transparencyplatform.zendesk.com/hc/en-us/articles/16647234190100-Energy-Prices-12-1-D)),
-  retrieved over ENTSO-E's machine-to-machine web API with your token. Entities
-  carry the attribution "Data provided by ENTSO-E." Grid Price changes the data
-  only by converting EUR/MWh to EUR/kWh.
-- **No endorsement.** The name and icon of Grid Price are original and imply no
-  sponsorship by ENTSO-E or Home Assistant.
-- **Terms and data rights are yours to check.** Use of the Transparency Platform
-  is governed by its
-  [legal terms and conditions](https://transparencyplatform.zendesk.com/hc/en-us/articles/40921911218961-Legal-Terms-and-Conditions),
-  which require attribution, no implied endorsement and respect for the data
-  owners' rights, and ENTSO-E does not guarantee accuracy. This project has not
-  established whether storing, republishing or reselling this data is permitted
-  for your use, and nothing here is legal advice. Do not redistribute the data
-  without checking the terms and the primary data owners' rights.
+Grid Price is designed to follow the ENTSO-E Transparency Platform
+[Terms of Use](https://transparencyplatform.zendesk.com/hc/en-us/articles/40921911218961-Legal-Terms-and-Conditions).
+By creating an ENTSO-E account and token, you accept those terms yourself.
+
+- **Source and attribution.** All price data is published by the
+  **ENTSO-E Transparency Platform**
+  ([transparency.entsoe.eu](https://transparency.entsoe.eu/)), data item
+  [Energy Prices, Article 12.1.D](https://transparencyplatform.zendesk.com/hc/en-us/articles/16647234190100-Energy-Prices-12-1-D)
+  of Regulation (EU) No 543/2013. Every Grid Price entity carries the
+  attribution "Source: ENTSO-E Transparency Platform". If you show or share
+  these values elsewhere, name the same source.
+- **Changes made by Grid Price.** Grid Price changes or adds to the published
+  data only as follows:
+  - converts them from EUR/MWh to EUR/kWh (divides by 1000);
+  - selects the price for the current and next interval;
+  - calculates daily minimum, maximum and duration-weighted average values
+    from them, which ENTSO-E does not publish.
+
+  Grid Price never resamples, rounds, clamps or fills in missing intervals, and
+  never merges conflicting data.
+- **Not affiliated, no endorsement.** Grid Price is an independent open-source
+  project. It is **not** affiliated with, sponsored by, endorsed by or
+  supported by ENTSO-E, its member transmission system operators, the power
+  exchanges or other primary owners of the data, or Home Assistant. Their
+  names are used only to identify the source of the data. "ENTSO-E" and
+  related names and logos belong to their owners. Do not contact ENTSO-E for
+  support with Grid Price; [open an issue](https://github.com/ThomasPiskol/ha-grid-price/issues)
+  here instead.
+- **No warranty on the data.** ENTSO-E does not check the data for accuracy,
+  completeness or timeliness, and neither does Grid Price. You use the data
+  at your own risk and under your own responsibility. Do not rely on it for
+  billing, trading or safety-relevant decisions.
+- **Data rights and redistribution.** Day-ahead prices are **not** on
+  ENTSO-E's
+  [list of data available for free re-use](https://transparencyplatform.zendesk.com/hc/article_attachments/40921869379729)
+  under CC-BY 4.0. Rights may therefore rest with the primary owners of the
+  data, and the Terms of Use require their prior agreement for any use that
+  could infringe those rights. Do not republish, redistribute or resell the
+  data without that agreement. Nothing here is legal advice.
+- **Fair, automated access only through the API.** Grid Price uses only
+  ENTSO-E's machine-to-machine API (`https://web-api.tp.entsoe.eu/api`), never
+  the website. It polls sparingly (see
+  [Refresh, cache and offline restarts](#refresh-cache-and-offline-restarts))
+  and waits for the delay ENTSO-E gives when it rate-limits requests.
 - **No relay.** There is no project-hosted server. Each installation talks to
-  ENTSO-E directly; the only local copy is the bounded cache in your own Home
-  Assistant storage.
+  ENTSO-E directly with its own token; the only local copy is the bounded
+  cache in your own Home Assistant storage.
 - **Credentials.** The token is stored in the config entry of your Home
-  Assistant installation. Never publish it. This repository contains no
-  credentials and no captured price data; its tests use synthetic documents.
+  Assistant installation. Never publish or share it. This repository contains
+  no credentials and no captured price data; its tests use synthetic
+  documents.
 
 ## Project documents
 
@@ -375,4 +413,6 @@ token, but you should confirm.
 - [Glossary](docs/GLOSSARY.md) and [decision records](docs/adr/)
 - [Contributing and development setup](CONTRIBUTING.md)
 
-Licensed under the [MIT License](LICENSE).
+The Grid Price source code is licensed under the [MIT License](LICENSE). That
+licence covers the code only, not the ENTSO-E price data it retrieves; see
+[Data source, attribution and your responsibilities](#data-source-attribution-and-your-responsibilities).

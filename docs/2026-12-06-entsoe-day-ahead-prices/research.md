@@ -60,7 +60,7 @@ describe that library, not normative ENTSO-E behavior.
 | S13 | [Energy Prices, Article 12.1.D](https://transparencyplatform.zendesk.com/hc/en-us/articles/16647234190100) | First-party publication ownership/update information. |
 | S14 | [Regulation 543/2013, Article 12](https://www.legislation.gov.uk/eur/2013/543/article/12) | Official UK mirror used after EUR-Lex retrieval returned no usable text. |
 | S15 | [TP legal terms and conditions](https://transparencyplatform.zendesk.com/hc/en-us/articles/40921911218961-Legal-Terms-and-Conditions) | Terms PDF attachment 40921869376401 was text-extracted; not legal advice. |
-| S16 | Free-reuse list attached to [TP legal terms](https://transparencyplatform.zendesk.com/hc/en-us/articles/40921911218961-Legal-Terms-and-Conditions) | Attachment 40921869379729, dated 2023-10-18; PDF extraction may be incomplete. |
+| S16 | Free-reuse list attached to [TP legal terms](https://transparencyplatform.zendesk.com/hc/en-us/articles/40921911218961-Legal-Terms-and-Conditions) | Attachment 40921869379729, dated 2023-10-18; full text re-extracted and checked 2026-12-12. |
 | S17 | [NEMO Committee SDAC 15-minute go-live release](https://www.nemo-committee.eu/assets/files/market-coupling-steering-committee-confirms-go-live-of-15-minute-mtu-in-sdac-on-trading-day-30-september-2025-for-delivery-day-1-october-2025.pdf) | Search snippet from an owning publication only; full PDF not verified. |
 | S18 | [ACER HMMCP decision, Annex I](https://www.acer.europa.eu/sites/default/files/documents/Individual%20Decisions_annex/ACER%20Decision%2001-2023%20on%20HMMCP%20SDAC%20-%20Annex%201.pdf) | Snippet only; current active price limits not verified. |
 | S19 | [SDAC fallback manual](https://www.omip.pt/sites/default/files/2025-11/sdac-fallback-manual.pdf) | Owning market participant hosts it; snippet only. |
@@ -356,10 +356,14 @@ the primary owner's rights. They direct automated users to the machine-to-machin
 interface rather than GUI robot access. ENTSO-E does not guarantee the data's
 accuracy.
 
-**Qualified evidence, S16:** the extracted free-reuse list describes CC-BY 4.0
-for listed data with attribution and indication of changes. The researcher did
-not find Article 12.1.D in the extracted list. Extraction limitations mean this
-is **not proof** of exclusion and certainly not proof of blanket permission.
+**Verified from S16 (list of 18 October 2023, re-checked 2026-12-12):** listed
+data may be freely copied, redistributed and adapted under CC-BY 4.0 with
+attribution and indication of changes. The list's Transparency Regulation
+Article 12.1 entries are 12.1.a, 12.1.b, 12.1.c and 12.1.g only; **Article
+12.1.D day-ahead prices are not on the list**. They are therefore not
+CC-BY-licensed, and Terms of Use §3.1 requires the Primary Owner of Data's
+prior agreement for any use that risks prejudicing its copyright or related
+rights.
 
 **Proposed safeguards:**
 
