@@ -337,6 +337,37 @@ async def test_setup_without_coverage_retries_and_honors_rate_limit(
     assert price(hass) == 0.10
 
 
+async def test_reload_during_backoff_keeps_retrying_after_coverage_ends(
+    hass: HomeAssistant,
+    entry: MockConfigEntry,
+    upstream: FakeUpstream,
+    clock: FrozenDateTimeFactory,
+) -> None:
+    """A setup deferred by backoff still retries if its later refresh fails."""
+    upstream.responses[TOMORROW] = day_schedule(TOMORROW, status=ScheduleStatus.NO_DATA)
+    await setup_entry(hass, entry)
+
+    clock.tick(timedelta(hours=12, minutes=45))
+    upstream.fail_all(EntsoeRateLimitError(1200))
+    await entry.runtime_data.coordinator.async_refresh()
+    await hass.config_entries.async_unload(entry.entry_id)
+
+    upstream.calls.clear()
+    assert await setup_entry(hass, entry) is ConfigEntryState.LOADED
+    assert upstream.calls == []
+    assert price(hass) == 0.10
+
+    await advance(hass, clock, timedelta(minutes=20))
+    assert upstream.calls == [TOMORROW]
+    assert price(hass) is None
+
+    upstream.default = None
+    upstream.responses[TOMORROW] = day_schedule(TOMORROW, "0.30")
+    await advance(hass, clock, timedelta(minutes=21))
+    assert hass.states.get(STATUS).state == "ok"
+    assert price(hass) == 0.30
+
+
 async def test_valid_no_data_is_a_publication_outcome_not_a_failure(
     hass: HomeAssistant,
     entry: MockConfigEntry,

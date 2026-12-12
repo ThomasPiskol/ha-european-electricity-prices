@@ -144,6 +144,8 @@ class GridPriceDataUpdateCoordinator(
             if first and not self._has_coverage(now):
                 msg = "A previous failure is still backing off"
                 raise UpdateFailed(msg)
+            # Setup succeeds on restored coverage, so later failures must reschedule.
+            self._awaiting_first_refresh = False
             self._schedule_refresh_at(self._retry.not_before)
             return self._known_schedules()
 
