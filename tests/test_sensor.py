@@ -82,13 +82,14 @@ async def test_price_sensor_names_its_auction(
     hass.config_entries.async_update_entry(entry, options=options)
     await setup_entry(hass, entry)
 
-    assert hass.states.get("sensor.current_price").attributes["auction"] == auction
+    current = hass.states.get("sensor.grid_price_current_price")
+    assert current.attributes["auction"] == auction
 
 
-NEXT = "sensor.next_price"
-MINIMUM = "sensor.minimum_price_today"
-MAXIMUM = "sensor.maximum_price_today"
-AVERAGE = "sensor.average_price_today"
+NEXT = "sensor.grid_price_next_price"
+MINIMUM = "sensor.grid_price_minimum_price_today"
+MAXIMUM = "sensor.grid_price_maximum_price_today"
+AVERAGE = "sensor.grid_price_average_price_today"
 SCALARS = (NEXT, MINIMUM, MAXIMUM, AVERAGE)
 
 
@@ -205,7 +206,7 @@ async def test_partial_day_has_no_statistics_and_a_gap_has_no_next_price(
     await setup_entry(hass, entry)
 
     # Partial coverage ends at 13:00 UTC; the current interval is its last.
-    assert value(hass, "sensor.current_price") == 0.10
+    assert value(hass, "sensor.grid_price_current_price") == 0.10
     assert value(hass, NEXT) is None
     for entity_id in (MINIMUM, MAXIMUM, AVERAGE):
         assert value(hass, entity_id) is None
@@ -236,7 +237,7 @@ async def test_scalars_roll_over_at_berlin_midnight_offline(
     upstream.fail_all(EntsoeCommunicationError("offline"))
     await advance(hass, clock, timedelta(minutes=30))
 
-    assert value(hass, "sensor.current_price") == 0.30
+    assert value(hass, "sensor.grid_price_current_price") == 0.30
     assert value(hass, NEXT) == 0.40
     assert value(hass, MINIMUM) == 0.30
     assert value(hass, MAXIMUM) == 0.40

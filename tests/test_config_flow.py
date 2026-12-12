@@ -8,6 +8,7 @@ from unittest.mock import AsyncMock, patch
 import pytest
 from homeassistant import config_entries
 from homeassistant.data_entry_flow import FlowResultType
+from homeassistant.helpers import device_registry as dr
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 if TYPE_CHECKING:
@@ -31,7 +32,7 @@ from custom_components.grid_price.price_models import (
     ScheduleStatus,
 )
 
-from .conftest import TOMORROW, FakeUpstream, advance, day_schedule, setup_entry
+from .conftest import TODAY, TOMORROW, FakeUpstream, advance, day_schedule, setup_entry
 
 pytestmark = pytest.mark.usefixtures("enable_custom_integrations")
 
@@ -73,6 +74,29 @@ async def test_token_forms_link_to_the_transparency_platform(
     assert result["description_placeholders"]["transparency_url"] == (
         "https://transparency.entsoe.eu/"
     )
+
+
+async def test_setup_reuses_the_prices_the_flow_verified(
+    hass: HomeAssistant, upstream: FakeUpstream
+) -> None:
+    """Validation is the only request; setup adopts its result without refetching."""
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": config_entries.SOURCE_USER}
+    )
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {CONF_SECURITY_TOKEN: "synthetic-secret"}
+    )
+    await hass.async_block_till_done()
+
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert sorted(upstream.calls) == [TODAY, TOMORROW]
+    assert hass.states.get("sensor.grid_price_refresh_status").state == "ok"
+    assert hass.states.get("sensor.grid_price_current_price").state != "unavailable"
+    device = dr.async_get(hass).async_get_device(
+        identifiers={(DOMAIN, result["result"].entry_id)}
+    )
+    assert device is not None
+    assert device.name == "Grid Price"
 
 
 async def test_valid_no_data_creates_one_de_lu_entry(hass: HomeAssistant) -> None:

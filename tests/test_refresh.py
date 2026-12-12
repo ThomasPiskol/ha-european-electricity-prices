@@ -276,7 +276,8 @@ async def test_today_failure_does_not_discard_tomorrow_and_stops_after_rate_limi
 
     assert upstream.calls == [TODAY]
     assert price(hass) == 0.10
-    assert hass.states.get("binary_sensor.tomorrow_data_available").state == "on"
+    tomorrow = hass.states.get("binary_sensor.grid_price_tomorrow_data_available")
+    assert tomorrow.state == "on"
 
 
 async def test_ambiguous_tomorrow_keeps_todays_update_and_cached_tomorrow(

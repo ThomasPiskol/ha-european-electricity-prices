@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from homeassistant.core import callback
-from homeassistant.helpers.device_registry import DeviceInfo
+from homeassistant.helpers.device_registry import DeviceEntryType, DeviceInfo
 from homeassistant.helpers.event import async_track_point_in_utc_time
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from homeassistant.util import dt as dt_util
@@ -24,6 +24,7 @@ class GridPriceEntity(CoordinatorEntity[GridPriceDataUpdateCoordinator]):
     """Grid Price coordinator entity."""
 
     _attr_attribution = ATTRIBUTION
+    _attr_has_entity_name = True
 
     def __init__(
         self,
@@ -43,6 +44,9 @@ class GridPriceEntity(CoordinatorEntity[GridPriceDataUpdateCoordinator]):
                     coordinator.config_entry.entry_id,
                 ),
             },
+            name="Grid Price",
+            model="DE-LU day-ahead prices",
+            entry_type=DeviceEntryType.SERVICE,
         )
 
     @property

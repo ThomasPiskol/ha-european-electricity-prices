@@ -13,7 +13,7 @@ from homeassistant.util import dt as dt_util
 
 from .price_cache import InvalidCacheError
 from .price_client import EntsoePriceError, EntsoeRateLimitError
-from .price_models import DE_LU, PriceSchedule
+from .price_models import DE_LU, PriceSchedule, ScheduleStatus
 from .refresh import (
     UNUSABLE_RETRY_INTERVAL,
     ErrorCategory,
@@ -95,6 +95,23 @@ class GridPriceDataUpdateCoordinator(
         self.last_successful_refresh = cached.last_successful_refresh
         self.data = self._known_schedules()
 
+    async def async_adopt(self, schedules: tuple[PriceSchedule, ...]) -> None:
+        """Adopt complete schedules verified moments ago, e.g. by the config flow."""
+        now = dt_util.utcnow()
+        today = now.astimezone(DE_LU.timezone).date()
+        adopted = {
+            schedule.delivery_date: schedule
+            for schedule in schedules
+            if schedule.status is ScheduleStatus.COMPLETE
+            and schedule.delivery_date in (today, today + timedelta(days=1))
+        }
+        if not adopted:
+            return
+        self._schedules |= adopted
+        self._pending_verification.difference_update(adopted)
+        self.data = self._known_schedules()
+        await self._async_record_success(now)
+
     async def async_shutdown(self) -> None:
         """Cancel the scheduled refresh and ignore new runs."""
         self._cancel_timer()
@@ -165,7 +182,6 @@ class GridPriceDataUpdateCoordinator(
                     ErrorCategory.RATE_LIMIT,
                 ):
                     break
-
         now = dt_util.utcnow()
         self._awaiting_first_refresh = False
         self._pending_verification.difference_update(fetched)

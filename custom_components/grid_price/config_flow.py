@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import UTC, datetime, time, timedelta
+from datetime import UTC, datetime, timedelta
 from typing import TYPE_CHECKING
 
 import voluptuous as vol
@@ -18,12 +18,13 @@ from homeassistant.helpers.selector import (
 )
 
 from .const import CONF_AUCTION, CONF_SECURITY_TOKEN, DOMAIN
-from .data import entry_auction, entry_retry_state
+from .data import entry_auction, entry_retry_state, store_prefetched
 from .price_client import (
     EntsoeAuthenticationError,
     EntsoeCommunicationError,
     EntsoeInvalidDocumentError,
     EntsoePriceClient,
+    EntsoePriceError,
     EntsoeRateLimitError,
     EntsoeRequestError,
     EntsoeServerError,
@@ -49,15 +50,16 @@ AUCTION_SELECTOR = SelectSelector(
 async def async_fetch_delivery_days(
     hass: HomeAssistant, token: str, auction: Auction
 ) -> tuple[PriceSchedule, ...]:
-    """Fetch today and tomorrow for DE-LU."""
-    now = datetime.now(DE_LU.timezone)
-    today = now.date()
-    start = datetime.combine(today, time.min, DE_LU.timezone).astimezone(UTC)
-    end = datetime.combine(
-        today + timedelta(days=2), time.min, DE_LU.timezone
-    ).astimezone(UTC)
+    """Fetch today and tomorrow for DE-LU concurrently."""
+    today = datetime.now(DE_LU.timezone).date()
     client = EntsoePriceClient(token, async_get_clientsession(hass), auction)
-    return await client.async_fetch(DE_LU, start, end)
+    outcomes = await client.async_fetch_days(DE_LU, (today, today + timedelta(days=1)))
+    schedules = []
+    for outcome in outcomes.values():
+        if isinstance(outcome, EntsoePriceError):
+            raise outcome
+        schedules.append(outcome)
+    return tuple(schedules)
 
 
 async def async_validate(
@@ -67,7 +69,7 @@ async def async_validate(
     if retry and retry.not_before and datetime.now(UTC) < retry.not_before:
         return {"base": "rate_limit" if retry.rate_limited else "connection"}
     try:
-        await async_fetch_delivery_days(hass, token, auction)
+        schedules = await async_fetch_delivery_days(hass, token, auction)
     except EntsoeAuthenticationError:
         reason = "auth"
     except EntsoeCommunicationError, EntsoeServerError:
@@ -81,6 +83,7 @@ async def async_validate(
     except EntsoeRequestError:
         reason = "unknown"
     else:
+        store_prefetched(hass, auction, schedules)
         return {}
     return {"base": reason}
 

@@ -35,9 +35,9 @@ if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant
     from pytest_homeassistant_custom_component.common import MockConfigEntry
 
-PRICE = "sensor.current_price"
-STATUS = "sensor.refresh_status"
-LAST_REFRESH = "sensor.last_successful_refresh"
+PRICE = "sensor.grid_price_current_price"
+STATUS = "sensor.grid_price_refresh_status"
+LAST_REFRESH = "sensor.grid_price_last_successful_refresh"
 
 
 def price(hass: HomeAssistant) -> float | None:

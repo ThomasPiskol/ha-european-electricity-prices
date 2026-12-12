@@ -97,7 +97,10 @@ Once the repository is public:
    Prices of the two auctions are never mixed. A missing price of the selected
    auction is reported as missing and never filled from the other one.
 4. Submit. Grid Price performs a real price request to validate the token and
-   auction before it creates the entry.
+   auction before it creates the entry. ENTSO-E often needs 15 to 30 seconds
+   to answer, so the form stays busy for that long; the prices it fetched are
+   reused for the first refresh. Home Assistant then shows its standard
+   **Name and assign** step for the new **Grid Price** device; you can skip it.
 
 Only one DE-LU entry can exist. To change the auction later, use **Configure**
 on the entry; the new choice is validated and the entry reloads. Prices cached
@@ -118,14 +121,14 @@ already taken.
 
 | Entity ID | Meaning | Unit/state |
 | --- | --- | --- |
-| `sensor.current_price` | Price of the interval containing the present instant. Has an `auction` attribute (`sdac` or `exaa`). | EUR/kWh |
-| `sensor.next_price` | Price of the interval that starts exactly where the current one ends, including the first interval of tomorrow when known. | EUR/kWh |
-| `sensor.minimum_price_today` | Lowest price of today's delivery day. | EUR/kWh |
-| `sensor.maximum_price_today` | Highest price of today's delivery day. | EUR/kWh |
-| `sensor.average_price_today` | Average of today's delivery day, **weighted by interval duration**. | EUR/kWh |
-| `binary_sensor.tomorrow_data_available` | On only when a **complete** schedule for tomorrow's delivery day is known. | on/off |
-| `sensor.refresh_status` (diagnostic) | Health of the latest refresh: `ok`, `pending` or `error`. Attribute `error_category` is empty unless there is a failure. | enum |
-| `sensor.last_successful_refresh` (diagnostic) | Time of the latest refresh in which every requested day succeeded. | timestamp |
+| `sensor.grid_price_current_price` | Price of the interval containing the present instant. Has an `auction` attribute (`sdac` or `exaa`). | EUR/kWh |
+| `sensor.grid_price_next_price` | Price of the interval that starts exactly where the current one ends, including the first interval of tomorrow when known. | EUR/kWh |
+| `sensor.grid_price_minimum_price_today` | Lowest price of today's delivery day. | EUR/kWh |
+| `sensor.grid_price_maximum_price_today` | Highest price of today's delivery day. | EUR/kWh |
+| `sensor.grid_price_average_price_today` | Average of today's delivery day, **weighted by interval duration**. | EUR/kWh |
+| `binary_sensor.grid_price_tomorrow_data_available` | On only when a **complete** schedule for tomorrow's delivery day is known. | on/off |
+| `sensor.grid_price_refresh_status` (diagnostic) | Health of the latest refresh: `ok`, `pending` or `error`. Attribute `error_category` is empty unless there is a failure. | enum |
+| `sensor.grid_price_last_successful_refresh` (diagnostic) | Time of the latest refresh in which every requested day succeeded. | timestamp |
 
 Availability rules:
 
@@ -210,7 +213,7 @@ intervals:
   interval has not ended) is separate from whether the latest refresh worked.
   A failed refresh does not invalidate prices already known for intervals that
   have not ended, and expired intervals are never carried forward. Read
-  `sensor.refresh_status` and `sensor.last_successful_refresh` to see how
+  `sensor.grid_price_refresh_status` and `sensor.grid_price_last_successful_refresh` to see how
   recent the data is; a cached "tomorrow available" can be hours old if the
   status is `error`.
 
@@ -231,8 +234,8 @@ intervals:
   time are saved in Home Assistant's storage (`.storage/grid_price.<entry id>`).
   The token and raw responses are not stored there.
 - After a restart, valid cached prices are restored and used immediately, even
-  if ENTSO-E is unreachable. `sensor.refresh_status` is `pending` until the
-  first refresh attempt finishes and `sensor.last_successful_refresh` keeps the
+  if ENTSO-E is unreachable. `sensor.grid_price_refresh_status` is `pending` until the
+  first refresh attempt finishes and `sensor.grid_price_last_successful_refresh` keeps the
   *restored* time; a restart is never shown as a successful refresh. Yesterday's
   cache is never used as a current price.
 - If there is **no** usable cache and the first request fails, setup does not
@@ -256,12 +259,12 @@ alias: Grid Price - cheapest slot tomorrow
 description: Notify the cheapest interval once tomorrow's prices are complete.
 triggers:
   - trigger: state
-    entity_id: binary_sensor.tomorrow_data_available
+    entity_id: binary_sensor.grid_price_tomorrow_data_available
     to: "on"
 actions:
   - action: grid_price.get_prices
     data:
-      config_entry_id: "{{ config_entry_id('sensor.current_price') }}"
+      config_entry_id: "{{ config_entry_id('sensor.grid_price_current_price') }}"
       day: tomorrow
     response_variable: tomorrow
     continue_on_error: true
@@ -303,7 +306,7 @@ actions:
 
 Notes:
 
-- `config_entry_id('sensor.current_price')` looks up the entry that owns the
+- `config_entry_id('sensor.grid_price_current_price')` looks up the entry that owns the
   sensor. Alternatively select the entry in the visual editor and switch to
   YAML to see its ID.
 - `continue_on_error: true` lets the automation reach its own failure handling
@@ -318,7 +321,7 @@ Notes:
 
 ## Troubleshooting
 
-`sensor.refresh_status` and its `error_category` attribute tell you which of
+`sensor.grid_price_refresh_status` and its `error_category` attribute tell you which of
 the following applies. Messages never contain your token or raw ENTSO-E
 responses.
 
@@ -334,7 +337,7 @@ responses.
 | `storage` | The price cache could not be saved. | Check disk space and Home Assistant's logs. Prices stay available in memory; a restart before it recovers may lose offline coverage. |
 | Setup shows "failed to set up, retrying" | No usable cache and the first request failed. | Fix the cause above (connection, token); Home Assistant retries automatically. |
 | Config-flow error "security token was rejected" | Token invalid, or API access not granted. | Check the token and your ENTSO-E API access. |
-| Price sensors unavailable | No known interval covers now. Prices are never carried forward or zeroed. | Check `sensor.refresh_status` and wait for recovery. |
+| Price sensors unavailable | No known interval covers now. Prices are never carried forward or zeroed. | Check `sensor.grid_price_refresh_status` and wait for recovery. |
 
 Enable debug logging for `custom_components.grid_price` when reporting a
 problem, and review logs before attaching them: the integration does not log the

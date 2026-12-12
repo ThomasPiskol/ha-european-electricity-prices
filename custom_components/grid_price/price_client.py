@@ -1,5 +1,7 @@
 """Asynchronous ENTSO-E day-ahead price retrieval."""
 
+from __future__ import annotations
+
 import asyncio
 import math
 from datetime import UTC, date, datetime, time, timedelta
@@ -7,6 +9,7 @@ from decimal import Decimal, InvalidOperation
 from email.utils import parsedate_to_datetime
 from http import HTTPStatus
 from itertools import pairwise
+from typing import TYPE_CHECKING
 from xml.etree import ElementTree as ET
 
 import aiohttp
@@ -19,6 +22,9 @@ from .price_models import (
     PriceSchedule,
     ScheduleStatus,
 )
+
+if TYPE_CHECKING:
+    from collections.abc import Sequence
 
 API_URL = "https://web-api.tp.entsoe.eu/api"
 SEQUENCE_FIELD = "classificationSequence_AttributeInstanceComponent.position"
@@ -377,6 +383,27 @@ class EntsoePriceClient:
                 day + timedelta(days=1), time.min, zone.timezone
             ).astimezone(UTC),
         )
+
+    async def async_fetch_days(
+        self, zone: BiddingZone, days: Sequence[date]
+    ) -> dict[date, PriceSchedule | EntsoePriceError]:
+        """
+        Fetch delivery days concurrently; each keeps its own outcome.
+
+        ENTSO-E answers in many seconds, so sequential requests multiply the wait.
+        """
+        results = await asyncio.gather(
+            *(self.async_fetch_day(zone, day) for day in days),
+            return_exceptions=True,
+        )
+        outcomes: dict[date, PriceSchedule | EntsoePriceError] = {}
+        for day, result in zip(days, results, strict=True):
+            if isinstance(result, BaseException) and not isinstance(
+                result, EntsoePriceError
+            ):
+                raise result
+            outcomes[day] = result
+        return outcomes
 
     async def _async_fetch_day(
         self, zone: BiddingZone, start: datetime, end: datetime

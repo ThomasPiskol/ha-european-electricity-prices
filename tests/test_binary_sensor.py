@@ -25,7 +25,7 @@ if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant
     from pytest_homeassistant_custom_component.common import MockConfigEntry
 
-AVAILABLE = "binary_sensor.tomorrow_data_available"
+AVAILABLE = "binary_sensor.grid_price_tomorrow_data_available"
 
 
 @pytest.mark.parametrize(

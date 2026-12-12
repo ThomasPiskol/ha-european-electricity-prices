@@ -11,7 +11,13 @@ from homeassistant.loader import async_get_loaded_integration
 
 from .const import CONF_SECURITY_TOKEN, DOMAIN, LOGGER
 from .coordinator import GridPriceDataUpdateCoordinator
-from .data import GridPriceConfigEntry, GridPriceData, entry_auction, entry_retry_state
+from .data import (
+    GridPriceConfigEntry,
+    GridPriceData,
+    entry_auction,
+    entry_retry_state,
+    pop_prefetched,
+)
 from .price_cache import PriceCache
 from .price_client import EntsoePriceClient
 from .services import async_setup_services
@@ -55,6 +61,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: GridPriceConfigEntry) ->
     )
 
     await coordinator.async_restore()
+    await coordinator.async_adopt(pop_prefetched(hass, auction))
     # https://developers.home-assistant.io/docs/integration_fetching_data#coordinated-single-api-poll-for-data-for-all-entities
     await coordinator.async_config_entry_first_refresh()
 

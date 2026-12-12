@@ -71,17 +71,17 @@ python scripts/demo-drive states
 Expected: `type=create_entry ... title=DE-LU day-ahead prices`, then eight
 entities (the script lists them with `integration_entities`):
 
-- `sensor.current_price` carries the `auction` attribute `sdac`;
-- `sensor.next_price`, `sensor.minimum_price_today`,
-  `sensor.maximum_price_today`, `sensor.average_price_today` have numeric states
+- `sensor.grid_price_current_price` carries the `auction` attribute `sdac`;
+- `sensor.grid_price_next_price`, `sensor.grid_price_minimum_price_today`,
+  `sensor.grid_price_maximum_price_today`, `sensor.grid_price_average_price_today` have numeric states
   (EUR/kWh);
-- `binary_sensor.tomorrow_data_available` is `on` when tomorrow's prices are
+- `binary_sensor.grid_price_tomorrow_data_available` is `on` when tomorrow's prices are
   published (after about 13:00 Berlin, see Step 6);
-- `sensor.refresh_status` is `ok` and `sensor.last_successful_refresh` is a
+- `sensor.grid_price_refresh_status` is `ok` and `sensor.grid_price_last_successful_refresh` is a
   timestamp.
 
 To select the EXAA auction instead, run `python scripts/demo-drive remove`
-and then `python scripts/demo-drive setup exaa`; `sensor.current_price` then
+and then `python scripts/demo-drive setup exaa`; `sensor.grid_price_current_price` then
 reports `auction` `exaa`.
 
 ## Step 3 - Schedules for automations (US-02, US-04)
@@ -115,9 +115,9 @@ python scripts/demo-drive states
 python scripts/demo-drive prices tomorrow
 ```
 
-Expected: price sensors and `binary_sensor.tomorrow_data_available` keep their
-values; `sensor.refresh_status` is `error`, its `error_category` is
-`communication`, and `sensor.last_successful_refresh` is the **restored** time
+Expected: price sensors and `binary_sensor.grid_price_tomorrow_data_available` keep their
+values; `sensor.grid_price_refresh_status` is `error`, its `error_category` is
+`communication`, and `sensor.grid_price_last_successful_refresh` is the **restored** time
 from before the restart (not the restart time). The action returns the cached
 `status=complete` schedule with `refresh_status=error
 error_category=communication` and the same old `last_successful_refresh`.
@@ -132,8 +132,8 @@ python scripts/demo-drive prices tomorrow
 ```
 
 Expected: after the next retry (backoff starts at one minute),
-`sensor.refresh_status` is `ok`, `error_category` empty and
-`sensor.last_successful_refresh` is newer than in Step 4. To retry at once
+`sensor.grid_price_refresh_status` is `ok`, `error_category` empty and
+`sensor.grid_price_last_successful_refresh` is newer than in Step 4. To retry at once
 instead of waiting, run `python scripts/demo-drive reload`.
 
 ## Step 6 - Tomorrow's prices not yet published (US-04, US-05)
@@ -141,7 +141,7 @@ instead of waiting, run `python scripts/demo-drive reload`.
 Time-window dependent: only observable on a Berlin morning, before SDAC prices
 are normally published (about 13:00 Berlin; 11:15 for EXAA). On a fresh
 instance (repeat Steps 0 and 2 then) the expected result is:
-`binary_sensor.tomorrow_data_available` `off`, `sensor.refresh_status` `ok`
+`binary_sensor.grid_price_tomorrow_data_available` `off`, `sensor.grid_price_refresh_status` `ok`
 (not an error), and `python scripts/demo-drive prices tomorrow` reporting an
 HTTP error because nothing is cached for tomorrow. Grid Price does not request
 tomorrow before the expected publication time and keeps polling every 15
