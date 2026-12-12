@@ -52,6 +52,42 @@
                 "sdac": "SDAC (coupled, 12:00)",
                 "exaa": "EXAA (10:15)"
             }
+        },
+        "day": {
+            "options": {
+                "today": "Today",
+                "tomorrow": "Tomorrow"
+            }
+        }
+    },
+    "services": {
+        "get_prices": {
+            "name": "Get prices",
+            "description": "Returns the cached day-ahead price schedule of a Berlin delivery day without contacting ENTSO-E. The response contains zone, delivery_date, timezone, currency, unit, status (complete, partial or no_data), refresh_status (ok, pending or error), last_successful_refresh, error_category and intervals, a list of UTC start, end and price (EUR/kWh) entries sorted by start.",
+            "fields": {
+                "config_entry_id": {
+                    "name": "Entry",
+                    "description": "The Grid Price entry to read."
+                },
+                "day": {
+                    "name": "Day",
+                    "description": "The Berlin delivery day to return."
+                }
+            }
+        }
+    },
+    "exceptions": {
+        "entry_not_found": {
+            "message": "The selected entry is not a Grid Price entry."
+        },
+        "entry_not_loaded": {
+            "message": "The selected Grid Price entry is not loaded."
+        },
+        "invalid_day": {
+            "message": "The day must be today or tomorrow."
+        },
+        "no_schedule": {
+            "message": "No verified prices are cached for {delivery_date}."
         }
     },
     "entity": {

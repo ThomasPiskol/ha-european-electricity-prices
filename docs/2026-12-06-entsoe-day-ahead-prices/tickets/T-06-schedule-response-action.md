@@ -1,6 +1,6 @@
 # T-06 - Expose cached schedules through a response action
 
-Status: open
+Status: resolved
 Epic: `entsoe-day-ahead-prices`; plan, dependency graph and integration record in [tickets.md](../tickets.md).
 
 **Stories:** US-04.
