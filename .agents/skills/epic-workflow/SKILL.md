@@ -1,8 +1,13 @@
 ---
-name: epic-workflow
 description: Orchestrate a repository epic through a grill-with-docs interview, approved stories and dependency-mapped tickets, sequential implementation, and final review. Use to plan, implement, or resume an epic with this workflow, not for unrelated interviews, debugging, experiments, or ad-hoc fixes.
+metadata:
+    github-path: epic-workflow
+    github-ref: refs/heads/main
+    github-repo: https://github.com/ThomasPiskol/epic-workflow-skill
+    github-repo-id: "1486015853"
+    github-tree-sha: 1ef7c8c8ef84d18b995bb295a03d4fbddf8e1122
+name: epic-workflow
 ---
-
 # Epic workflow
 
 This skill owns the epic's sequence, artifacts, and approval gates. It uses
@@ -69,12 +74,27 @@ commits are made.
 
 ## Collaborating skills
 
-Use `grill-with-docs` for planning and preserve its interview process. Check
-whether its instructions are already loaded; otherwise invoke it using the
-host's supported mechanism. If it is missing, inform the user and pause until
-it is available. If it cannot be invoked by the agent, inform the user and ask
-them to invoke or enable it; pause until its instructions are available. Never
-silently substitute another skill or claim the interview was performed.
+`grill-with-docs` may be invocable only by the user, so hand the interview
+over rather than invoking it. When the interview is due, select the epic and
+branch as above, then stop and give the user a complete prompt to copy and
+paste into this conversation, in one fenced `text` block. Start the prompt
+with `/grill-with-docs` and include:
+
+- the epic's goal in one or two sentences, and its directory, branch, and
+  starting commit;
+- the context gathered so far: relevant code areas, existing glossaries, ADRs,
+  and `AGENTS.md` or `CLAUDE.md` guidance, by path, plus known constraints and
+  open questions;
+- `docs/GLOSSARY.md` for glossary entries and `docs/adr/` for ADRs, overriding
+  the skill's default locations, and existing documentation elsewhere to
+  reference rather than duplicate;
+- that the interview ends when the user confirms shared understanding, without
+  writing stories, specs, or tickets, because this workflow drafts those next.
+
+Keep applying this workflow during the interview and preserve that skill's
+interview process. If the user prefers `grill-me`, generate the same prompt
+starting with `/grill-me` and omit glossary and ADR instructions. When the
+user confirms shared understanding, resume with **1. User stories**.
 
 Use the environment's available TDD skill for code story planning, ticket
 planning, and implementation, and `code-review` for the final review. If a
@@ -84,8 +104,9 @@ configuration work, plan appropriate non-test verification instead of tests.
 
 ## Planning and approval
 
-Run the interview to shared understanding, recording glossary entries and ADRs
-in the locations above as decisions warrant them. Once the user confirms that
+Hand over the interview as described in **Collaborating skills** and continue
+it to shared understanding, recording glossary entries and ADRs in the
+locations above as decisions warrant them. Once the user confirms that
 understanding, draft the stories. Confirmation of an interview does not approve
 an unseen story document.
 
@@ -196,8 +217,9 @@ files), and approval history. Inspect
 Git history, the current checkout and branch, active agents, and available
 check results. Reconcile status with evidence: completed tickets must be
 integrated and verified. Identify active, ready, and blocked tickets and avoid
-duplicate assignments. Recover missing approval or verification before
-continuing affected work. If all tickets are integrated, apply the final
+duplicate assignments. If no confirmed interview or approved stories exist,
+generate the handover prompt again, including the decisions recorded so far.
+Recover missing approval or verification before continuing affected work. If all tickets are integrated, apply the final
 review and demo criteria before declaring completion.
 
 ## Attribution
