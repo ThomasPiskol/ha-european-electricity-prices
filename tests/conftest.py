@@ -30,7 +30,7 @@ if TYPE_CHECKING:
     from homeassistant.config_entries import ConfigEntryState
     from homeassistant.core import HomeAssistant
 
-START = datetime(2026, 12, 7, 10, 0, tzinfo=UTC)
+START = datetime(2026, 12, 7, 12, 30, tzinfo=UTC)
 TODAY = date(2026, 12, 7)
 TOMORROW = date(2026, 12, 8)
 TOKEN = "synthetic-secret"  # noqa: S105 -- Synthetic credential, never sent externally.
@@ -41,14 +41,14 @@ def day_schedule(
     price: str = "0.10",
     status: ScheduleStatus = ScheduleStatus.COMPLETE,
 ) -> PriceSchedule:
-    """Create a synthetic hourly schedule: complete, partial (12 h) or no data."""
+    """Create a synthetic hourly schedule: complete, partial (14 h) or no data."""
     start = datetime.combine(day, time.min, DE_LU.timezone).astimezone(UTC)
     end = datetime.combine(
         day + timedelta(days=1), time.min, DE_LU.timezone
     ).astimezone(UTC)
     hours = {
         ScheduleStatus.COMPLETE: 24,
-        ScheduleStatus.PARTIAL: 12,
+        ScheduleStatus.PARTIAL: 14,
         ScheduleStatus.NO_DATA: 0,
     }[status]
     intervals = tuple(
@@ -104,7 +104,7 @@ def _enable_integration(enable_custom_integrations: None) -> None:
 
 @pytest.fixture
 def clock(freezer: FrozenDateTimeFactory) -> FrozenDateTimeFactory:
-    """Freeze time at a Berlin late morning."""
+    """Freeze time at a Berlin afternoon, after SDAC publication."""
     freezer.move_to(START)
     return freezer
 

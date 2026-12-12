@@ -367,7 +367,7 @@ async def test_reload_during_backoff_keeps_retrying_after_coverage_ends(
     upstream.responses[TOMORROW] = day_schedule(TOMORROW, status=ScheduleStatus.NO_DATA)
     await setup_entry(hass, entry)
 
-    clock.tick(timedelta(hours=12, minutes=45))
+    clock.tick(timedelta(hours=10, minutes=15))
     upstream.fail_all(EntsoeRateLimitError(1200))
     await entry.runtime_data.coordinator.async_refresh()
     await hass.config_entries.async_unload(entry.entry_id)

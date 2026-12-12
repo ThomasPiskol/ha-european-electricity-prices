@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import asyncio
-from datetime import UTC, datetime, time, timedelta
+from datetime import datetime, timedelta
 from typing import TYPE_CHECKING
 
 from homeassistant.exceptions import ConfigEntryAuthFailed
@@ -13,16 +13,17 @@ from homeassistant.util import dt as dt_util
 
 from .price_cache import InvalidCacheError
 from .price_client import EntsoePriceError, EntsoeRateLimitError
-from .price_models import DE_LU, PriceSchedule, ScheduleStatus
+from .price_models import DE_LU, PriceSchedule
 from .refresh import (
-    INCOMPLETE_TOMORROW_INTERVAL,
-    NORMAL_INTERVAL,
+    UNUSABLE_RETRY_INTERVAL,
     ErrorCategory,
     RefreshStatus,
     RetryState,
     backoff_delay,
     classify,
+    days_to_request,
     is_transient,
+    next_refresh,
     worst_failure,
 )
 
@@ -71,6 +72,8 @@ class GridPriceDataUpdateCoordinator(
         self._lock = asyncio.Lock()
         self._unsub_timer: CALLBACK_TYPE | None = None
         self._awaiting_first_refresh = True
+        # Complete days are final, but a (re)load re-verifies them until a success.
+        self._refetch_complete = True
         self._auth_failed = False
         self._storage_failed = False
         self._failure: ErrorCategory | None = None
@@ -151,9 +154,15 @@ class GridPriceDataUpdateCoordinator(
 
         today = now.astimezone(DE_LU.timezone).date()
         days = (today, today + timedelta(days=1))
+        requested = days_to_request(
+            self._schedules,
+            now,
+            self._client.auction,
+            refetch_complete=self._refetch_complete,
+        )
         fetched: dict[date, PriceSchedule] = {}
         failures: list[EntsoePriceError] = []
-        for day in days:
+        for day in requested:
             try:
                 fetched[day] = await self._client.async_fetch_day(DE_LU, day)
             except EntsoePriceError as error:
@@ -171,7 +180,14 @@ class GridPriceDataUpdateCoordinator(
             for day, schedule in (self._schedules | fetched).items()
             if day in days
         }
+        if not requested:
+            # Nothing was retrieved, so refresh health stays as it was.
+            self._schedule_refresh_at(
+                next_refresh(self._schedules, now, self._client.auction)
+            )
+            return self._known_schedules()
         if not failures:
+            self._refetch_complete = False
             await self._async_record_success(now)
             return self._known_schedules()
 
@@ -210,7 +226,7 @@ class GridPriceDataUpdateCoordinator(
             self._retry.failures += 1
             delay = backoff_delay(self._retry.failures)
         else:
-            delay = NORMAL_INTERVAL
+            delay = UNUSABLE_RETRY_INTERVAL
         self._retry.not_before = now + delay if category in _BLOCKING else None
         if schedule:
             self._schedule_refresh_at(now + delay)
@@ -222,14 +238,9 @@ class GridPriceDataUpdateCoordinator(
         self._retry.not_before = None
         self.last_successful_refresh = now
         await self._async_persist(now)
-        local_today = now.astimezone(DE_LU.timezone).date()
-        tomorrow = self._schedules.get(local_today + timedelta(days=1))
-        complete = tomorrow is not None and tomorrow.status is ScheduleStatus.COMPLETE
-        midnight = datetime.combine(
-            local_today + timedelta(days=1), time.min, DE_LU.timezone
-        ).astimezone(UTC)
-        delay = NORMAL_INTERVAL if complete else INCOMPLETE_TOMORROW_INTERVAL
-        self._schedule_refresh_at(min(now + delay, midnight))
+        self._schedule_refresh_at(
+            next_refresh(self._schedules, now, self._client.auction)
+        )
 
     async def _async_persist(self, now: datetime) -> None:
         saved = await self._cache.async_save(

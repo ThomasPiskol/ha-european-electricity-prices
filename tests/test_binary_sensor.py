@@ -12,7 +12,6 @@ from custom_components.grid_price.price_client import EntsoeCommunicationError
 from custom_components.grid_price.price_models import ScheduleStatus
 
 from .conftest import (
-    TODAY,
     TOMORROW,
     FakeUpstream,
     advance,
@@ -60,9 +59,11 @@ async def test_cached_availability_survives_a_failed_refresh_visibly(
 ) -> None:
     """The cached indication stays on while refresh health reports the failure."""
     await setup_entry(hass, entry)
+    await hass.config_entries.async_unload(entry.entry_id)
     upstream.fail_all(EntsoeCommunicationError("offline"))
 
-    await advance(hass, clock, timedelta(hours=1))
+    clock.tick(timedelta(hours=1))
+    await setup_entry(hass, entry)
 
     assert hass.states.get(AVAILABLE).state == "on"
     assert hass.states.get(STATUS).state == "error"
@@ -74,22 +75,20 @@ async def test_availability_refers_to_the_new_tomorrow_at_berlin_midnight(
     upstream: FakeUpstream,
     clock: FrozenDateTimeFactory,
 ) -> None:
-    """Without a connection the cached day turns into today, leaving no tomorrow."""
+    """The cached day turns into today locally, leaving no tomorrow and no request."""
     await hass.config.async_set_time_zone("Pacific/Auckland")
     clock.move_to(datetime(2026, 12, 7, 22, 30, tzinfo=UTC))
     await setup_entry(hass, entry)
     assert hass.states.get(AVAILABLE).state == "on"
 
-    upstream.fail_all(EntsoeCommunicationError("offline"))
     upstream.calls.clear()
     await advance(hass, clock, timedelta(minutes=29))
     assert hass.states.get(AVAILABLE).state == "on"
-    assert upstream.calls == []
     await advance(hass, clock, timedelta(minutes=1))
 
     assert hass.states.get(AVAILABLE).state == "off"
-    assert hass.states.get(STATUS).state == "error"
-    assert TODAY not in upstream.calls
+    assert hass.states.get(STATUS).state == "ok"
+    assert upstream.calls == []
 
 
 async def test_availability_has_stable_identity_and_unloads_cleanly(

@@ -58,6 +58,12 @@ Whether a complete price schedule is known for the next delivery day. Missing
 or partial publication is not a zero-price schedule.
 _Avoid_: API availability
 
+**Expected publication time**:
+The local time, on the day before delivery, after which a day-ahead auction's
+prices are normally available: one hour after its gate closure. It guides when
+to look, never whether prices are valid; actual publication can be later.
+_Avoid_: Publication deadline, release hour
+
 **Security token**:
 The operator's personal ENTSO-E credential that authorizes price requests. Each
 operator uses their own; it is never shared, published or redistributed.

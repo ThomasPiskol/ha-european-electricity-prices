@@ -204,7 +204,7 @@ async def test_partial_day_has_no_statistics_and_a_gap_has_no_next_price(
     upstream.responses[TOMORROW] = day_schedule(TOMORROW)
     await setup_entry(hass, entry)
 
-    # Partial coverage ends at 11:00 UTC; the current interval is its last.
+    # Partial coverage ends at 13:00 UTC; the current interval is its last.
     assert value(hass, "sensor.current_price") == 0.10
     assert value(hass, NEXT) is None
     for entity_id in (MINIMUM, MAXIMUM, AVERAGE):

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import random
 from dataclasses import dataclass
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 from enum import StrEnum
 from typing import TYPE_CHECKING
 
@@ -17,12 +17,18 @@ from .price_client import (
     EntsoeRateLimitError,
     EntsoeServerError,
 )
+from .price_models import DE_LU, ScheduleStatus
 
 if TYPE_CHECKING:
-    from datetime import datetime
+    from collections.abc import Mapping
+    from datetime import date
 
-NORMAL_INTERVAL = timedelta(hours=1)
-INCOMPLETE_TOMORROW_INTERVAL = timedelta(minutes=15)
+    from .price_models import Auction, PriceSchedule
+
+POLL_INTERVAL = timedelta(minutes=15)
+UNUSABLE_RETRY_INTERVAL = timedelta(hours=1)
+PUBLICATION_DELAY = timedelta(hours=1)
+MAX_PUBLICATION_JITTER = timedelta(minutes=5)
 BACKOFF_START = timedelta(minutes=1)
 BACKOFF_CAP = timedelta(hours=1)
 MAX_JITTER = 0.1
@@ -109,3 +115,53 @@ def backoff_delay(failures: int) -> timedelta:
     base = min(BACKOFF_START * 2 ** min(max(failures - 1, 0), 7), BACKOFF_CAP)
     jitter = random.uniform(0, MAX_JITTER)  # noqa: S311 -- Scheduling jitter only.
     return min(base * (1 + jitter), BACKOFF_CAP)
+
+
+def expected_publication(auction: Auction, day: date) -> datetime:
+    """Return when the auction's prices for a delivery day are normally published."""
+    closure = datetime.combine(
+        day - timedelta(days=1), auction.gate_closure, DE_LU.timezone
+    )
+    return (closure + PUBLICATION_DELAY).astimezone(UTC)
+
+
+def _is_complete(schedules: Mapping[date, PriceSchedule], day: date) -> bool:
+    schedule = schedules.get(day)
+    return schedule is not None and schedule.status is ScheduleStatus.COMPLETE
+
+
+def days_to_request(
+    schedules: Mapping[date, PriceSchedule],
+    now: datetime,
+    auction: Auction,
+    *,
+    refetch_complete: bool,
+) -> tuple[date, ...]:
+    """Return the delivery days worth requesting; complete days are final."""
+    today = now.astimezone(DE_LU.timezone).date()
+    tomorrow = today + timedelta(days=1)
+    published = now >= expected_publication(auction, tomorrow)
+    return tuple(
+        day
+        for day in ((today, tomorrow) if published else (today,))
+        if refetch_complete or not _is_complete(schedules, day)
+    )
+
+
+def next_refresh(
+    schedules: Mapping[date, PriceSchedule], now: datetime, auction: Auction
+) -> datetime:
+    """Return when to refresh next: poll missing days, else await publication."""
+    today = now.astimezone(DE_LU.timezone).date()
+    tomorrow = today + timedelta(days=1)
+    if not _is_complete(schedules, today):
+        return now + POLL_INTERVAL
+    if _is_complete(schedules, tomorrow):
+        anchor = expected_publication(auction, tomorrow + timedelta(days=1))
+    else:
+        anchor = expected_publication(auction, tomorrow)
+        if now >= anchor:
+            return now + POLL_INTERVAL
+    # Jitter keeps installations from requesting at the same instant.
+    jitter = random.uniform(0, MAX_PUBLICATION_JITTER.total_seconds())  # noqa: S311
+    return anchor + timedelta(seconds=jitter)

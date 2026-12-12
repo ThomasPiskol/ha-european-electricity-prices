@@ -2,13 +2,16 @@
 
 from __future__ import annotations
 
-from datetime import timedelta
+from datetime import UTC, date, datetime, timedelta
 from typing import TYPE_CHECKING, Any
 from unittest.mock import patch
 
+import pytest
 from homeassistant.config_entries import SOURCE_REAUTH, ConfigEntryState
 from homeassistant.const import STATE_UNAVAILABLE
+from homeassistant.util import dt as dt_util
 
+from custom_components.grid_price.const import CONF_AUCTION
 from custom_components.grid_price.price_client import (
     EntsoeAmbiguousDataError,
     EntsoeAuthenticationError,
@@ -18,8 +21,8 @@ from custom_components.grid_price.price_client import (
     EntsoeRequestError,
     EntsoeServerError,
 )
-from custom_components.grid_price.price_models import ScheduleStatus
-from custom_components.grid_price.refresh import backoff_delay
+from custom_components.grid_price.price_models import Auction, ScheduleStatus
+from custom_components.grid_price.refresh import backoff_delay, next_refresh
 
 from .conftest import (
     START,
@@ -38,6 +41,8 @@ if TYPE_CHECKING:
     from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 MINUTE = timedelta(minutes=1)
+DAY_AFTER = date(2026, 12, 9)
+NO_JITTER = patch("custom_components.grid_price.refresh.random.uniform", return_value=0)
 
 
 def health(hass: HomeAssistant) -> tuple[str, Any]:
@@ -46,49 +51,96 @@ def health(hass: HomeAssistant) -> tuple[str, Any]:
     return state.state, state.attributes["error_category"]
 
 
-async def test_complete_tomorrow_is_refreshed_hourly(
-    hass: HomeAssistant,
-    entry: MockConfigEntry,
-    upstream: FakeUpstream,
-    clock: FrozenDateTimeFactory,
+async def setup_awaiting_tomorrow(
+    hass: HomeAssistant, entry: MockConfigEntry, upstream: FakeUpstream
 ) -> None:
-    """With tomorrow complete the normal schedule is one refresh per hour."""
-    await setup_entry(hass, entry)
-    upstream.calls.clear()
-
-    await advance(hass, clock, 59 * MINUTE)
-    assert upstream.calls == []
-    await advance(hass, clock, MINUTE)
-    assert upstream.calls == [TODAY, TOMORROW]
-
-
-async def test_absent_tomorrow_is_retried_every_fifteen_minutes(
-    hass: HomeAssistant,
-    entry: MockConfigEntry,
-    upstream: FakeUpstream,
-    clock: FrozenDateTimeFactory,
-) -> None:
-    """Missing publication is retried quickly and then settles to hourly."""
+    """Set up after publication with tomorrow unpublished, so it is polled."""
     upstream.responses[TOMORROW] = day_schedule(TOMORROW, status=ScheduleStatus.NO_DATA)
     await setup_entry(hass, entry)
-    assert health(hass) == ("ok", None)
     upstream.calls.clear()
+
+
+async def test_complete_days_wait_for_the_next_publication_across_midnight(
+    hass: HomeAssistant,
+    entry: MockConfigEntry,
+    upstream: FakeUpstream,
+    clock: FrozenDateTimeFactory,
+) -> None:
+    """Complete days are final: the next request is the new tomorrow at 13:00."""
+    with NO_JITTER:
+        await setup_entry(hass, entry)
+        upstream.calls.clear()
+
+        # START is 13:30 Berlin; the next SDAC publication is 13:00 tomorrow.
+        await advance(hass, clock, timedelta(hours=23, minutes=29))
+        assert upstream.calls == []
+        await advance(hass, clock, MINUTE)
+    assert upstream.calls == [DAY_AFTER]
+
+
+@pytest.mark.parametrize(
+    ("auction", "publication"),
+    [
+        (Auction.SDAC, datetime(2026, 12, 7, 12, tzinfo=UTC)),
+        (Auction.EXAA, datetime(2026, 12, 7, 10, 15, tzinfo=UTC)),
+    ],
+)
+async def test_missing_tomorrow_is_not_requested_before_publication(
+    hass: HomeAssistant,
+    entry: MockConfigEntry,
+    upstream: FakeUpstream,
+    clock: FrozenDateTimeFactory,
+    auction: Auction,
+    publication: datetime,
+) -> None:
+    """Each auction's tomorrow is requested from one hour after its gate closure."""
+    hass.config_entries.async_update_entry(entry, options={CONF_AUCTION: auction})
+    clock.move_to(datetime(2026, 12, 7, 7, tzinfo=UTC))
+    with NO_JITTER:
+        await setup_entry(hass, entry)
+        assert upstream.calls == [TODAY]
+        assert hass.states.get(STATUS).state == "ok"
+        upstream.calls.clear()
+
+        await advance(hass, clock, publication - MINUTE - dt_util.utcnow())
+        assert upstream.calls == []
+        await advance(hass, clock, MINUTE)
+    assert upstream.calls == [TOMORROW]
+
+
+async def test_publication_waits_are_jittered_by_at_most_five_minutes() -> None:
+    """Installations spread their first request after publication."""
+    now = datetime(2026, 12, 7, 7, tzinfo=UTC)
+    schedules = {TODAY: day_schedule(TODAY)}
+    publication = datetime(2026, 12, 7, 12, tzinfo=UTC)
+    for _ in range(50):
+        when = next_refresh(schedules, now, Auction.SDAC)
+        assert publication <= when <= publication + 5 * MINUTE
+
+
+async def test_absent_tomorrow_is_polled_every_fifteen_minutes_until_complete(
+    hass: HomeAssistant,
+    entry: MockConfigEntry,
+    upstream: FakeUpstream,
+    clock: FrozenDateTimeFactory,
+) -> None:
+    """After publication only the missing day is polled, and polling then stops."""
+    await setup_awaiting_tomorrow(hass, entry, upstream)
+    assert health(hass) == ("ok", None)
 
     await advance(hass, clock, 14 * MINUTE)
     assert upstream.calls == []
     await advance(hass, clock, MINUTE)
-    assert upstream.calls == [TODAY, TOMORROW]
+    assert upstream.calls == [TOMORROW]
 
     upstream.responses[TOMORROW] = day_schedule(TOMORROW)
     await advance(hass, clock, 15 * MINUTE)
     upstream.calls.clear()
-    await advance(hass, clock, 15 * MINUTE)
+    await advance(hass, clock, timedelta(hours=12))
     assert upstream.calls == []
-    await advance(hass, clock, 45 * MINUTE)
-    assert upstream.calls == [TODAY, TOMORROW]
 
 
-async def test_partial_tomorrow_is_retried_every_fifteen_minutes(
+async def test_partial_tomorrow_is_polled_every_fifteen_minutes(
     hass: HomeAssistant,
     entry: MockConfigEntry,
     upstream: FakeUpstream,
@@ -100,27 +152,23 @@ async def test_partial_tomorrow_is_retried_every_fifteen_minutes(
     upstream.calls.clear()
 
     await advance(hass, clock, 15 * MINUTE)
-    assert upstream.calls == [TODAY, TOMORROW]
+    assert upstream.calls == [TOMORROW]
 
 
-async def test_refresh_runs_at_local_midnight_offline_prices_roll_over(
+async def test_incomplete_today_is_polled_every_fifteen_minutes_before_publication(
     hass: HomeAssistant,
     entry: MockConfigEntry,
     upstream: FakeUpstream,
     clock: FrozenDateTimeFactory,
 ) -> None:
-    """The new tomorrow is requested at midnight; saved intervals roll over offline."""
-    upstream.responses[TOMORROW] = day_schedule(TOMORROW, "0.30")
+    """A partial today is polled at any hour, without asking for tomorrow early."""
+    clock.move_to(datetime(2026, 12, 7, 7, tzinfo=UTC))
+    upstream.responses[TODAY] = day_schedule(TODAY, status=ScheduleStatus.PARTIAL)
     await setup_entry(hass, entry)
-    assert price(hass) == 0.10
-
-    upstream.fail_all(EntsoeCommunicationError("offline"))
     upstream.calls.clear()
-    await advance(hass, clock, timedelta(hours=13))
 
-    assert price(hass) == 0.30
-    assert upstream.calls
-    assert health(hass) == ("error", "communication")
+    await advance(hass, clock, 15 * MINUTE)
+    assert upstream.calls == [TODAY]
 
 
 async def test_transient_failures_back_off_exponentially_and_recover(
@@ -130,11 +178,11 @@ async def test_transient_failures_back_off_exponentially_and_recover(
     clock: FrozenDateTimeFactory,
 ) -> None:
     """Delays double from one minute up to one hour and reset after a success."""
-    await setup_entry(hass, entry)
+    await setup_awaiting_tomorrow(hass, entry, upstream)
     upstream.fail_all(EntsoeServerError("down"))
 
     with patch("custom_components.grid_price.refresh.random.uniform", return_value=0):
-        await advance(hass, clock, 60 * MINUTE)
+        await advance(hass, clock, 15 * MINUTE)
         for expected in (1, 2, 4, 8, 16, 32, 60, 60):
             upstream.calls.clear()
             await advance(hass, clock, expected * MINUTE - timedelta(seconds=1))
@@ -146,11 +194,11 @@ async def test_transient_failures_back_off_exponentially_and_recover(
     assert price(hass) == 0.10
 
     upstream.default = None
-    upstream.responses[TODAY] = day_schedule(TODAY, "0.22")
     upstream.responses[TOMORROW] = day_schedule(TOMORROW, "0.22")
+    upstream.calls.clear()
     await advance(hass, clock, 60 * MINUTE)
     assert health(hass) == ("ok", None)
-    assert price(hass) == 0.22
+    assert upstream.calls == [TOMORROW]
 
 
 async def test_backoff_jitter_stays_bounded() -> None:
@@ -164,25 +212,24 @@ async def test_backoff_jitter_stays_bounded() -> None:
             assert base <= delay <= timedelta(hours=1)
 
 
-async def test_failed_refresh_keeps_covered_price_and_later_success_corrects_it(
+async def test_failed_refresh_keeps_covered_price_and_later_success_restores_health(
     hass: HomeAssistant,
     entry: MockConfigEntry,
     upstream: FakeUpstream,
     clock: FrozenDateTimeFactory,
 ) -> None:
-    """Known prices stay usable during a failure; recovery updates and clears health."""
-    await setup_entry(hass, entry)
+    """Known prices stay usable during a failure; recovery clears health."""
+    await setup_awaiting_tomorrow(hass, entry, upstream)
     upstream.fail_all(EntsoeCommunicationError("offline"))
-    await advance(hass, clock, 60 * MINUTE)
+    await advance(hass, clock, 15 * MINUTE)
 
     assert price(hass) == 0.10
     assert health(hass) == ("error", "communication")
     assert hass.states.get(LAST_REFRESH).state == START.isoformat()
 
     upstream.default = None
-    upstream.responses[TODAY] = day_schedule(TODAY, "0.50")
+    upstream.responses[TOMORROW] = day_schedule(TOMORROW, "0.50")
     await advance(hass, clock, 10 * MINUTE)
-    assert price(hass) == 0.50
     assert health(hass) == ("ok", None)
     assert hass.states.get(LAST_REFRESH).state != START.isoformat()
 
@@ -194,10 +241,10 @@ async def test_rate_limit_blocks_every_request_until_the_advised_time(
     clock: FrozenDateTimeFactory,
 ) -> None:
     """A 20-minute advice stops scheduled and manual refreshes until it elapses."""
-    await setup_entry(hass, entry)
-    upstream.responses[TODAY] = EntsoeRateLimitError(1200)
-    await advance(hass, clock, 60 * MINUTE)
-    assert upstream.calls[-1] == TODAY
+    await setup_awaiting_tomorrow(hass, entry, upstream)
+    upstream.responses[TOMORROW] = EntsoeRateLimitError(1200)
+    await advance(hass, clock, 15 * MINUTE)
+    assert upstream.calls == [TOMORROW]
     assert health(hass) == ("error", "rate_limit")
     upstream.calls.clear()
 
@@ -206,9 +253,9 @@ async def test_rate_limit_blocks_every_request_until_the_advised_time(
     await hass.async_block_till_done()
     assert upstream.calls == []
 
-    upstream.responses[TODAY] = day_schedule(TODAY)
+    upstream.responses[TOMORROW] = day_schedule(TOMORROW)
     await advance(hass, clock, MINUTE)
-    assert upstream.calls == [TODAY, TOMORROW]
+    assert upstream.calls == [TOMORROW]
     assert health(hass) == ("ok", None)
 
 
@@ -218,14 +265,18 @@ async def test_today_failure_does_not_discard_tomorrow_and_stops_after_rate_limi
     upstream: FakeUpstream,
     clock: FrozenDateTimeFactory,
 ) -> None:
-    """A rate-limited day ends the refresh without requesting the other day."""
+    """A rate-limited day ends the reload refresh without requesting the other."""
     await setup_entry(hass, entry)
+    await hass.config_entries.async_unload(entry.entry_id)
     upstream.responses[TODAY] = EntsoeRateLimitError(600)
     upstream.calls.clear()
 
-    await advance(hass, clock, 60 * MINUTE)
+    clock.tick(timedelta(hours=1))
+    assert await setup_entry(hass, entry) is ConfigEntryState.LOADED
 
     assert upstream.calls == [TODAY]
+    assert price(hass) == 0.10
+    assert hass.states.get("binary_sensor.tomorrow_data_available").state == "on"
 
 
 async def test_ambiguous_tomorrow_keeps_todays_update_and_cached_tomorrow(
@@ -238,11 +289,13 @@ async def test_ambiguous_tomorrow_keeps_todays_update_and_cached_tomorrow(
     """Each day is isolated: today updates and is stored, tomorrow stays cached."""
     upstream.responses[TOMORROW] = day_schedule(TOMORROW, "0.30")
     await setup_entry(hass, entry)
+    await hass.config_entries.async_unload(entry.entry_id)
     upstream.responses[TODAY] = day_schedule(TODAY, "0.15")
     upstream.responses[TOMORROW] = EntsoeAmbiguousDataError("conflict")
     upstream.calls.clear()
 
-    await advance(hass, clock, 60 * MINUTE)
+    clock.tick(timedelta(hours=1))
+    await setup_entry(hass, entry)
 
     assert price(hass) == 0.15
     assert health(hass) == ("error", "ambiguous_data")
@@ -264,14 +317,15 @@ async def test_invalid_and_rejected_data_retry_hourly_without_backoff(
     upstream: FakeUpstream,
     clock: FrozenDateTimeFactory,
 ) -> None:
-    """Unusable responses use the normal schedule until a fetch really succeeds."""
-    await setup_entry(hass, entry)
+    """Unusable responses retry hourly until a fetch really succeeds."""
+    await setup_awaiting_tomorrow(hass, entry, upstream)
+    delay = 15 * MINUTE
     for error, category in (
         (EntsoeInvalidDocumentError("bad"), "invalid_data"),
         (EntsoeRequestError("no"), "request_rejected"),
     ):
-        upstream.responses[TODAY] = error
-        await advance(hass, clock, 60 * MINUTE)
+        upstream.responses[TOMORROW] = error
+        await advance(hass, clock, delay)
         assert health(hass) == ("error", category)
         upstream.calls.clear()
         await advance(hass, clock, 59 * MINUTE)
@@ -279,8 +333,9 @@ async def test_invalid_and_rejected_data_retry_hourly_without_backoff(
         await advance(hass, clock, MINUTE)
         assert upstream.calls
         assert health(hass) == ("error", category)
+        delay = 60 * MINUTE
 
-    upstream.responses[TODAY] = day_schedule(TODAY)
+    upstream.responses[TOMORROW] = day_schedule(TOMORROW)
     await advance(hass, clock, 60 * MINUTE)
     assert health(hass) == ("ok", None)
 
@@ -292,13 +347,12 @@ async def test_authentication_failure_starts_reauth_and_stops_requests(
     clock: FrozenDateTimeFactory,
 ) -> None:
     """Known prices stay valid, one reauth flow starts and requests stop."""
-    await setup_entry(hass, entry)
-    upstream.responses[TODAY] = EntsoeAuthenticationError("denied")
-    upstream.calls.clear()
+    await setup_awaiting_tomorrow(hass, entry, upstream)
+    upstream.responses[TOMORROW] = EntsoeAuthenticationError("denied")
 
-    await advance(hass, clock, 60 * MINUTE)
+    await advance(hass, clock, 15 * MINUTE)
 
-    assert upstream.calls == [TODAY]
+    assert upstream.calls == [TOMORROW]
     assert health(hass) == ("error", "authentication")
     assert price(hass) == 0.10
     flows = hass.config_entries.flow.async_progress_by_handler("grid_price")
@@ -307,7 +361,7 @@ async def test_authentication_failure_starts_reauth_and_stops_requests(
     await advance(hass, clock, timedelta(hours=5))
     await entry.runtime_data.coordinator.async_request_refresh()
     await hass.async_block_till_done()
-    assert upstream.calls == [TODAY]
+    assert upstream.calls == [TOMORROW]
     assert len(hass.config_entries.flow.async_progress_by_handler("grid_price")) == 1
 
 
@@ -338,8 +392,8 @@ async def test_price_lapses_without_fetch_and_returns_when_coverage_arrives(
     assert price(hass) == 0.10
 
     upstream.fail_all(EntsoeCommunicationError("offline"))
-    # Partial coverage ends at 11:00 UTC (12:00 Berlin).
-    await advance(hass, clock, 61 * MINUTE)
+    # Partial coverage ends at 13:00 UTC (14:00 Berlin).
+    await advance(hass, clock, 31 * MINUTE)
     assert hass.states.get(PRICE).state == STATE_UNAVAILABLE
 
     upstream.default = None
