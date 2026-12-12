@@ -158,7 +158,10 @@ must not change visibility to make it run.
 The repository ships configuration for **two** dependency update tools. Use
 **one** and remove or disable the other:
 
-- **Renovate** (`.github/renovate.json`) is enabled.
+- **Renovate** (`.github/renovate.json`) is enabled. It does not update
+  `homeassistant` or `pytest-homeassistant-custom-component`, and it skips
+  major and minor Python updates, because all three must follow the Home
+  Assistant version recorded in `hacs.json`. Raise them together by hand.
 - **Dependabot** (`.github/_dependabot.yml`) is disabled: the `_` prefix makes
   GitHub ignore it. To use it instead, rename it to `.github/dependabot.yml`
   and delete `.github/renovate.json`. Its pip ignore rule keeps Home Assistant
