@@ -188,7 +188,7 @@ integration record below.
 | T-05 | Complete; 122 tests and local format checks passed | Main-agent-only implementation on existing epic checkout | `7dd803b2895015ef5f006c9ed351ac058e7033a0` |
 | T-06 | Complete; 141 tests and local lint/format checks passed | Main-agent-only implementation on existing epic checkout | `0ce46de039812fbfebb3af4efa9442e1d61f01d2` |
 | T-07 | Complete; hassfest, JSON/YAML, image and lint checks passed; HACS validation unavailable (private repository) | Main-agent-only implementation on existing epic checkout | `0a334806d7a66814675e72255649ed701b5f2ab4` |
-| T-08 | Complete; README examples checked against Home Assistant 2026.6.4; no live token or public HACS check | Main-agent-only implementation on existing epic checkout | recorded in the next commit |
+| T-08 | Complete; README examples checked against Home Assistant 2026.6.4; no live token or public HACS check | Main-agent-only implementation on existing epic checkout | `70040ee454b3ce49d361141c5d9822cf58777e25` |
 | T-09 | Approved; not started | Existing checkout; not started | none |
 
 ## Notes
