@@ -54,7 +54,7 @@ flowchart TB
   `5bf504a`, the committed plan and main-agent-only execution policy from which
   the integration branch was created. Do not substitute the earlier story
   commit for this baseline.
-- Current stage: T-01 through T-04 complete; T-05 and T-07 are the next ready
+- Current stage: T-01 through T-05 complete; T-06 and T-07 are the next ready
   tickets.
   All code and mutating verification remain main-agent-only.
 - Implement one ready ticket at a time directly on the existing integration
@@ -186,7 +186,7 @@ integration record below.
 | T-02 | Complete; 62 client tests and merged-result local checks passed | Historical isolated execution; report retained | `c83c34d2d556dfa47564f3b08315063be5c9db66` |
 | T-03 | Complete; combined local and live shape checks passed | Main-agent-only implementation on existing epic checkout | `2c58e63776c2b5de33243a86d224c5124c33dfa8` |
 | T-04 | Complete; 96 tests and local lint/format checks passed | Main-agent-only implementation on existing epic checkout | `440435d040dc3f16ad8cc684e1b22adbd36699ac` |
-| T-05 | Approved; not started | Existing checkout; not started | none |
+| T-05 | Complete; 122 tests and local format checks passed | Main-agent-only implementation on existing epic checkout | `7dd803b2895015ef5f006c9ed351ac058e7033a0` |
 | T-06 | Approved; not started | Existing checkout; not started | none |
 | T-07 | Approved; not started | Existing checkout; not started | none |
 | T-08 | Approved; not started | Existing checkout; not started | none |
