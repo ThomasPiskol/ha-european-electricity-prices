@@ -59,7 +59,7 @@ file.
 ### Verification environment
 
 Use the existing Debian devcontainer with Python 3.14.2 or newer in the 3.14
-series, matching Home Assistant 2026.6.4. Native Windows/Python 3.13 is not an
+series, matching Home Assistant 2026.10.4. Native Windows/Python 3.13 is not an
 equivalent Home Assistant test environment.
 Select the devcontainer's Python 3.14 interpreter in VS Code as well; native
 Python 3.13 analysis reports valid Python 3.14 exception syntax as errors.
@@ -74,7 +74,7 @@ python -m ruff format . --check
 ```
 
 The development requirements pin `pytest-homeassistant-custom-component` to
-0.13.340, whose Home Assistant requirement is exactly 2026.6.4. It supplies the
+0.13.375, whose Home Assistant requirement is exactly 2026.10.4. It supplies the
 compatible pytest and Home Assistant test fixtures; do not upgrade it
 independently of the Home Assistant runtime.
 

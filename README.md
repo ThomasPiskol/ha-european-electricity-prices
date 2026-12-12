@@ -40,7 +40,7 @@ of the price data or Home Assistant.
 
 ## Requirements
 
-- Home Assistant **2026.6.4 or newer** (the version this integration is built
+- Home Assistant **2026.10.4 or newer** (the version this integration is built
   and tested against; `hacs.json` records it as the minimum), which brings its
   own Python. HACS **2.0.5 or newer** if you install through HACS.
 - An ENTSO-E Transparency Platform account with RESTful API access and a
