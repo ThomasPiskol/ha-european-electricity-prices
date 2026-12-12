@@ -36,6 +36,8 @@ if TYPE_CHECKING:
     from .refresh import RetryState
 
 
+TOKEN_HELP_PLACEHOLDERS = {"transparency_url": "https://transparency.entsoe.eu/"}
+
 AUCTION_SELECTOR = SelectSelector(
     SelectSelectorConfig(
         options=[auction.value for auction in Auction],
@@ -122,6 +124,7 @@ class GridPriceFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
                 }
             ),
             errors=errors,
+            description_placeholders=TOKEN_HELP_PLACEHOLDERS,
         )
 
     async def async_step_user(
@@ -163,6 +166,7 @@ class GridPriceFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
                 },
             ),
             errors=errors,
+            description_placeholders=TOKEN_HELP_PLACEHOLDERS,
         )
 
     @staticmethod

@@ -58,6 +58,23 @@ async def test_server_error_keeps_token_form_open(
     assert result["errors"] == {"base": "connection"}
 
 
+@pytest.mark.parametrize(
+    "source", [config_entries.SOURCE_USER, config_entries.SOURCE_REAUTH]
+)
+async def test_token_forms_link_to_the_transparency_platform(
+    hass: HomeAssistant, entry: MockConfigEntry, source: str
+) -> None:
+    """Token forms tell operators where to obtain ENTSO-E API access."""
+    context = {"source": source}
+    if source == config_entries.SOURCE_REAUTH:
+        context["entry_id"] = entry.entry_id
+    result = await hass.config_entries.flow.async_init(DOMAIN, context=context)
+    assert result["type"] is FlowResultType.FORM
+    assert result["description_placeholders"]["transparency_url"] == (
+        "https://transparency.entsoe.eu/"
+    )
+
+
 async def test_valid_no_data_creates_one_de_lu_entry(hass: HomeAssistant) -> None:
     """Valid no-data is a usable flow result, not an authentication failure."""
     result = await hass.config_entries.flow.async_init(
