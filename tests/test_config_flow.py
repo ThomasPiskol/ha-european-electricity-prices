@@ -92,8 +92,9 @@ async def test_setup_reuses_the_prices_the_flow_verified(
     assert sorted(upstream.calls) == [TODAY, TOMORROW]
     assert hass.states.get("sensor.grid_price_refresh_status").state == "ok"
     assert hass.states.get("sensor.grid_price_current_price").state != "unavailable"
-    device = dr.async_get(hass).async_get_device(
-        identifiers={(DOMAIN, result["result"].entry_id)}
+    entry_id = result["result"].entry_id
+    device = dr.async_get(hass).async_get_device_by_identifier(
+        (DOMAIN, entry_id), entry_id
     )
     assert device is not None
     assert device.name == "Grid Price"
