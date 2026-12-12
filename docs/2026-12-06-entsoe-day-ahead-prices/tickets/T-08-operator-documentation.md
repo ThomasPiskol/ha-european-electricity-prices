@@ -1,6 +1,6 @@
 # T-08 - Write operator installation and usage documentation
 
-Status: open
+Status: resolved
 Epic: `entsoe-day-ahead-prices`; plan, dependency graph and integration record in [tickets.md](../tickets.md).
 
 **Stories:** US-06 documentation; explains US-01 through US-07.

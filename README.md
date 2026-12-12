@@ -1,60 +1,374 @@
-# Notice
+# Grid Price
 
-The component and platforms in this repository are not meant to be used by a
-user, but as a "blueprint" that custom component developers can build
-upon, to make more awesome stuff.
+A read-only [Home Assistant](https://www.home-assistant.io/) custom integration
+that shows **wholesale day-ahead electricity prices for the Germany/Luxembourg
+(DE-LU) bidding zone**, fetched from the
+[ENTSO-E Transparency Platform](https://transparency.entsoe.eu/) with your own
+API token. It provides current, next and daily-statistic price sensors, a
+"tomorrow's prices are known" sensor, refresh-health sensors and an action that
+returns a full price schedule to your automations.
 
-HAVE FUN! 😎
+Grid Price never controls devices. It is an independent project and is not
+affiliated with, sponsored by or endorsed by ENTSO-E or Home Assistant.
 
-## Why?
+> **These are wholesale market prices, not your tariff.** They exclude
+> supplier margins, network charges, taxes, levies and VAT. Grid Price does not
+> calculate bills.
 
-This is simple, by having custom_components look (README + structure) the same
-it is easier for developers to help each other and for users to start using them.
+## Contents
 
-If you are a developer and you want to add things to this "blueprint" that you think more
-developers will have use for, please open a PR to add it :)
+- [Requirements](#requirements)
+- [Get an ENTSO-E token](#get-an-entso-e-token)
+- [Installation](#installation)
+- [Setup](#setup)
+- [Entities](#entities)
+- [The `grid_price.get_prices` action](#the-grid_priceget_prices-action)
+- [How prices are interpreted](#how-prices-are-interpreted)
+- [Refresh, cache and offline restarts](#refresh-cache-and-offline-restarts)
+- [Automation example](#automation-example)
+- [Troubleshooting](#troubleshooting)
+- [Data source, attribution and your responsibilities](#data-source-attribution-and-your-responsibilities)
+- [Project documents](#project-documents)
 
-## What?
+## Requirements
 
-This repository contains multiple files, here is a overview:
+- Home Assistant **2026.6.4 or newer** (the version this integration is built
+  and tested against; `hacs.json` records it as the minimum), which brings its
+  own Python. HACS **2.0.5 or newer** if you install through HACS.
+- An ENTSO-E Transparency Platform account with RESTful API access and a
+  security token (see below).
+- Outbound HTTPS access from Home Assistant to `web-api.tp.entsoe.eu`.
 
-File | Purpose | Documentation
--- | -- | --
-`.devcontainer.json` | Used for development/testing with Visual Studio Code. | [Documentation](https://code.visualstudio.com/docs/remote/containers)
-`.github/renovate.json` | Dependency update configuration for Renovate (enabled by default). | [Documentation](https://docs.renovatebot.com/configuration-options/)
-`.github/_dependabot.yml` | Dependency update configuration for Dependabot (disabled, see "Dependency updates" below). | [Documentation](https://docs.github.com/en/code-security/dependabot/dependabot-version-updates/configuration-options-for-the-dependabot.yml-file)
-`.github/ISSUE_TEMPLATE/*.yml` | Templates for the issue tracker | [Documentation](https://help.github.com/en/github/building-a-strong-community/configuring-issue-templates-for-your-repository)
-`custom_components/integration_blueprint/*` | Integration files, this is where everything happens. | [Documentation](https://developers.home-assistant.io/docs/creating_component_index)
-`CONTRIBUTING.md` | Guidelines on how to contribute. | [Documentation](https://help.github.com/en/github/building-a-strong-community/setting-guidelines-for-repository-contributors)
-`LICENSE` | The license file for the project. | [Documentation](https://help.github.com/en/github/creating-cloning-and-archiving-repositories/licensing-a-repository)
-`README.md` | The file you are reading now, should contain info about the integration, installation and configuration instructions. | [Documentation](https://help.github.com/en/github/writing-on-github/basic-writing-and-formatting-syntax)
-`requirements_dev.txt` | Python packages used for development/testing this integration (also installs lint tooling via `requirements_lint.txt`). | [Documentation](https://pip.pypa.io/en/stable/user_guide/#requirements-files)
-`requirements_lint.txt` | Python packages used to lint this integration (installed by the Lint CI job). | [Documentation](https://pip.pypa.io/en/stable/user_guide/#requirements-files)
-`requirements_common.txt` | Python packages common to CI and local dev, installed first so any pip upgrade completes before other dependencies (e.g. a modern pip). | [Documentation](https://pip.pypa.io/en/stable/user_guide/#requirements-files)
+Only the DE-LU bidding zone (`10Y1001A1001A82H`) is supported. Other zones,
+supplier tariffs, intraday markets and historical prices are out of scope.
 
-## Dependency updates
+## Get an ENTSO-E token
 
-This template ships with configuration for **two** dependency update tools. Pick
-**one** and remove or disable the other:
+Each installation fetches directly from ENTSO-E with the token of its own
+operator. There is no shared project token.
 
-- **Renovate** (`.github/renovate.json`) is enabled by default.
-- **Dependabot** (`.github/_dependabot.yml`) is included but disabled — the `_`
-  prefix means GitHub ignores it. To use Dependabot instead, rename the file
-  back to `.github/dependabot.yml` and delete `.github/renovate.json`.
+1. Register and verify an account on the
+   [Transparency Platform](https://transparency.entsoe.eu/).
+2. Email `transparency@entsoe.eu` with the subject `RESTful API access` and the
+   email address of your registered account.
+3. After ENTSO-E confirms access (their help page mentions up to three working
+   days; Grid Price cannot influence this), sign in, open **My Account
+   Settings** and generate a security token. ENTSO-E's
+   [token help](https://transparencyplatform.zendesk.com/hc/en-us/articles/12845911031188)
+   is the authoritative description.
 
-## How?
+Treat the token like a password: do not paste it into issues, logs or
+automations.
 
-1. Create a new repository in GitHub, using this repository as a template by clicking the "Use this template" button in the GitHub UI.
-1. Open your new repository in Visual Studio Code devcontainer (Preferably with the "`Dev Containers: Clone Repository in Named Container Volume...`" option).
-1. Rename all instances of the `integration_blueprint` to `custom_components/<your_integration_domain>` (e.g. `custom_components/awesome_integration`).
-1. Rename all instances of the `Integration Blueprint` to `<Your Integration Name>` (e.g. `Awesome Integration`).
-1. Run the `scripts/develop` to start HA and test out your new integration.
+## Installation
 
-## Next steps
+### Manual
 
-These are some next steps you may want to look into:
-- Add tests to your integration, [`pytest-homeassistant-custom-component`](https://github.com/MatthewFlamm/pytest-homeassistant-custom-component) can help you get started.
-- Add brand images (logo/icon).
-- Create your first release.
-- Share your integration on the [Home Assistant Forum](https://community.home-assistant.io/).
-- Submit your integration to [HACS](https://hacs.xyz/docs/publish/start).
+1. Copy the folder `custom_components/grid_price` of this repository into the
+   `custom_components` folder of your Home Assistant configuration directory
+   (create it if it does not exist), so that
+   `<config>/custom_components/grid_price/manifest.json` exists.
+2. Restart Home Assistant.
+
+### HACS (custom repository)
+
+HACS can only install from a **public** GitHub repository, and its validation
+does not run against private ones. This repository is currently private; use
+the manual installation until the owner publishes it. No HACS default-list
+submission or release exists yet, so HACS installs from the default branch.
+
+Once the repository is public:
+
+1. In HACS, open the three-dot menu, choose **Custom repositories**, enter
+   `https://github.com/ThomasPiskol/ha-grid-price` and select the type
+   **Integration**.
+2. Search for **Grid Price** in HACS, download it and restart Home Assistant.
+
+## Setup
+
+1. Go to **Settings > Devices & services > Add integration** and select
+   **Grid Price**.
+2. Enter your ENTSO-E security token. The field is masked.
+3. Choose the **day-ahead auction**:
+   - **SDAC** (default): the coupled European auction, gate closure 12:00
+     Berlin time. This is what almost everyone means by "day-ahead price".
+   - **EXAA**: a separate, earlier auction (10:15) with different prices.
+
+   Prices of the two auctions are never mixed. A missing price of the selected
+   auction is reported as missing and never filled from the other one.
+4. Submit. Grid Price performs a real price request to validate the token and
+   auction before it creates the entry.
+
+Only one DE-LU entry can exist. To change the auction later, use **Configure**
+on the entry; the new choice is validated and the entry reloads. Prices cached
+for the previous auction are ignored.
+
+When ENTSO-E rejects the token, Home Assistant marks the entry as needing
+re-authentication (**Settings > Devices & services**). Enter a new token; the
+entry, entities and their IDs stay unchanged.
+
+Removing the entry also deletes its cached prices.
+
+## Entities
+
+All entities share one device and carry the attribution
+"Data provided by ENTSO-E." The entity IDs below are the defaults Home Assistant
+generates from the names; they can differ if you rename entities or if IDs are
+already taken.
+
+| Entity ID | Meaning | Unit/state |
+| --- | --- | --- |
+| `sensor.current_price` | Price of the interval containing the present instant. Has an `auction` attribute (`sdac` or `exaa`). | EUR/kWh |
+| `sensor.next_price` | Price of the interval that starts exactly where the current one ends, including the first interval of tomorrow when known. | EUR/kWh |
+| `sensor.minimum_price_today` | Lowest price of today's delivery day. | EUR/kWh |
+| `sensor.maximum_price_today` | Highest price of today's delivery day. | EUR/kWh |
+| `sensor.average_price_today` | Average of today's delivery day, **weighted by interval duration**. | EUR/kWh |
+| `binary_sensor.tomorrow_data_available` | On only when a **complete** schedule for tomorrow's delivery day is known. | on/off |
+| `sensor.refresh_status` (diagnostic) | Health of the latest refresh: `ok`, `pending` or `error`. Attribute `error_category` is empty unless there is a failure. | enum |
+| `sensor.last_successful_refresh` (diagnostic) | Time of the latest refresh in which every requested day succeeded. | timestamp |
+
+Availability rules:
+
+- A price sensor is **unavailable** when no known interval covers the instant.
+  An unavailable price is never shown as `0`.
+- The three daily statistics are unavailable unless today's schedule is
+  complete. Partial days produce no statistics.
+- The two refresh-health entities are always available so that you can see why
+  prices are unavailable.
+- Price sensors advance at interval boundaries and at Berlin midnight from the
+  cached schedule; this does not contact ENTSO-E.
+
+## The `grid_price.get_prices` action
+
+Returns the cached schedule of one delivery day as **response data**. It reads
+only the cache and never contacts ENTSO-E, so it is cheap to call repeatedly.
+
+| Field | Description |
+| --- | --- |
+| `config_entry_id` | The Grid Price entry (pick it in the UI, or see the automation example for a template). |
+| `day` | `today` or `tomorrow`, as **Berlin** delivery days. |
+
+Because it only returns a response, call it from **Developer tools > Actions**
+or with `response_variable` in a script or automation. A response looks like
+this (synthetic, illustrative values only; the real list covers the whole day):
+
+```yaml
+zone: DE_LU
+delivery_date: "2026-06-01"
+timezone: Europe/Berlin
+currency: EUR
+unit: EUR/kWh
+status: complete            # complete | partial | no_data
+refresh_status: ok          # ok | pending | error
+last_successful_refresh: "2026-05-31T11:07:12+00:00"   # or null
+error_category: null        # or one of the categories listed in Troubleshooting
+intervals:
+  - start: "2026-05-31T22:00:00+00:00"
+    end: "2026-05-31T22:15:00+00:00"
+    price: 0.1
+  - start: "2026-05-31T22:15:00+00:00"
+    end: "2026-05-31T22:30:00+00:00"
+    price: -0.05
+```
+
+- `intervals` is sorted by `start`; `start` is inclusive and `end` exclusive,
+  both UTC.
+- `complete` means uninterrupted coverage of the whole delivery day.
+  `partial` contains only verified intervals. `no_data` means ENTSO-E reported
+  that no prices exist (yet) and `intervals` is empty. Check `status` before
+  trusting the list.
+- The action **fails with an error** rather than returning an empty success
+  when the entry is unknown or not loaded, `day` is invalid, or nothing is
+  cached for that delivery day (for example tomorrow before the first request
+  was made).
+
+## How prices are interpreted
+
+- **Native intervals.** Prices keep ENTSO-E's own resolution (15, 30 or 60
+  minutes). Grid Price does not assume 24 hourly prices, resample, invent
+  missing intervals or clamp values. When this integration's live response
+  shape was checked, the current DE-LU data was published in 15-minute
+  intervals; do not hard-code a count.
+- **Delivery days are Berlin days, timestamps are UTC.** "Today" and
+  "tomorrow" are calendar days in `Europe/Berlin`, whatever time zone your Home
+  Assistant uses. Schedule timestamps are UTC. For example, the Berlin delivery
+  day `2026-06-01` runs from `2026-05-31T22:00:00+00:00` to
+  `2026-06-01T22:00:00+00:00`. On daylight-saving days the day lasts 23 or 25
+  hours and Grid Price does not force 24.
+- **Negative prices are real.** They are kept as published and are never
+  clamped to zero.
+- **Currency and unit.** ENTSO-E publishes EUR per MWh. Grid Price divides by
+  1,000 without rounding the stored values, so 100 EUR/MWh is 0.1 EUR/kWh and
+  -50 EUR/MWh is -0.05 EUR/kWh. The conversion is the only change made to the
+  published numbers.
+- **Wholesale only.** See the note at the top: no taxes, fees or supplier
+  margin are included.
+- **Daily statistics** use today's complete delivery day. Minimum and maximum
+  are over its intervals; the average weights each price by how long it
+  applies.
+- **Validity versus health.** Whether a known price still applies (its
+  interval has not ended) is separate from whether the latest refresh worked.
+  A failed refresh does not invalidate prices already known for intervals that
+  have not ended, and expired intervals are never carried forward. Read
+  `sensor.refresh_status` and `sensor.last_successful_refresh` to see how
+  recent the data is; a cached "tomorrow available" can be hours old if the
+  status is `error`.
+
+## Refresh, cache and offline restarts
+
+- A **complete** day is treated as final and is not refetched on a timer. A
+  restart or reload fetches again, which is how a rare correction arrives.
+- Today is polled every 15 minutes until it is complete. Tomorrow is not
+  requested before it is normally published, one hour after the auction's gate
+  closure (13:00 Berlin for SDAC, 11:15 for EXAA), then every 15 minutes until
+  it is complete. The roll-over at Berlin midnight is local and fetches
+  nothing.
+- After communication or server errors, retries back off from one minute up to
+  one hour. A rate-limit response (HTTP 429) is honored using ENTSO-E's
+  `Retry-After`. Unusable, conflicting or rejected data is retried hourly.
+  Authentication failures stop retries and ask you for a new token.
+- The current and next delivery-day schedules and the last successful refresh
+  time are saved in Home Assistant's storage (`.storage/grid_price.<entry id>`).
+  The token and raw responses are not stored there.
+- After a restart, valid cached prices are restored and used immediately, even
+  if ENTSO-E is unreachable. `sensor.refresh_status` is `pending` until the
+  first refresh attempt finishes and `sensor.last_successful_refresh` keeps the
+  *restored* time; a restart is never shown as a successful refresh. Yesterday's
+  cache is never used as a current price.
+- If there is **no** usable cache and the first request fails, setup does not
+  invent prices: Home Assistant shows the entry as failing to set up and retries
+  (or asks for re-authentication when the token was rejected).
+- An unreadable or corrupt cache is ignored, `error_category` shows `storage`
+  and Grid Price fetches fresh data. A cache that cannot be saved is reported
+  the same way.
+
+## Automation example
+
+This automation runs when tomorrow's complete schedule becomes known. It calls
+the action with a response variable, only continues for a `complete` schedule
+and reports what happened otherwise. It finds the cheapest interval and
+notifies you; it does not switch any device, so replace the notification with
+your own steps.
+
+```yaml
+alias: Grid Price - cheapest slot tomorrow
+description: Notify the cheapest interval once tomorrow's prices are complete.
+triggers:
+  - trigger: state
+    entity_id: binary_sensor.tomorrow_data_available
+    to: "on"
+actions:
+  - action: grid_price.get_prices
+    data:
+      config_entry_id: "{{ config_entry_id('sensor.current_price') }}"
+      day: tomorrow
+    response_variable: tomorrow
+    continue_on_error: true
+  - choose:
+      - alias: Complete schedule with intervals
+        conditions:
+          - condition: template
+            value_template: >-
+              {{ tomorrow is defined
+                 and tomorrow.status == 'complete'
+                 and tomorrow.intervals | count > 0 }}
+        sequence:
+          - variables:
+              cheapest: "{{ (tomorrow.intervals | sort(attribute='price') | first) }}"
+          - action: persistent_notification.create
+            data:
+              title: Cheapest slot tomorrow
+              message: >-
+                {{ tomorrow.delivery_date }} starts cheapest at
+                {{ as_timestamp(cheapest.start) | timestamp_custom('%H:%M', true) }}
+                ({{ cheapest.price }} {{ tomorrow.unit }}).
+                Refresh status: {{ tomorrow.refresh_status }},
+                last successful refresh: {{ tomorrow.last_successful_refresh }}.
+    default:
+      - action: persistent_notification.create
+        data:
+          title: Tomorrow's prices not usable
+          message: >-
+            {% if tomorrow is defined %}
+            Schedule status {{ tomorrow.status }}, refresh status
+            {{ tomorrow.refresh_status }}
+            ({{ tomorrow.error_category or 'no error' }}).
+            {% else %}
+            The action failed, for example because no verified prices are
+            cached for tomorrow.
+            {% endif %}
+            No automatic action was scheduled.
+```
+
+Notes:
+
+- `config_entry_id('sensor.current_price')` looks up the entry that owns the
+  sensor. Alternatively select the entry in the visual editor and switch to
+  YAML to see its ID.
+- `continue_on_error: true` lets the automation reach its own failure handling
+  when the action raises an error; `tomorrow is defined` guards against that.
+- Nothing here treats an unavailable price as zero. When you build your own
+  logic, test `status == 'complete'` before reading `intervals`, and decide
+  explicitly what to do for `partial`, `no_data` or `refresh_status: error`. To
+  also require a recent successful retrieval, add
+  `tomorrow.refresh_status == 'ok'` to the condition.
+- Interval timestamps are UTC; convert them (as above) for local display, and
+  remember that Berlin "tomorrow" is not necessarily your local tomorrow.
+
+## Troubleshooting
+
+`sensor.refresh_status` and its `error_category` attribute tell you which of
+the following applies. Messages never contain your token or raw ENTSO-E
+responses.
+
+| Symptom or `error_category` | Meaning | What to do |
+| --- | --- | --- |
+| Tomorrow sensor off, `status: no_data`, or the action reports nothing cached for tomorrow | Tomorrow is not published yet, or only partly. This is **not** a failure. | Wait. SDAC prices normally appear shortly after 13:00 Berlin time, occasionally later. Grid Price keeps polling. |
+| `authentication` | ENTSO-E rejected the token (revoked, wrong, or API access not yet granted). | Complete the re-authentication prompt with a valid token; check your ENTSO-E account. Known prices are still used until their intervals end. |
+| `rate_limit` | ENTSO-E is limiting requests for your token. | Nothing; Grid Price waits for the delay ENTSO-E gives. Stop other tools that share the token. |
+| `communication` / `server` | ENTSO-E or the network is unreachable or errored. | Nothing; retries back off up to an hour. Cached prices keep working. |
+| `invalid_data` | ENTSO-E returned a document Grid Price cannot interpret safely. | Retried hourly. If it persists, open an issue with the category (not the data). |
+| `ambiguous_data` | The response contained conflicting prices for the same interval. They are never merged or averaged, so the affected day is not used. | Retried hourly. Open an issue if it persists. |
+| `request_rejected` | ENTSO-E rejected the request itself. | Retried hourly. Open an issue if it persists. |
+| `storage` | The price cache could not be read, was corrupt, or could not be saved. | Check disk space and Home Assistant's logs. Prices are re-fetched; a restart before it recovers may lose offline coverage. |
+| Setup shows "failed to set up, retrying" | No usable cache and the first request failed. | Fix the cause above (connection, token); Home Assistant retries automatically. |
+| Config-flow error "security token was rejected" | Token invalid, or API access not granted. | Check the token and your ENTSO-E API access. |
+| Price sensors unavailable | No known interval covers now. Prices are never carried forward or zeroed. | Check `sensor.refresh_status` and wait for recovery. |
+
+Enable debug logging for `custom_components.grid_price` when reporting a
+problem, and review logs before attaching them: the integration does not log the
+token, but you should confirm.
+
+## Data source, attribution and your responsibilities
+
+- **Source:** prices are ENTSO-E Transparency Platform day-ahead prices
+  ([Article 12.1.D](https://transparencyplatform.zendesk.com/hc/en-us/articles/16647234190100-Energy-Prices-12-1-D)),
+  retrieved over ENTSO-E's machine-to-machine web API with your token. Entities
+  carry the attribution "Data provided by ENTSO-E." Grid Price changes the data
+  only by converting EUR/MWh to EUR/kWh.
+- **No endorsement.** The name and icon of Grid Price are original and imply no
+  sponsorship by ENTSO-E or Home Assistant.
+- **Terms and data rights are yours to check.** Use of the Transparency Platform
+  is governed by its
+  [legal terms and conditions](https://transparencyplatform.zendesk.com/hc/en-us/articles/40921911218961-Legal-Terms-and-Conditions),
+  which require attribution, no implied endorsement and respect for the data
+  owners' rights, and ENTSO-E does not guarantee accuracy. This project has not
+  established whether storing, republishing or reselling this data is permitted
+  for your use, and nothing here is legal advice. Do not redistribute the data
+  without checking the terms and the primary data owners' rights.
+- **No relay.** There is no project-hosted server. Each installation talks to
+  ENTSO-E directly; the only local copy is the bounded cache in your own Home
+  Assistant storage.
+- **Credentials.** The token is stored in the config entry of your Home
+  Assistant installation. Never publish it. This repository contains no
+  credentials and no captured price data; its tests use synthetic documents.
+
+## Project documents
+
+- [Epic plan, tickets and integration record](docs/2026-12-06-entsoe-day-ahead-prices/tickets.md)
+- [Approved user stories](docs/2026-12-06-entsoe-day-ahead-prices/user-stories.md)
+- [Upstream research and evidence](docs/2026-12-06-entsoe-day-ahead-prices/research.md)
+- [Glossary](docs/GLOSSARY.md) and [decision records](docs/adr/)
+- [Contributing and development setup](CONTRIBUTING.md)
+
+Licensed under the [MIT License](LICENSE).

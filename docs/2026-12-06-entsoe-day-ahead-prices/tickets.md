@@ -54,7 +54,7 @@ flowchart TB
   `5bf504a`, the committed plan and main-agent-only execution policy from which
   the integration branch was created. Do not substitute the earlier story
   commit for this baseline.
-- Current stage: T-01 through T-07 complete; T-08 is the next ready ticket.
+- Current stage: T-01 through T-08 complete; T-09 is the next ready ticket.
   All code and mutating verification remain main-agent-only.
 - Implement one ready ticket at a time directly on the existing integration
   branch. Keep each ticket's changes independently reviewable and commit them
@@ -188,7 +188,7 @@ integration record below.
 | T-05 | Complete; 122 tests and local format checks passed | Main-agent-only implementation on existing epic checkout | `7dd803b2895015ef5f006c9ed351ac058e7033a0` |
 | T-06 | Complete; 141 tests and local lint/format checks passed | Main-agent-only implementation on existing epic checkout | `0ce46de039812fbfebb3af4efa9442e1d61f01d2` |
 | T-07 | Complete; hassfest, JSON/YAML, image and lint checks passed; HACS validation unavailable (private repository) | Main-agent-only implementation on existing epic checkout | `0a334806d7a66814675e72255649ed701b5f2ab4` |
-| T-08 | Approved; not started | Existing checkout; not started | none |
+| T-08 | Complete; README examples checked against Home Assistant 2026.6.4; no live token or public HACS check | Main-agent-only implementation on existing epic checkout | recorded in the next commit |
 | T-09 | Approved; not started | Existing checkout; not started | none |
 
 ## Notes

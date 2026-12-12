@@ -153,6 +153,17 @@ locally, but public HACS validation/installation requires an owner-controlled
 public repository. A skipped job is not a passed validation, and contributors
 must not change visibility to make it run.
 
+## Dependency updates
+
+The repository ships configuration for **two** dependency update tools. Use
+**one** and remove or disable the other:
+
+- **Renovate** (`.github/renovate.json`) is enabled.
+- **Dependabot** (`.github/_dependabot.yml`) is disabled: the `_` prefix makes
+  GitHub ignore it. To use it instead, rename it to `.github/dependabot.yml`
+  and delete `.github/renovate.json`. Its pip ignore rule keeps Home Assistant
+  at the version recorded as `homeassistant` in `hacs.json`.
+
 ## License
 
 By contributing, you agree that your contributions will be licensed under its MIT License.
