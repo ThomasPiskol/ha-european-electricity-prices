@@ -1,0 +1,105 @@
+"""Pure queries over cached price schedules, independent of Home Assistant."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from datetime import UTC, datetime, time, timedelta
+from typing import TYPE_CHECKING
+
+from .price_models import DE_LU, ScheduleStatus
+
+if TYPE_CHECKING:
+    from decimal import Decimal
+
+    from .price_models import PriceInterval, PriceSchedule
+
+
+@dataclass(frozen=True, slots=True)
+class DailyStatistics:
+    """Minimum, maximum and duration-weighted mean of a complete delivery day."""
+
+    minimum: Decimal
+    maximum: Decimal
+    average: Decimal
+
+
+def current_interval(
+    schedules: tuple[PriceSchedule, ...], now: datetime
+) -> PriceInterval | None:
+    """Return the interval containing the instant, if known."""
+    for schedule in schedules:
+        for interval in schedule.intervals:
+            if interval.start <= now < interval.end:
+                return interval
+    return None
+
+
+def next_interval(
+    schedules: tuple[PriceSchedule, ...], now: datetime
+) -> PriceInterval | None:
+    """Return the interval starting exactly where the current one ends."""
+    current = current_interval(schedules, now)
+    if current is None:
+        return None
+    return next(
+        (
+            interval
+            for schedule in schedules
+            for interval in schedule.intervals
+            if interval.start == current.end
+        ),
+        None,
+    )
+
+
+def _delivery_day(
+    schedules: tuple[PriceSchedule, ...], now: datetime, offset: int
+) -> PriceSchedule | None:
+    day = now.astimezone(DE_LU.timezone).date() + timedelta(days=offset)
+    return next((s for s in schedules if s.delivery_date == day), None)
+
+
+def today_statistics(
+    schedules: tuple[PriceSchedule, ...], now: datetime
+) -> DailyStatistics | None:
+    """Summarize today's delivery day, or None unless it is complete."""
+    schedule = _delivery_day(schedules, now, 0)
+    if schedule is None or schedule.status is not ScheduleStatus.COMPLETE:
+        return None
+    total = sum(
+        (
+            interval.price
+            * ((interval.end - interval.start) // timedelta(microseconds=1))
+            for interval in schedule.intervals
+        ),
+        start=0,
+    )
+    duration = (schedule.end - schedule.start) // timedelta(microseconds=1)
+    prices = [interval.price for interval in schedule.intervals]
+    return DailyStatistics(min(prices), max(prices), total / duration)
+
+
+def tomorrow_is_complete(schedules: tuple[PriceSchedule, ...], now: datetime) -> bool:
+    """Whether a complete schedule is known for the next Berlin delivery day."""
+    schedule = _delivery_day(schedules, now, 1)
+    return schedule is not None and schedule.status is ScheduleStatus.COMPLETE
+
+
+def next_change(schedules: tuple[PriceSchedule, ...], now: datetime) -> datetime:
+    """Return the next instant at which any query above can change its answer."""
+    local_today = now.astimezone(DE_LU.timezone).date()
+    midnight = datetime.combine(
+        local_today + timedelta(days=1), time.min, DE_LU.timezone
+    ).astimezone(UTC)
+    return min(
+        [
+            midnight,
+            *(
+                boundary
+                for schedule in schedules
+                for interval in schedule.intervals
+                for boundary in (interval.start, interval.end)
+                if boundary > now
+            ),
+        ]
+    )

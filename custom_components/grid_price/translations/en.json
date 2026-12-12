@@ -1,0 +1,120 @@
+{
+    "config": {
+        "step": {
+            "user": {
+                "description": "Enter an ENTSO-E security token for Germany/Luxembourg. You need an ENTSO-E Transparency Platform account with RESTful API access: email transparency@entsoe.eu with the subject \"RESTful API access\", then generate the token under My Account Settings on [transparency.entsoe.eu]({transparency_url}). **Submitting makes a live request to ENTSO-E to check the token and auction. It takes around 20 seconds; please wait until it finishes.**",
+                "data": {
+                    "security_token": "ENTSO-E security token",
+                    "auction": "Day-ahead auction"
+                },
+                "data_description": {
+                    "auction": "SDAC is the coupled European auction. EXAA is a separate earlier auction with different prices."
+                }
+            },
+            "reauth_confirm": {
+                "description": "Replace the ENTSO-E security token. Generate a new one under My Account Settings on [transparency.entsoe.eu]({transparency_url}); API access must be granted for your account. **Submitting makes a live request to ENTSO-E to check the token. It takes around 20 seconds; please wait until it finishes.**",
+                "data": {
+                    "security_token": "ENTSO-E security token"
+                }
+            }
+        },
+        "error": {
+            "auth": "The ENTSO-E security token was rejected.",
+            "connection": "ENTSO-E is temporarily unavailable. Please try again later.",
+            "rate_limit": "ENTSO-E is temporarily rate limiting requests.",
+            "invalid_data": "ENTSO-E returned unusable price data.",
+            "unknown": "ENTSO-E rejected the price request."
+        },
+        "abort": {
+            "already_configured": "DE-LU day-ahead prices are already configured."
+        }
+    },
+    "options": {
+        "step": {
+            "init": {
+                "description": "Select the day-ahead auction whose prices are shown. **Submitting makes a live request to ENTSO-E to check the choice. It takes around 20 seconds; please wait until it finishes.**",
+                "data": {
+                    "auction": "Day-ahead auction"
+                }
+            }
+        },
+        "error": {
+            "auth": "The ENTSO-E security token was rejected.",
+            "connection": "ENTSO-E is temporarily unavailable. Please try again later.",
+            "rate_limit": "ENTSO-E is temporarily rate limiting requests.",
+            "invalid_data": "ENTSO-E returned unusable price data.",
+            "unknown": "ENTSO-E rejected the price request."
+        }
+    },
+    "selector": {
+        "auction": {
+            "options": {
+                "sdac": "SDAC (coupled, 12:00)",
+                "exaa": "EXAA (10:15)"
+            }
+        },
+        "day": {
+            "options": {
+                "today": "Today",
+                "tomorrow": "Tomorrow"
+            }
+        }
+    },
+    "services": {
+        "get_prices": {
+            "name": "Get prices",
+            "description": "Returns the cached day-ahead price schedule of a Berlin delivery day without contacting ENTSO-E. The response contains zone, delivery_date, timezone, currency, unit, status (complete, partial or no_data), refresh_status (ok, pending or error), last_successful_refresh, error_category and intervals, a list of UTC start, end and price (EUR/kWh) entries sorted by start.",
+            "fields": {
+                "config_entry_id": {
+                    "name": "Entry",
+                    "description": "The Grid Price entry to read."
+                },
+                "day": {
+                    "name": "Day",
+                    "description": "The Berlin delivery day to return."
+                }
+            }
+        }
+    },
+    "exceptions": {
+        "entry_not_found": {
+            "message": "The selected entry is not a Grid Price entry."
+        },
+        "entry_not_loaded": {
+            "message": "The selected Grid Price entry is not loaded."
+        },
+        "invalid_day": {
+            "message": "The day must be today or tomorrow."
+        },
+        "no_schedule": {
+            "message": "No verified prices are cached for {delivery_date}."
+        }
+    },
+    "entity": {
+        "sensor": {
+            "refresh_status": {
+                "name": "Refresh status",
+                "state": {
+                    "ok": "OK",
+                    "pending": "Pending",
+                    "error": "Error"
+                },
+                "state_attributes": {
+                    "error_category": {
+                        "name": "Error category",
+                        "state": {
+                            "authentication": "The security token was rejected",
+                            "rate_limit": "Rate limited by ENTSO-E",
+                            "communication": "ENTSO-E could not be reached",
+                            "server": "ENTSO-E reported a server error",
+                            "invalid_data": "ENTSO-E returned unusable price data",
+                            "ambiguous_data": "ENTSO-E returned conflicting price data",
+                            "request_rejected": "ENTSO-E rejected the price request",
+                            "storage": "Cached prices could not be read or saved"
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

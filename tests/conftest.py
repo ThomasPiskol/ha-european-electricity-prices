@@ -1,0 +1,152 @@
+"""Shared Home Assistant fixtures with a controllable upstream and clock."""
+
+from __future__ import annotations
+
+from datetime import UTC, date, datetime, time, timedelta
+from decimal import Decimal
+from typing import TYPE_CHECKING
+from unittest.mock import patch
+
+import pytest
+from pytest_homeassistant_custom_component.common import (
+    MockConfigEntry,
+    async_fire_time_changed,
+)
+
+from custom_components.grid_price.const import CONF_SECURITY_TOKEN, DOMAIN
+from custom_components.grid_price.price_client import EntsoePriceClient
+from custom_components.grid_price.price_models import (
+    DE_LU,
+    Auction,
+    PriceInterval,
+    PriceSchedule,
+    ScheduleStatus,
+)
+
+if TYPE_CHECKING:
+    from collections.abc import Generator
+
+    from freezegun.api import FrozenDateTimeFactory
+    from homeassistant.config_entries import ConfigEntryState
+    from homeassistant.core import HomeAssistant
+
+START = datetime(2026, 12, 7, 12, 30, tzinfo=UTC)
+TODAY = date(2026, 12, 7)
+TOMORROW = date(2026, 12, 8)
+TOKEN = "synthetic-secret"  # noqa: S105 -- Synthetic credential, never sent externally.
+
+
+def day_schedule(
+    day: date,
+    price: str = "0.10",
+    status: ScheduleStatus = ScheduleStatus.COMPLETE,
+) -> PriceSchedule:
+    """Create a synthetic hourly schedule: complete, partial (14 h) or no data."""
+    start = datetime.combine(day, time.min, DE_LU.timezone).astimezone(UTC)
+    end = datetime.combine(
+        day + timedelta(days=1), time.min, DE_LU.timezone
+    ).astimezone(UTC)
+    hours = {
+        ScheduleStatus.COMPLETE: 24,
+        ScheduleStatus.PARTIAL: 14,
+        ScheduleStatus.NO_DATA: 0,
+    }[status]
+    intervals = tuple(
+        PriceInterval(
+            start + timedelta(hours=hour),
+            start + timedelta(hours=hour + 1),
+            Decimal(price),
+        )
+        for hour in range(hours)
+    )
+    return PriceSchedule(
+        DE_LU,
+        day,
+        start,
+        end,
+        None if status is ScheduleStatus.NO_DATA else "EUR",
+        status,
+        intervals,
+    )
+
+
+class FakeUpstream:
+    """Stand-in for ENTSO-E: one scripted outcome per delivery day."""
+
+    def __init__(self) -> None:
+        """Start with both days published and no recorded calls."""
+        self.responses: dict[date, PriceSchedule | Exception] = {
+            TODAY: day_schedule(TODAY),
+            TOMORROW: day_schedule(TOMORROW),
+        }
+        self.default: Exception | None = None
+        self.calls: list[date] = []
+        self.auctions: list[Auction] = []
+
+    def fail_all(self, error: Exception) -> None:
+        """Make every requested day fail with the same error."""
+        self.responses.clear()
+        self.default = error
+
+    async def fetch_day(self, day: date) -> PriceSchedule:
+        """Record the request and play back the scripted outcome."""
+        self.calls.append(day)
+        result = self.responses.get(day, self.default or day_schedule(day))
+        if isinstance(result, Exception):
+            raise result
+        return result
+
+
+@pytest.fixture(autouse=True)
+def _enable_integration(enable_custom_integrations: None) -> None:
+    """Allow the custom component in every test."""
+
+
+@pytest.fixture
+def clock(freezer: FrozenDateTimeFactory) -> FrozenDateTimeFactory:
+    """Freeze time at a Berlin afternoon, after SDAC publication."""
+    freezer.move_to(START)
+    return freezer
+
+
+@pytest.fixture
+def upstream(clock: FrozenDateTimeFactory) -> Generator[FakeUpstream]:  # noqa: ARG001
+    """Replace the ENTSO-E request boundary."""
+    fake = FakeUpstream()
+
+    async def fetch_day(
+        client: EntsoePriceClient, _zone: object, day: date
+    ) -> PriceSchedule:
+        fake.auctions.append(client.auction)
+        return await fake.fetch_day(day)
+
+    with patch.object(EntsoePriceClient, "async_fetch_day", fetch_day):
+        yield fake
+
+
+@pytest.fixture
+def entry(hass: HomeAssistant) -> MockConfigEntry:
+    """Provide an unloaded entry for the DE-LU market."""
+    config_entry = MockConfigEntry(
+        domain=DOMAIN,
+        unique_id=DE_LU.eic,
+        data={CONF_SECURITY_TOKEN: TOKEN},
+    )
+    config_entry.add_to_hass(hass)
+    return config_entry
+
+
+async def setup_entry(hass: HomeAssistant, entry: MockConfigEntry) -> ConfigEntryState:
+    """Set up the entry and settle all tasks."""
+    await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    return entry.state
+
+
+async def advance(
+    hass: HomeAssistant, clock: FrozenDateTimeFactory, delta: timedelta
+) -> None:
+    """Move the clock, fire due timers and settle all tasks."""
+    clock.tick(delta)
+    async_fire_time_changed(hass)
+    await hass.async_block_till_done()

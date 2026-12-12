@@ -12,6 +12,10 @@ __pycache__
 coverage.xml
 .ruff_cache
 
+# secrets belong in the host environment, never in workspace files
+.env
+.env.*
+
 
 # Home Assistant configuration
 config/*

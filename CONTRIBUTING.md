@@ -44,7 +44,7 @@ People *love* thorough bug reports. I'm not even kidding.
 
 ## Use a Consistent Coding Style
 
-Use [black](https://github.com/ambv/black) to make sure the code follows the style.
+Use [Ruff](https://docs.astral.sh/ruff/) to check and format code.
 
 ## Test your code modification
 
@@ -55,6 +55,114 @@ if you use Visual Studio Code. With this container you will have a stand alone
 Home Assistant instance running and already configured with the included
 [`configuration.yaml`](./config/configuration.yaml)
 file.
+
+### Verification environment
+
+Use the existing Debian devcontainer with Python 3.14.2 or newer in the 3.14
+series, matching Home Assistant 2026.6.4. Native Windows/Python 3.13 is not an
+equivalent Home Assistant test environment.
+Select the devcontainer's Python 3.14 interpreter in VS Code as well; native
+Python 3.13 analysis reports valid Python 3.14 exception syntax as errors.
+
+From a clean checkout in the devcontainer:
+
+```bash
+scripts/setup
+python -m pip check
+python -m ruff check .
+python -m ruff format . --check
+```
+
+The development requirements pin `pytest-homeassistant-custom-component` to
+0.13.340, whose Home Assistant requirement is exactly 2026.6.4. It supplies the
+compatible pytest and Home Assistant test fixtures; do not upgrade it
+independently of the Home Assistant runtime.
+
+Run the smallest relevant selector:
+
+```bash
+python -m pytest -q tests/test_price_client.py
+```
+
+Use one invocation with multiple test files when a change spans boundaries.
+Do not treat pytest's "no tests collected" exit as a passing test suite. The
+client-test CI job runs this selector with the same pinned development tooling.
+Documentation/configuration-only tickets use their stated non-test checks.
+
+Client tests use synthetic ENTSO-E XML through localhost HTTP fixtures. They
+require no security token and permit sockets only to `127.0.0.1`; upstream requests
+must not be enabled. Suppress fixture-server access logs because the API
+credentials are query parameters.
+
+For DE-LU, test both live-response parsing and cache restoration against the
+zone's EUR currency. No-data schedules have no currency. When testing reloads,
+verify each cached day independently: a failed day must not cause a completed
+day to be fetched again. Auction changes and refreshes share the entry's
+request lock and rate-limit deadline; exercise both directions with a frozen
+clock.
+
+### Development secrets
+
+Only two development activities use a real ENTSO-E security token: the local
+Home Assistant instance and the operator-run live smoke check. The test suite
+and CI stay token-free. Use your own token; never share it.
+
+The token lives only in your **host** environment as `ENTSOE_SECURITY_TOKEN`.
+`.devcontainer.json` forwards it into the container via `remoteEnv`. Do not put
+it in `.env` files, `config/secrets.yaml` or any other workspace file.
+
+`${localEnv:...}` reads the environment of the host VS Code process, so VS Code
+must start with the variable already set:
+
+- macOS/Linux: add `export ENTSOE_SECURITY_TOKEN='...'` to your shell profile,
+  open a new terminal and start VS Code with `code .`. Launching from the Dock or
+  a desktop launcher may skip your profile; on macOS
+  `launchctl setenv ENTSOE_SECURITY_TOKEN '...'` is an alternative.
+- Windows: `setx ENTSOE_SECURITY_TOKEN "..."`, then open a new terminal.
+
+After setting or rotating the token, fully quit VS Code and reopen the
+container; a window reload is not enough. Verify inside the container without
+revealing it:
+
+```bash
+test -n "$ENTSOE_SECURITY_TOKEN" && echo set || echo missing
+```
+
+An unset or empty token does not affect building the container, running Home
+Assistant or the test suite; only the live smoke check fails, with a clear
+message.
+
+- **Local Home Assistant** (`scripts/develop`): paste the token into the
+  integration's config flow. It is stored in `config/.storage`, which is
+  gitignored and survives container rebuilds; re-enter it only after deleting
+  `config/`.
+- **Live smoke check** (introduced by T-03): reads `ENTSOE_SECURITY_TOKEN` and
+  prints only a shape summary and status/reason codes, never prices, the token,
+  token-bearing URLs or raw bodies.
+
+Never print the token, dump `env`, or run token-handling commands under
+`set -x`.
+
+Lint and hassfest CI jobs have read-only repository contents permission so
+checkout can access this private repository. A successful local check does not
+prove CI checkout passed; confirm an actual run after an authorized push.
+
+HACS action validation is explicitly skipped while the repository is private:
+the upstream action supports only public repositories. Packaging can be reviewed
+locally, but public HACS validation/installation requires an owner-controlled
+public repository. A skipped job is not a passed validation, and contributors
+must not change visibility to make it run.
+
+## Dependency updates
+
+The repository ships configuration for **two** dependency update tools. Use
+**one** and remove or disable the other:
+
+- **Renovate** (`.github/renovate.json`) is enabled.
+- **Dependabot** (`.github/_dependabot.yml`) is disabled: the `_` prefix makes
+  GitHub ignore it. To use it instead, rename it to `.github/dependabot.yml`
+  and delete `.github/renovate.json`. Its pip ignore rule keeps Home Assistant
+  at the version recorded as `homeassistant` in `hacs.json`.
 
 ## License
 

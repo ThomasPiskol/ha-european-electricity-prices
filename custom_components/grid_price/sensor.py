@@ -1,0 +1,179 @@
+"""Grid Price sensors."""
+
+from __future__ import annotations
+
+from dataclasses import replace
+from operator import attrgetter
+from typing import TYPE_CHECKING
+
+from homeassistant.components.sensor import (
+    SensorDeviceClass,
+    SensorEntity,
+    SensorEntityDescription,
+)
+from homeassistant.const import EntityCategory
+from homeassistant.util import dt as dt_util
+
+from .data import entry_auction
+from .entity import GridPriceEntity, GridPriceScheduleEntity
+from .price_models import DE_LU
+from .price_stats import current_interval, next_interval, today_statistics
+from .refresh import RefreshStatus
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
+    from datetime import datetime
+    from decimal import Decimal
+
+    from homeassistant.core import HomeAssistant
+    from homeassistant.helpers.entity_platform import AddEntitiesCallback
+
+    from .coordinator import GridPriceDataUpdateCoordinator
+    from .data import GridPriceConfigEntry
+    from .price_models import PriceInterval
+    from .price_stats import DailyStatistics
+    from .refresh import ErrorCategory
+
+PRICE_DESCRIPTION = SensorEntityDescription(
+    key="current_price",
+    name="Current price",
+    icon="mdi:currency-eur",
+    native_unit_of_measurement=f"{DE_LU.currency}/kWh",
+    device_class=SensorDeviceClass.MONETARY,
+)
+NEXT_PRICE_DESCRIPTION = replace(PRICE_DESCRIPTION, key="next_price", name="Next price")
+DAILY_STATISTICS: tuple[
+    tuple[SensorEntityDescription, Callable[[DailyStatistics], Decimal]], ...
+] = tuple(
+    (
+        replace(PRICE_DESCRIPTION, key=f"today_{name}_price", name=title),
+        statistic,
+    )
+    for name, title, statistic in (
+        ("minimum", "Minimum price today", attrgetter("minimum")),
+        ("maximum", "Maximum price today", attrgetter("maximum")),
+        ("average", "Average price today", attrgetter("average")),
+    )
+)
+REFRESH_STATUS_DESCRIPTION = SensorEntityDescription(
+    key="refresh_status",
+    name="Refresh status",
+    translation_key="refresh_status",
+    device_class=SensorDeviceClass.ENUM,
+    options=[status.value for status in RefreshStatus],
+    entity_category=EntityCategory.DIAGNOSTIC,
+)
+LAST_REFRESH_DESCRIPTION = SensorEntityDescription(
+    key="last_successful_refresh",
+    name="Last successful refresh",
+    device_class=SensorDeviceClass.TIMESTAMP,
+    entity_category=EntityCategory.DIAGNOSTIC,
+)
+
+
+async def async_setup_entry(
+    hass: HomeAssistant,  # noqa: ARG001 Unused function argument: `hass`
+    entry: GridPriceConfigEntry,
+    async_add_entities: AddEntitiesCallback,
+) -> None:
+    """Set up the sensor platform."""
+    coordinator = entry.runtime_data.coordinator
+    async_add_entities(
+        [
+            GridPriceSensor(coordinator, PRICE_DESCRIPTION),
+            NextPriceSensor(coordinator, NEXT_PRICE_DESCRIPTION),
+            *(
+                DailyStatisticSensor(coordinator, description, statistic)
+                for description, statistic in DAILY_STATISTICS
+            ),
+            RefreshStatusSensor(coordinator, REFRESH_STATUS_DESCRIPTION),
+            LastSuccessfulRefreshSensor(coordinator, LAST_REFRESH_DESCRIPTION),
+        ]
+    )
+
+
+class GridPriceSensor(GridPriceScheduleEntity, SensorEntity):
+    """Current wholesale price sensor."""
+
+    def _current_interval(self) -> PriceInterval | None:
+        return current_interval(self.coordinator.data or (), dt_util.utcnow())
+
+    @property
+    def available(self) -> bool:
+        """Report unavailable unless an interval covers the present."""
+        return self._current_interval() is not None
+
+    @property
+    def native_value(self) -> float | None:
+        """Return the current decimal price or unavailable."""
+        interval = self._current_interval()
+        return float(interval.price) if interval is not None else None
+
+    @property
+    def extra_state_attributes(self) -> dict[str, str]:
+        """Return the day-ahead auction the price comes from."""
+        return {"auction": entry_auction(self.coordinator.config_entry).value}
+
+
+class NextPriceSensor(GridPriceScheduleEntity, SensorEntity):
+    """Price of the interval that directly follows the current one."""
+
+    @property
+    def available(self) -> bool:
+        """Report unavailable unless the next interval is known."""
+        return self.native_value is not None
+
+    @property
+    def native_value(self) -> float | None:
+        """Return the contiguous next price or unavailable."""
+        interval = next_interval(self.coordinator.data or (), dt_util.utcnow())
+        return float(interval.price) if interval is not None else None
+
+
+class DailyStatisticSensor(GridPriceScheduleEntity, SensorEntity):
+    """A statistic of today's complete delivery day."""
+
+    def __init__(
+        self,
+        coordinator: GridPriceDataUpdateCoordinator,
+        description: SensorEntityDescription,
+        statistic: Callable[[DailyStatistics], Decimal],
+    ) -> None:
+        """Remember which statistic of the day to report."""
+        super().__init__(coordinator, description)
+        self._statistic = statistic
+
+    @property
+    def available(self) -> bool:
+        """Report unavailable unless today's schedule is complete."""
+        return self.native_value is not None
+
+    @property
+    def native_value(self) -> float | None:
+        """Return the statistic, or unavailable without a complete day."""
+        statistics = today_statistics(self.coordinator.data or (), dt_util.utcnow())
+        return None if statistics is None else float(self._statistic(statistics))
+
+
+class RefreshStatusSensor(GridPriceEntity, SensorEntity):
+    """Refresh health, separate from whether known prices still cover now."""
+
+    @property
+    def native_value(self) -> str:
+        """Return ok, pending or error."""
+        return self.coordinator.refresh_status.value
+
+    @property
+    def extra_state_attributes(self) -> dict[str, str | None]:
+        """Return the safe error category, or None without a current failure."""
+        category: ErrorCategory | None = self.coordinator.error_category
+        return {"error_category": category.value if category else None}
+
+
+class LastSuccessfulRefreshSensor(GridPriceEntity, SensorEntity):
+    """Time of the latest fully successful refresh, restored across restarts."""
+
+    @property
+    def native_value(self) -> datetime | None:
+        """Return the latest successful refresh time."""
+        return self.coordinator.last_successful_refresh

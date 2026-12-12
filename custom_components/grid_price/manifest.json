@@ -1,0 +1,10 @@
+{
+  "domain": "grid_price",
+  "name": "Grid Price",
+  "codeowners": ["@ThomasPiskol"],
+  "config_flow": true,
+  "documentation": "https://github.com/ThomasPiskol/ha-grid-price",
+  "iot_class": "cloud_polling",
+  "issue_tracker": "https://github.com/ThomasPiskol/ha-grid-price/issues",
+  "version": "0.1.0"
+}

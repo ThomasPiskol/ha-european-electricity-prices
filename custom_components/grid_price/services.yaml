@@ -1,0 +1,17 @@
+get_prices:
+  fields:
+    config_entry_id:
+      required: true
+      example: 1a2b3c4d5e6f
+      selector:
+        config_entry:
+          integration: grid_price
+    day:
+      required: true
+      example: today
+      selector:
+        select:
+          translation_key: day
+          options:
+            - today
+            - tomorrow
