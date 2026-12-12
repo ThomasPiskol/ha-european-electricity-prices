@@ -1,6 +1,6 @@
 # T-09 - Complete whole-epic review and repeatable demo
 
-Status: resolved except criterion 7, which awaits operator authorization to push and open a draft pull request
+Status: resolved; criterion 7 was met by pull request #21, merged on 2026-12-12 with CI passing (see [report](../reports/T-09.md))
 Epic: `entsoe-day-ahead-prices`; plan, dependency graph and integration record in [tickets.md](../tickets.md).
 
 **Stories:** shared definition of done; US-06 demo.

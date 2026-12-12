@@ -53,8 +53,8 @@ flowchart TB
   `5bf504a`, the committed plan and main-agent-only execution policy from which
   the integration branch was created. Do not substitute the earlier story
   commit for this baseline.
-- Current stage: T-01 through T-09 complete except T-09 AC7 (authorized push,
-  draft pull request and CI), which awaits the operator.
+- Current stage: T-01 through T-09 complete; the epic was merged to `main` as
+  pull request #21 on 2026-12-12 with CI passing.
   All code and mutating verification remain main-agent-only.
 - Implement one ready ticket at a time directly on the existing integration
   branch. Keep each ticket's changes independently reviewable and commit them
@@ -189,7 +189,7 @@ integration record below.
 | T-06 | Complete; 141 tests and local lint/format checks passed | Main-agent-only implementation on existing epic checkout | `0ce46de039812fbfebb3af4efa9442e1d61f01d2` |
 | T-07 | Complete; hassfest, JSON/YAML, image and lint checks passed; HACS validation unavailable (private repository) | Main-agent-only implementation on existing epic checkout | `0a334806d7a66814675e72255649ed701b5f2ab4` |
 | T-08 | Complete; README examples checked against Home Assistant 2026.6.4; live setup, entities and action checked; no public HACS check | Main-agent-only implementation on existing epic checkout | `70040ee454b3ce49d361141c5d9822cf58777e25` |
-| T-09 | Complete except AC7: review, fixes, 143 tests, Ruff, hassfest and live demo passed; push, draft PR and CI awaiting operator authorization | Main-agent-only implementation on existing epic checkout | see report T-09 |
+| T-09 | Complete: review, fixes, 143 tests, Ruff, hassfest and live demo passed; merged as PR #21 on 2026-12-12 with Ruff, client tests and hassfest passing in CI (HACS skipped while private) | Main-agent-only implementation on existing epic checkout | see report T-09 |
 
 ## Notes
 
@@ -209,8 +209,8 @@ integration record below.
 - The live DE-LU response shape (curve type, resolution, omitted positions,
   mixed resolutions) and invalid-token response are unverified. T-03 AC7
   verifies them with the operator's token before T-04 builds on them.
-- CI triggers only on `main`, so the epic branch has no CI evidence until
-  T-09 AC7 opens an authorized draft pull request.
+- CI triggers only on `main`, so the epic branch had no CI evidence until
+  pull request #21 ran it (passed; see report T-09).
 
 ## Approval record
 
@@ -247,5 +247,6 @@ integration record below.
   in T-03 to T-06. They supersede the as-approved wording of US-01 AC1, US-02
   AC8, US-05 AC2 and T-04 AC4. The T-09 review found that the stories and
   tickets were not amended at the time; this note restores traceability only.
-  See [code-review.md](code-review.md), finding S-1, which asks the operator to
-  confirm these deviations. Scope, IDs and the dependency graph are unchanged.
+  See [code-review.md](code-review.md), finding S-1. The operator confirmed
+  these deviations on 2026-12-12. Scope, IDs and the dependency graph are
+  unchanged.
