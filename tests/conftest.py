@@ -17,6 +17,7 @@ from custom_components.grid_price.const import CONF_SECURITY_TOKEN, DOMAIN
 from custom_components.grid_price.price_client import EntsoePriceClient
 from custom_components.grid_price.price_models import (
     DE_LU,
+    Auction,
     PriceInterval,
     PriceSchedule,
     ScheduleStatus,
@@ -80,6 +81,7 @@ class FakeUpstream:
         }
         self.default: Exception | None = None
         self.calls: list[date] = []
+        self.auctions: list[Auction] = []
 
     def fail_all(self, error: Exception) -> None:
         """Make every requested day fail with the same error."""
@@ -112,7 +114,10 @@ def upstream(clock: FrozenDateTimeFactory) -> Generator[FakeUpstream]:  # noqa: 
     """Replace the ENTSO-E request boundary."""
     fake = FakeUpstream()
 
-    async def fetch_day(_client: object, _zone: object, day: date) -> PriceSchedule:
+    async def fetch_day(
+        client: EntsoePriceClient, _zone: object, day: date
+    ) -> PriceSchedule:
+        fake.auctions.append(client.auction)
         return await fake.fetch_day(day)
 
     with patch.object(EntsoePriceClient, "async_fetch_day", fetch_day):

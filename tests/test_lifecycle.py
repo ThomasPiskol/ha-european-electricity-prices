@@ -12,11 +12,12 @@ from homeassistant.config_entries import ConfigEntryState
 from homeassistant.const import STATE_UNAVAILABLE
 from homeassistant.helpers.storage import Store
 
+from custom_components.grid_price.const import CONF_AUCTION
 from custom_components.grid_price.price_client import (
     EntsoeCommunicationError,
     EntsoeRateLimitError,
 )
-from custom_components.grid_price.price_models import ScheduleStatus
+from custom_components.grid_price.price_models import Auction, ScheduleStatus
 
 from .conftest import (
     START,
@@ -256,6 +257,25 @@ async def test_expired_cache_is_discarded(
     upstream.fail_all(EntsoeCommunicationError("offline"))
     assert await setup_entry(hass, entry) is ConfigEntryState.SETUP_RETRY
     assert price(hass) is None
+
+
+async def test_auction_change_requests_it_and_never_serves_the_old_auction(
+    hass: HomeAssistant,
+    entry: MockConfigEntry,
+    upstream: FakeUpstream,
+) -> None:
+    """Cached SDAC prices are not shown as EXAA prices after a switch."""
+    await setup_entry(hass, entry)
+    assert set(upstream.auctions) == {Auction.SDAC}
+    await hass.config_entries.async_unload(entry.entry_id)
+
+    hass.config_entries.async_update_entry(entry, options={CONF_AUCTION: "exaa"})
+    upstream.fail_all(EntsoeCommunicationError("offline"))
+    upstream.auctions.clear()
+    assert await setup_entry(hass, entry) is ConfigEntryState.SETUP_RETRY
+
+    assert price(hass) is None
+    assert set(upstream.auctions) == {Auction.EXAA}
 
 
 async def test_failed_write_is_reported_and_not_claimed_saved(

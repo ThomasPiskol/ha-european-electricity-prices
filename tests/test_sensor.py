@@ -3,9 +3,12 @@
 from datetime import UTC, datetime
 from decimal import Decimal
 from types import SimpleNamespace
+from typing import TYPE_CHECKING, Any
 
+import pytest
 from freezegun import freeze_time
 
+from custom_components.grid_price.const import CONF_AUCTION
 from custom_components.grid_price.price_models import (
     DE_LU,
     PriceInterval,
@@ -13,6 +16,14 @@ from custom_components.grid_price.price_models import (
     ScheduleStatus,
 )
 from custom_components.grid_price.sensor import PRICE_DESCRIPTION, GridPriceSensor
+
+from .conftest import setup_entry
+
+if TYPE_CHECKING:
+    from homeassistant.core import HomeAssistant
+    from pytest_homeassistant_custom_component.common import MockConfigEntry
+
+    from .conftest import FakeUpstream
 
 
 def test_sensor_switches_at_exact_interval_boundary() -> None:
@@ -43,3 +54,21 @@ def test_sensor_switches_at_exact_interval_boundary() -> None:
 
     with freeze_time("2026-12-07T01:00:00Z"):
         assert sensor.native_value is None
+
+
+@pytest.mark.parametrize(
+    ("options", "auction"),
+    [({}, "sdac"), ({CONF_AUCTION: "exaa"}, "exaa")],
+)
+async def test_price_sensor_names_its_auction(
+    hass: HomeAssistant,
+    entry: MockConfigEntry,
+    upstream: FakeUpstream,  # noqa: ARG001
+    options: dict[str, Any],
+    auction: str,
+) -> None:
+    """Users can see which day-ahead auction the price comes from."""
+    hass.config_entries.async_update_entry(entry, options=options)
+    await setup_entry(hass, entry)
+
+    assert hass.states.get("sensor.current_price").attributes["auction"] == auction

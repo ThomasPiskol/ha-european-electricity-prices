@@ -5,6 +5,9 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
+from .const import CONF_AUCTION
+from .price_models import Auction
+
 if TYPE_CHECKING:
     from homeassistant.config_entries import ConfigEntry
     from homeassistant.loader import Integration
@@ -23,3 +26,8 @@ class GridPriceData:
     client: EntsoePriceClient
     coordinator: GridPriceDataUpdateCoordinator
     integration: Integration
+
+
+def entry_auction(entry: ConfigEntry) -> Auction:
+    """Return the entry's selected auction, SDAC unless chosen otherwise."""
+    return Auction(entry.options.get(CONF_AUCTION, Auction.SDAC))

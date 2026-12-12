@@ -21,6 +21,13 @@ electricity is delivered. Its elapsed duration can change at daylight-saving
 transitions.
 _Avoid_: UTC day, fixed 24-hour day
 
+**Day-ahead auction**:
+The auction whose results define a day-ahead price. For a bidding zone there may
+be several: SDAC, the coupled European auction with gate closure at 12:00, and
+EXAA, a separate auction at 10:15. Their prices differ and are never mixed in
+one price schedule.
+_Avoid_: Sequence, classification position, market
+
 **Price interval**:
 A half-open delivery interval, including its start and excluding its end, with
 one price and its currency/unit. The interval need not last one hour.

@@ -14,6 +14,7 @@ from homeassistant.core import callback
 from homeassistant.helpers.event import async_track_point_in_utc_time
 from homeassistant.util import dt as dt_util
 
+from .data import entry_auction
 from .entity import GridPriceEntity
 from .refresh import RefreshStatus
 
@@ -134,6 +135,11 @@ class GridPriceSensor(GridPriceEntity, SensorEntity):
         """Return the current decimal price or unavailable."""
         interval = self._current_interval()
         return float(interval.price) if interval is not None else None
+
+    @property
+    def extra_state_attributes(self) -> dict[str, str]:
+        """Return the day-ahead auction the price comes from."""
+        return {"auction": entry_auction(self.coordinator.config_entry).value}
 
 
 class RefreshStatusSensor(GridPriceEntity, SensorEntity):

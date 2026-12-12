@@ -15,6 +15,7 @@ from homeassistant.helpers.storage import Store
 from .const import DOMAIN
 from .price_models import (
     DE_LU,
+    Auction,
     PriceInterval,
     PriceSchedule,
     ScheduleStatus,
@@ -124,8 +125,14 @@ def _deserialize(raw: dict[str, Any]) -> PriceSchedule:
 class PriceCache:
     """Persist the current and next delivery-day schedules of one config entry."""
 
-    def __init__(self, hass: HomeAssistant, entry_id: str) -> None:
-        """Bind the cache to the entry-owned storage key."""
+    def __init__(
+        self,
+        hass: HomeAssistant,
+        entry_id: str,
+        auction: Auction = Auction.SDAC,
+    ) -> None:
+        """Bind the cache to the entry-owned storage key and selected auction."""
+        self._auction = auction
         self._store: Store[dict[str, Any]] = Store(
             hass, STORAGE_VERSION, f"{DOMAIN}.{entry_id}"
         )
@@ -141,7 +148,10 @@ class PriceCache:
         except HomeAssistantError, NotImplementedError:
             msg = "Unsupported or unreadable storage"
             raise InvalidCacheError(msg) from None
-        if raw is None:
+        # Prices of another auction are outdated rather than untrusted.
+        if raw is None or (
+            isinstance(raw, dict) and raw.get("auction") != self._auction.value
+        ):
             return None
         try:
             if not isinstance(raw, dict) or len(raw["schedules"]) > MAX_SCHEDULES:
@@ -187,6 +197,7 @@ class PriceCache:
         """
         relevant = _relevant_days(now)
         payload = {
+            "auction": self._auction.value,
             "last_successful_refresh": (
                 None
                 if last_successful_refresh is None

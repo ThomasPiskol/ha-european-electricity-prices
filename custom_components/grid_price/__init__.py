@@ -10,7 +10,7 @@ from homeassistant.loader import async_get_loaded_integration
 
 from .const import CONF_SECURITY_TOKEN, DOMAIN, LOGGER
 from .coordinator import GridPriceDataUpdateCoordinator
-from .data import GridPriceConfigEntry, GridPriceData
+from .data import GridPriceConfigEntry, GridPriceData, entry_auction
 from .price_cache import PriceCache
 from .price_client import EntsoePriceClient
 from .refresh import RetryState
@@ -24,9 +24,11 @@ PLATFORMS: list[Platform] = [Platform.SENSOR]
 # https://developers.home-assistant.io/docs/config_entries_index/#setting-up-an-entry
 async def async_setup_entry(hass: HomeAssistant, entry: GridPriceConfigEntry) -> bool:
     """Set up this integration using UI."""
+    auction = entry_auction(entry)
     client = EntsoePriceClient(
         entry.data[CONF_SECURITY_TOKEN],
         session=async_get_clientsession(hass),
+        auction=auction,
     )
     # Setup retries recreate the coordinator; backoff must survive them.
     retry = hass.data.setdefault(DOMAIN, {}).setdefault(entry.entry_id, RetryState())
@@ -36,7 +38,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: GridPriceConfigEntry) ->
         name=DOMAIN,
         config_entry=entry,
         client=client,
-        cache=PriceCache(hass, entry.entry_id),
+        cache=PriceCache(hass, entry.entry_id, auction),
         retry=retry,
     )
     entry.runtime_data = GridPriceData(

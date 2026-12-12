@@ -4,7 +4,11 @@
             "user": {
                 "description": "Enter an ENTSO-E security token for Germany/Luxembourg.",
                 "data": {
-                    "security_token": "ENTSO-E security token"
+                    "security_token": "ENTSO-E security token",
+                    "auction": "Day-ahead auction"
+                },
+                "data_description": {
+                    "auction": "SDAC is the coupled European auction. EXAA is a separate earlier auction with different prices."
                 }
             },
             "reauth_confirm": {
@@ -23,6 +27,31 @@
         },
         "abort": {
             "already_configured": "DE-LU day-ahead prices are already configured."
+        }
+    },
+    "options": {
+        "step": {
+            "init": {
+                "description": "Select the day-ahead auction whose prices are shown.",
+                "data": {
+                    "auction": "Day-ahead auction"
+                }
+            }
+        },
+        "error": {
+            "auth": "The ENTSO-E security token was rejected.",
+            "connection": "ENTSO-E could not be reached.",
+            "rate_limit": "ENTSO-E is temporarily rate limiting requests.",
+            "invalid_data": "ENTSO-E returned unusable price data.",
+            "unknown": "ENTSO-E rejected the price request."
+        }
+    },
+    "selector": {
+        "auction": {
+            "options": {
+                "sdac": "SDAC (coupled, 12:00)",
+                "exaa": "EXAA (10:15)"
+            }
         }
     },
     "entity": {

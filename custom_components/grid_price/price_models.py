@@ -24,6 +24,18 @@ class BiddingZone:
 DE_LU = BiddingZone("DE_LU", "10Y1001A1001A82H", ZoneInfo("Europe/Berlin"))
 
 
+class Auction(StrEnum):
+    """A day-ahead auction whose prices are never mixed with another's."""
+
+    SDAC = "sdac"
+    EXAA = "exaa"
+
+    @property
+    def sequence(self) -> str:
+        """Return ENTSO-E's classification sequence position of this auction."""
+        return "1" if self is Auction.SDAC else "2"
+
+
 class ScheduleStatus(StrEnum):
     """Coverage of a delivery day."""
 

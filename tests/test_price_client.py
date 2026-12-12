@@ -26,6 +26,7 @@ from custom_components.grid_price.price_client import (
 )
 from custom_components.grid_price.price_models import (
     DE_LU,
+    Auction,
     PriceSchedule,
     ScheduleStatus,
 )
@@ -57,12 +58,20 @@ def price_series(
     resolution: str = "PT60M",
     curve: str = "A01",
     currency: str = "EUR",
+    sequence: str | None = "1",
 ) -> str:
     """Create a synthetic series without copying real market data."""
+    classification = (
+        ""
+        if sequence is None
+        else "<classificationSequence_AttributeInstanceComponent.position>"
+        f"{sequence}</classificationSequence_AttributeInstanceComponent.position>"
+    )
     return (
         "<TimeSeries><in_Domain.mRID>10Y1001A1001A82H</in_Domain.mRID>"
         "<out_Domain.mRID>10Y1001A1001A82H</out_Domain.mRID>"
         "<contract_MarketAgreement.type>A01</contract_MarketAgreement.type>"
+        f"{classification}"
         f"<currency_Unit.name>{currency}</currency_Unit.name>"
         "<price_Measure_Unit.name>MWH</price_Measure_Unit.name>"
         f"<curveType>{curve}</curveType><Period><timeInterval>"
@@ -147,6 +156,7 @@ async def test_requests_market_day_and_preserves_signed_kwh_prices(
             "contract_MarketAgreement.type": "A01",
             "periodStart": "202612062300",
             "periodEnd": "202612072300",
+            "classificationSequence_AttributeInstanceComponent.position": "1",
         }
     ]
     assert len(schedules) == 1
@@ -358,6 +368,8 @@ async def test_generic_999_rejection_is_not_an_empty_success(
             price_series(point(1, "100"), currency="EUR")
             + price_series(point(2, "100"), currency="USD")
         ),
+        price_document(price_series(point(1, "100"), sequence="2")),
+        price_document(price_series(point(1, "100"), sequence=None)),
     ],
 )
 async def test_invalid_data_is_rejected_instead_of_becoming_prices(
@@ -414,6 +426,45 @@ async def test_full_series_page_cannot_hide_conflicting_prices(
         schedules = await fetch_prices(aiohttp_server, body)
         assert schedules[0].status == ScheduleStatus.COMPLETE
         assert len(schedules[0].intervals) == 24
+
+
+async def test_exaa_selection_requests_and_accepts_only_sequence_two(
+    aiohttp_server: AiohttpServer,
+) -> None:
+    """The EXAA auction is ENTSO-E sequence 2; SDAC series are not mixed in."""
+    requests: list[dict[str, str]] = []
+
+    async def respond(request: web.Request) -> web.Response:
+        requests.append(dict(request.query))
+        sequence = request.query[
+            "classificationSequence_AttributeInstanceComponent.position"
+        ]
+        return web.Response(
+            text=price_document(price_series(point(1, "100"), sequence=sequence)),
+            content_type="application/xml",
+        )
+
+    app = web.Application()
+    app.router.add_get("/api", respond)
+    server = await aiohttp_server(app, access_log=None)
+    with patch(
+        "custom_components.grid_price.price_client.API_URL",
+        str(server.make_url("/api")),
+    ):
+        async with aiohttp.ClientSession() as session:
+            schedules = await EntsoePriceClient(
+                TEST_TOKEN, session, Auction.EXAA
+            ).async_fetch(
+                DE_LU,
+                datetime(2026, 12, 6, 23, tzinfo=UTC),
+                datetime(2026, 12, 7, 23, tzinfo=UTC),
+            )
+
+    assert [
+        r["classificationSequence_AttributeInstanceComponent.position"]
+        for r in requests
+    ] == ["2"]
+    assert schedules[0].intervals[0].price == Decimal("0.1")
 
 
 async def test_competing_auction_prices_fail_explicitly(

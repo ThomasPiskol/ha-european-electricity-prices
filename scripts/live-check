@@ -16,6 +16,8 @@ import aiohttp
 API_URL = "https://web-api.tp.entsoe.eu/api"
 ZONE_EIC = "10Y1001A1001A82H"
 ZONE_TIMEZONE = "Europe/Berlin"
+SEQUENCE_FIELD = "classificationSequence_AttributeInstanceComponent.position"
+SDAC_SEQUENCE = "1"
 
 
 def _window() -> tuple[datetime, datetime]:
@@ -35,6 +37,7 @@ def _params(token: str, start: datetime, end: datetime) -> dict[str, str]:
         "contract_MarketAgreement.type": "A01",
         "periodStart": start.strftime("%Y%m%d%H%M"),
         "periodEnd": end.strftime("%Y%m%d%H%M"),
+        SEQUENCE_FIELD: SDAC_SEQUENCE,
     }
 
 
@@ -79,6 +82,9 @@ def _safe_shape(status: int, body: bytes) -> str:
             if (value := period.findtext("{*}resolution"))
         }
     )
+    sequences = sorted(
+        {value for item in series if (value := item.findtext(f"{{*}}{SEQUENCE_FIELD}"))}
+    )
     point_count = sum(
         len(period.findall("{*}Point"))
         for item in series
@@ -88,6 +94,7 @@ def _safe_shape(status: int, body: bytes) -> str:
         f"http_status={status} schedule_status=ok "
         f"curve_types={','.join(curves or ['missing'])} "
         f"resolutions={','.join(resolutions or ['missing'])} "
+        f"sequences={','.join(sequences or ['missing'])} "
         f"series_count={len(series)} point_count={point_count}"
     )
 
