@@ -2,7 +2,7 @@
     "config": {
         "step": {
             "user": {
-                "description": "Enter an ENTSO-E security token for Germany/Luxembourg.",
+                "description": "Enter an ENTSO-E security token for Germany/Luxembourg. You need an ENTSO-E Transparency Platform account with RESTful API access: email transparency@entsoe.eu with the subject \"RESTful API access\", then generate the token under My Account Settings on [transparency.entsoe.eu](https://transparency.entsoe.eu/).",
                 "data": {
                     "security_token": "ENTSO-E security token",
                     "auction": "Day-ahead auction"
@@ -12,7 +12,7 @@
                 }
             },
             "reauth_confirm": {
-                "description": "Replace the ENTSO-E security token.",
+                "description": "Replace the ENTSO-E security token. Generate a new one under My Account Settings on [transparency.entsoe.eu](https://transparency.entsoe.eu/); API access must be granted for your account.",
                 "data": {
                     "security_token": "ENTSO-E security token"
                 }
