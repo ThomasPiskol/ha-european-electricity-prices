@@ -215,7 +215,7 @@ def _series_intervals(
     ]
 
 
-def _decode_schedule(  # noqa: PLR0913 -- Decoding needs the full request identity.
+def _decode_schedule(  # noqa: PLR0913, PLR0917 -- Decoding needs the full request identity.
     body: bytes,
     status: int,
     zone: BiddingZone,

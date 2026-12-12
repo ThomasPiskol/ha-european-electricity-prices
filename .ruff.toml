@@ -13,6 +13,7 @@ ignore = [
     "D212", # multi-line-summary-first-line (incompatible with formatter)
     "COM812", # incompatible with formatter
     "ISC001", # incompatible with formatter
+    "CPY001", # Files carry no per-file copyright notice; the LICENSE file covers them.
 ]
 
 [lint.flake8-pytest-style]
@@ -26,6 +27,7 @@ keep-runtime-typing = true
     "S101", # Assertions are the test runner's public verification interface.
     "PLR2004", # Expected values must be independent literal examples.
     "PLR0913", # Parameterized behavior tests and HTTP fixtures need several inputs.
+    "PLR0917", # Fixtures and parameters are injected by pytest by name.
 ]
 
 [lint.mccabe]
