@@ -2,7 +2,7 @@
     "config": {
         "step": {
             "user": {
-                "description": "Enter an ENTSO-E security token for Germany/Luxembourg. You need an ENTSO-E Transparency Platform account with RESTful API access: email transparency@entsoe.eu with the subject \"RESTful API access\", then generate the token under My Account Settings on [transparency.entsoe.eu]({transparency_url}). Checking the token requests prices from ENTSO-E, which can take up to half a minute.",
+                "description": "Enter an ENTSO-E security token for Germany/Luxembourg. You need an ENTSO-E Transparency Platform account with RESTful API access: email transparency@entsoe.eu with the subject \"RESTful API access\", then generate the token under My Account Settings on [transparency.entsoe.eu]({transparency_url}). **Submitting makes a live request to ENTSO-E to check the token and auction. It takes around 20 seconds; please wait until it finishes.**",
                 "data": {
                     "security_token": "ENTSO-E security token",
                     "auction": "Day-ahead auction"
@@ -12,7 +12,7 @@
                 }
             },
             "reauth_confirm": {
-                "description": "Replace the ENTSO-E security token. Generate a new one under My Account Settings on [transparency.entsoe.eu]({transparency_url}); API access must be granted for your account.",
+                "description": "Replace the ENTSO-E security token. Generate a new one under My Account Settings on [transparency.entsoe.eu]({transparency_url}); API access must be granted for your account. **Submitting makes a live request to ENTSO-E to check the token. It takes around 20 seconds; please wait until it finishes.**",
                 "data": {
                     "security_token": "ENTSO-E security token"
                 }
@@ -32,7 +32,7 @@
     "options": {
         "step": {
             "init": {
-                "description": "Select the day-ahead auction whose prices are shown.",
+                "description": "Select the day-ahead auction whose prices are shown. **Submitting makes a live request to ENTSO-E to check the choice. It takes around 20 seconds; please wait until it finishes.**",
                 "data": {
                     "auction": "Day-ahead auction"
                 }

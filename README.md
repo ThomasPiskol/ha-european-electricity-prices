@@ -98,7 +98,7 @@ Once the repository is public:
    auction is reported as missing and never filled from the other one.
 4. Submit. Grid Price performs a real price request to validate the token and
    auction before it creates the entry. ENTSO-E often needs 15 to 30 seconds
-   to answer, so the form stays busy for that long; the prices it fetched are
+   to answer, so the form stays busy for that long (the form says so); the prices it fetched are
    reused for the first refresh. Home Assistant then shows its standard
    **Name and assign** step for the new **Grid Price** device; you can skip it.
 
