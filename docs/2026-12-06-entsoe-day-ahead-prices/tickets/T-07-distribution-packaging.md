@@ -1,6 +1,6 @@
 # T-07 - Prepare distributable packaging
 
-Status: open
+Status: resolved
 Epic: `entsoe-day-ahead-prices`; plan, dependency graph and integration record in [tickets.md](../tickets.md).
 
 **Stories:** US-06 packaging.
