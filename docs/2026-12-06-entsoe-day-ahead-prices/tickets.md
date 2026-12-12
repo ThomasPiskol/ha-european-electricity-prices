@@ -5,8 +5,7 @@ Epic ID: `entsoe-day-ahead-prices`.
 Approved stories and supporting artifacts:
 `c8ea60c519f4c03d6481a8efd7ce2f1c76641d1d`.
 Original template baseline: `09b4d8699e137bb12cb41d68255a7429a7f47d09`.
-The layout migration was committed as `8e6fe2e`. T-03 is the next ready ticket
-and has not started.
+The layout migration was committed as `8e6fe2e`.
 
 This plan derives from [US-01 through US-07](user-stories.md),
 [research](research.md), [repository assessment](repository-assessment.md) and
@@ -54,7 +53,8 @@ flowchart TB
   `5bf504a`, the committed plan and main-agent-only execution policy from which
   the integration branch was created. Do not substitute the earlier story
   commit for this baseline.
-- Current stage: T-01 through T-08 complete; T-09 is the next ready ticket.
+- Current stage: T-01 through T-09 complete except T-09 AC7 (authorized push,
+  draft pull request and CI), which awaits the operator.
   All code and mutating verification remain main-agent-only.
 - Implement one ready ticket at a time directly on the existing integration
   branch. Keep each ticket's changes independently reviewable and commit them
@@ -189,7 +189,7 @@ integration record below.
 | T-06 | Complete; 141 tests and local lint/format checks passed | Main-agent-only implementation on existing epic checkout | `0ce46de039812fbfebb3af4efa9442e1d61f01d2` |
 | T-07 | Complete; hassfest, JSON/YAML, image and lint checks passed; HACS validation unavailable (private repository) | Main-agent-only implementation on existing epic checkout | `0a334806d7a66814675e72255649ed701b5f2ab4` |
 | T-08 | Complete; README examples checked against Home Assistant 2026.6.4; live setup, entities and action checked; no public HACS check | Main-agent-only implementation on existing epic checkout | `70040ee454b3ce49d361141c5d9822cf58777e25` |
-| T-09 | Approved; not started | Existing checkout; not started | none |
+| T-09 | Complete except AC7: review, fixes, 143 tests, Ruff, hassfest and live demo passed; push, draft PR and CI awaiting operator authorization | Main-agent-only implementation on existing epic checkout | see report T-09 |
 
 ## Notes
 
@@ -241,3 +241,11 @@ integration record below.
   hourly retry for invalid/ambiguous/rejected data); T-06 AC3 references the
   shared vocabulary; T-09 AC7 authorized CI draft pull request added.
   IDs, prerequisites and the dependency graph are unchanged.
+- 2026-12-12: During implementation, [ADR 0002](../adr/0002-select-day-ahead-auction-explicitly.md)
+  (explicit SDAC/EXAA selection) and [ADR 0003](../adr/0003-refresh-around-expected-publication-time.md)
+  (refresh around the expected publication time) were accepted and implemented
+  in T-03 to T-06. They supersede the as-approved wording of US-01 AC1, US-02
+  AC8, US-05 AC2 and T-04 AC4. The T-09 review found that the stories and
+  tickets were not amended at the time; this note restores traceability only.
+  See [code-review.md](code-review.md), finding S-1, which asks the operator to
+  confirm these deviations. Scope, IDs and the dependency graph are unchanged.

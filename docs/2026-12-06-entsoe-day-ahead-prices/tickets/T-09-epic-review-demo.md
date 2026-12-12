@@ -1,6 +1,6 @@
 # T-09 - Complete whole-epic review and repeatable demo
 
-Status: open
+Status: resolved except criterion 7, which awaits operator authorization to push and open a draft pull request
 Epic: `entsoe-day-ahead-prices`; plan, dependency graph and integration record in [tickets.md](../tickets.md).
 
 **Stories:** shared definition of done; US-06 demo.

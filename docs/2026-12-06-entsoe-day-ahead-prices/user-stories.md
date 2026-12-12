@@ -359,4 +359,8 @@ Shared completion requirements for every story:
 - 2026-12-06: Post-migration review revision approved as a whole together with
   the ticket plan; the definition of done now says "integrated" instead of
   "merged". Story outcomes and acceptance criteria are unchanged.
+- 2026-12-12: ADR 0002 (explicit SDAC/EXAA auction selection) and ADR 0003
+  (refresh around the expected publication time) supersede the wording of
+  US-01 AC1, US-02 AC8 and US-05 AC2 as implemented. The criteria above are kept
+  as approved; see [code-review.md](code-review.md) finding S-1.
 - Code implementation: **not requested at this planning stage**.
