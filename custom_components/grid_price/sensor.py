@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
+from operator import attrgetter
 from typing import TYPE_CHECKING
 
 from homeassistant.components.sensor import (
@@ -10,22 +12,25 @@ from homeassistant.components.sensor import (
     SensorEntityDescription,
 )
 from homeassistant.const import EntityCategory
-from homeassistant.core import callback
-from homeassistant.helpers.event import async_track_point_in_utc_time
 from homeassistant.util import dt as dt_util
 
 from .data import entry_auction
-from .entity import GridPriceEntity
+from .entity import GridPriceEntity, GridPriceScheduleEntity
+from .price_stats import current_interval, next_interval, today_statistics
 from .refresh import RefreshStatus
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
     from datetime import datetime
+    from decimal import Decimal
 
     from homeassistant.core import HomeAssistant
     from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
+    from .coordinator import GridPriceDataUpdateCoordinator
     from .data import GridPriceConfigEntry
     from .price_models import PriceInterval
+    from .price_stats import DailyStatistics
     from .refresh import ErrorCategory
 
 PRICE_DESCRIPTION = SensorEntityDescription(
@@ -34,6 +39,20 @@ PRICE_DESCRIPTION = SensorEntityDescription(
     icon="mdi:currency-eur",
     native_unit_of_measurement="EUR/kWh",
     device_class=SensorDeviceClass.MONETARY,
+)
+NEXT_PRICE_DESCRIPTION = replace(PRICE_DESCRIPTION, key="next_price", name="Next price")
+DAILY_STATISTICS: tuple[
+    tuple[SensorEntityDescription, Callable[[DailyStatistics], Decimal]], ...
+] = tuple(
+    (
+        replace(PRICE_DESCRIPTION, key=f"today_{name}_price", name=title),
+        statistic,
+    )
+    for name, title, statistic in (
+        ("minimum", "Minimum price today", attrgetter("minimum")),
+        ("maximum", "Maximum price today", attrgetter("maximum")),
+        ("average", "Average price today", attrgetter("average")),
+    )
 )
 REFRESH_STATUS_DESCRIPTION = SensorEntityDescription(
     key="refresh_status",
@@ -61,69 +80,22 @@ async def async_setup_entry(
     async_add_entities(
         [
             GridPriceSensor(coordinator, PRICE_DESCRIPTION),
+            NextPriceSensor(coordinator, NEXT_PRICE_DESCRIPTION),
+            *(
+                DailyStatisticSensor(coordinator, description, statistic)
+                for description, statistic in DAILY_STATISTICS
+            ),
             RefreshStatusSensor(coordinator, REFRESH_STATUS_DESCRIPTION),
             LastSuccessfulRefreshSensor(coordinator, LAST_REFRESH_DESCRIPTION),
         ]
     )
 
 
-class GridPriceSensor(GridPriceEntity, SensorEntity):
+class GridPriceSensor(GridPriceScheduleEntity, SensorEntity):
     """Current wholesale price sensor."""
 
-    _cancel_timer = None
-
-    async def async_added_to_hass(self) -> None:
-        """Schedule local interval advancement."""
-        await super().async_added_to_hass()
-        self._schedule_next_update()
-
-    async def async_will_remove_from_hass(self) -> None:
-        """Cancel local interval advancement."""
-        self._cancel_next_update()
-        await super().async_will_remove_from_hass()
-
-    def _cancel_next_update(self) -> None:
-        if self._cancel_timer is not None:
-            self._cancel_timer()
-            self._cancel_timer = None
-
-    def _schedule_next_update(self) -> None:
-        """Wake at the next time the known coverage changes, without any fetch."""
-        self._cancel_next_update()
-        now = dt_util.utcnow()
-        boundaries = [
-            boundary
-            for schedule in self.coordinator.data or ()
-            for interval in schedule.intervals
-            for boundary in (interval.start, interval.end)
-            if boundary > now
-        ]
-        if boundaries:
-            self._cancel_timer = async_track_point_in_utc_time(
-                self.hass,
-                self._async_boundary_reached,
-                min(boundaries),
-            )
-
-    async def _async_boundary_reached(self, _now: datetime) -> None:
-        """Refresh the sensor at an interval boundary."""
-        self._cancel_timer = None
-        self.async_write_ha_state()
-        self._schedule_next_update()
-
-    @callback
-    def _handle_coordinator_update(self) -> None:
-        """Pick up new coverage, including after a period without any."""
-        self._schedule_next_update()
-        super()._handle_coordinator_update()
-
     def _current_interval(self) -> PriceInterval | None:
-        now = dt_util.utcnow()
-        for schedule in self.coordinator.data or ():
-            for interval in schedule.intervals:
-                if interval.start <= now < interval.end:
-                    return interval
-        return None
+        return current_interval(self.coordinator.data or (), dt_util.utcnow())
 
     @property
     def available(self) -> bool:
@@ -140,6 +112,46 @@ class GridPriceSensor(GridPriceEntity, SensorEntity):
     def extra_state_attributes(self) -> dict[str, str]:
         """Return the day-ahead auction the price comes from."""
         return {"auction": entry_auction(self.coordinator.config_entry).value}
+
+
+class NextPriceSensor(GridPriceScheduleEntity, SensorEntity):
+    """Price of the interval that directly follows the current one."""
+
+    @property
+    def available(self) -> bool:
+        """Report unavailable unless the next interval is known."""
+        return self.native_value is not None
+
+    @property
+    def native_value(self) -> float | None:
+        """Return the contiguous next price or unavailable."""
+        interval = next_interval(self.coordinator.data or (), dt_util.utcnow())
+        return float(interval.price) if interval is not None else None
+
+
+class DailyStatisticSensor(GridPriceScheduleEntity, SensorEntity):
+    """A statistic of today's complete delivery day."""
+
+    def __init__(
+        self,
+        coordinator: GridPriceDataUpdateCoordinator,
+        description: SensorEntityDescription,
+        statistic: Callable[[DailyStatistics], Decimal],
+    ) -> None:
+        """Remember which statistic of the day to report."""
+        super().__init__(coordinator, description)
+        self._statistic = statistic
+
+    @property
+    def available(self) -> bool:
+        """Report unavailable unless today's schedule is complete."""
+        return self.native_value is not None
+
+    @property
+    def native_value(self) -> float | None:
+        """Return the statistic, or unavailable without a complete day."""
+        statistics = today_statistics(self.coordinator.data or (), dt_util.utcnow())
+        return None if statistics is None else float(self._statistic(statistics))
 
 
 class RefreshStatusSensor(GridPriceEntity, SensorEntity):

@@ -1,6 +1,6 @@
 # T-05 - Add next price, daily statistics and tomorrow availability
 
-Status: open
+Status: resolved
 Epic: `entsoe-day-ahead-prices`; plan, dependency graph and integration record in [tickets.md](../tickets.md).
 
 **Stories:** US-03; US-05 tomorrow availability.
