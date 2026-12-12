@@ -238,9 +238,10 @@ intervals:
 - If there is **no** usable cache and the first request fails, setup does not
   invent prices: Home Assistant shows the entry as failing to set up and retries
   (or asks for re-authentication when the token was rejected).
-- An unreadable or corrupt cache is ignored, `error_category` shows `storage`
-  and Grid Price fetches fresh data. A cache that cannot be saved is reported
-  the same way.
+- An unreadable or corrupt cache is discarded and Grid Price fetches fresh data,
+  logging a warning ("Ignoring invalid cached prices; refetching"). If the
+  fetch succeeds, `error_category` stays empty. `error_category` shows
+  `storage` only while the cache cannot be saved.
 
 ## Automation example
 
@@ -330,7 +331,7 @@ responses.
 | `invalid_data` | ENTSO-E returned a document Grid Price cannot interpret safely. | Retried hourly. If it persists, open an issue with the category (not the data). |
 | `ambiguous_data` | The response contained conflicting prices for the same interval. They are never merged or averaged, so the affected day is not used. | Retried hourly. Open an issue if it persists. |
 | `request_rejected` | ENTSO-E rejected the request itself. | Retried hourly. Open an issue if it persists. |
-| `storage` | The price cache could not be read, was corrupt, or could not be saved. | Check disk space and Home Assistant's logs. Prices are re-fetched; a restart before it recovers may lose offline coverage. |
+| `storage` | The price cache could not be saved. | Check disk space and Home Assistant's logs. Prices stay available in memory; a restart before it recovers may lose offline coverage. |
 | Setup shows "failed to set up, retrying" | No usable cache and the first request failed. | Fix the cause above (connection, token); Home Assistant retries automatically. |
 | Config-flow error "security token was rejected" | Token invalid, or API access not granted. | Check the token and your ENTSO-E API access. |
 | Price sensors unavailable | No known interval covers now. Prices are never carried forward or zeroed. | Check `sensor.refresh_status` and wait for recovery. |
