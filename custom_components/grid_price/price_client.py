@@ -3,7 +3,7 @@
 import asyncio
 import math
 import re
-from datetime import UTC, datetime, time, timedelta
+from datetime import UTC, date, datetime, time, timedelta
 from decimal import Decimal, InvalidOperation
 from email.utils import parsedate_to_datetime
 from http import HTTPStatus
@@ -354,6 +354,19 @@ class EntsoePriceClient:
             )
             day = next_day
         return tuple(schedules)
+
+    async def async_fetch_day(self, zone: BiddingZone, day: date) -> PriceSchedule:
+        """Fetch one complete delivery day of the supported zone."""
+        if zone != DE_LU:
+            msg = "Unsupported zone"
+            raise ValueError(msg)
+        return await self._async_fetch_day(
+            zone,
+            datetime.combine(day, time.min, zone.timezone).astimezone(UTC),
+            datetime.combine(
+                day + timedelta(days=1), time.min, zone.timezone
+            ).astimezone(UTC),
+        )
 
     async def _async_fetch_day(
         self, zone: BiddingZone, start: datetime, end: datetime

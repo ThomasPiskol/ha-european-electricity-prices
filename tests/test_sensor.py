@@ -12,7 +12,7 @@ from custom_components.grid_price.price_models import (
     PriceSchedule,
     ScheduleStatus,
 )
-from custom_components.grid_price.sensor import GridPriceSensor
+from custom_components.grid_price.sensor import PRICE_DESCRIPTION, GridPriceSensor
 
 
 def test_sensor_switches_at_exact_interval_boundary() -> None:
@@ -36,7 +36,7 @@ def test_sensor_switches_at_exact_interval_boundary() -> None:
     entry = SimpleNamespace(entry_id="entry", unique_id=DE_LU.eic, domain="grid_price")
     coordinator = SimpleNamespace(config_entry=entry, data=(schedule,))
 
-    sensor = GridPriceSensor(coordinator, None)
+    sensor = GridPriceSensor(coordinator, PRICE_DESCRIPTION)
 
     with freeze_time("2026-12-07T00:00:00Z"):
         assert sensor.native_value == 0.20

@@ -1,6 +1,6 @@
 # T-04 - Make refresh and storage offline-first
 
-Status: open
+Status: resolved
 Epic: `entsoe-day-ahead-prices`; plan, dependency graph and integration record in [tickets.md](../tickets.md).
 
 **Stories:** US-05 refresh/recovery; US-07; validity ADR.

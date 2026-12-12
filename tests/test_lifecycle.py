@@ -1,49 +1,351 @@
-"""Verify Grid Price setup and unload lifecycle."""
+"""Verify setup, offline restart, storage and cleanup through Home Assistant."""
 
-from types import SimpleNamespace
-from typing import TYPE_CHECKING
-from unittest.mock import AsyncMock, patch
+from __future__ import annotations
 
-from pytest_homeassistant_custom_component.common import MockConfigEntry
+import json
+from datetime import timedelta
+from typing import TYPE_CHECKING, Any
+from unittest.mock import patch
 
-from custom_components.grid_price import async_setup_entry, async_unload_entry
+import pytest
+from homeassistant.config_entries import ConfigEntryState
+from homeassistant.const import STATE_UNAVAILABLE
+from homeassistant.helpers.storage import Store
+
+from custom_components.grid_price.price_client import (
+    EntsoeCommunicationError,
+    EntsoeRateLimitError,
+)
+from custom_components.grid_price.price_models import ScheduleStatus
+
+from .conftest import (
+    START,
+    TODAY,
+    TOKEN,
+    TOMORROW,
+    FakeUpstream,
+    advance,
+    day_schedule,
+    setup_entry,
+)
 
 if TYPE_CHECKING:
+    from freezegun.api import FrozenDateTimeFactory
     from homeassistant.core import HomeAssistant
-from custom_components.grid_price.const import CONF_SECURITY_TOKEN, DOMAIN
+    from pytest_homeassistant_custom_component.common import MockConfigEntry
+
+PRICE = "sensor.current_price"
+STATUS = "sensor.refresh_status"
+LAST_REFRESH = "sensor.last_successful_refresh"
 
 
-async def test_setup_and_unload_only_the_sensor(hass: HomeAssistant) -> None:
-    """Setup and unload recreate exactly the read-only sensor platform."""
-    entry = MockConfigEntry(
-        domain=DOMAIN,
-        unique_id="10Y1001A1001A82H",
-        data={CONF_SECURITY_TOKEN: "synthetic-secret"},
-    )
-    entry.add_to_hass(hass)
+def price(hass: HomeAssistant) -> float | None:
+    """Return the current price, or None when absent or unavailable."""
+    state = hass.states.get(PRICE)
+    if state is None or state.state == STATE_UNAVAILABLE:
+        return None
+    return float(state.state)
 
-    with (
-        patch(
-            "custom_components.grid_price.coordinator.GridPriceDataUpdateCoordinator.async_config_entry_first_refresh",
-            new=AsyncMock(),
-        ),
-        patch(
-            "custom_components.grid_price.async_get_loaded_integration",
-            return_value=SimpleNamespace(documentation="https://example.invalid"),
-        ),
-        patch.object(
-            hass.config_entries,
-            "async_forward_entry_setups",
-            new=AsyncMock(),
-        ) as forward,
-        patch.object(
-            hass.config_entries,
-            "async_unload_platforms",
-            new=AsyncMock(return_value=True),
-        ) as unload,
-    ):
-        assert await async_setup_entry(hass, entry) is True
-        assert await async_unload_entry(hass, entry) is True
 
-    forward.assert_awaited_once()
-    unload.assert_awaited_once()
+def cache_key(entry: MockConfigEntry) -> str:
+    """Return the entry-owned storage key."""
+    return f"grid_price.{entry.entry_id}"
+
+
+def stored_schedules(
+    hass_storage: dict[str, Any], entry: MockConfigEntry
+) -> dict[str, Any]:
+    """Return stored schedules by delivery date."""
+    data = hass_storage[cache_key(entry)]["data"]
+    return {item["delivery_date"]: item for item in data["schedules"]}
+
+
+async def test_setup_shows_price_and_healthy_refresh(
+    hass: HomeAssistant,
+    entry: MockConfigEntry,
+    upstream: FakeUpstream,
+) -> None:
+    """A first successful fetch is current, ok and recorded as the last success."""
+    assert await setup_entry(hass, entry) is ConfigEntryState.LOADED
+
+    assert upstream.calls == [TODAY, TOMORROW]
+    assert price(hass) == 0.10
+    status = hass.states.get(STATUS)
+    assert status.state == "ok"
+    assert status.attributes["error_category"] is None
+    assert hass.states.get(LAST_REFRESH).state == START.isoformat()
+
+
+async def test_saved_cache_is_bounded_and_holds_no_secret(
+    hass: HomeAssistant,
+    hass_storage: dict[str, Any],
+    entry: MockConfigEntry,
+    upstream: FakeUpstream,  # noqa: ARG001
+) -> None:
+    """Only the current and next delivery day are stored, with no token."""
+    await setup_entry(hass, entry)
+
+    stored = hass_storage[cache_key(entry)]
+    assert stored["version"] == 1
+    assert sorted(stored_schedules(hass_storage, entry)) == [
+        TODAY.isoformat(),
+        TOMORROW.isoformat(),
+    ]
+    assert TOKEN not in json.dumps(stored)
+
+
+async def test_offline_restart_serves_saved_tomorrow_as_today(
+    hass: HomeAssistant,
+    entry: MockConfigEntry,
+    upstream: FakeUpstream,
+    clock: FrozenDateTimeFactory,
+) -> None:
+    """Yesterday's saved tomorrow is today's price offline, until coverage ends."""
+    upstream.responses[TOMORROW] = day_schedule(TOMORROW, "0.30")
+    await setup_entry(hass, entry)
+    await hass.config_entries.async_unload(entry.entry_id)
+
+    clock.tick(timedelta(days=1))
+    upstream.fail_all(EntsoeCommunicationError("offline"))
+    upstream.calls.clear()
+    assert await setup_entry(hass, entry) is ConfigEntryState.LOADED
+
+    assert price(hass) == 0.30
+    status = hass.states.get(STATUS)
+    assert status.state == "error"
+    assert status.attributes["error_category"] == "communication"
+    assert hass.states.get(LAST_REFRESH).state == START.isoformat()
+
+    await advance(hass, clock, timedelta(hours=14))
+    assert price(hass) is None
+
+
+async def test_restored_cache_is_not_a_successful_refresh(
+    hass: HomeAssistant,
+    entry: MockConfigEntry,
+    upstream: FakeUpstream,
+    clock: FrozenDateTimeFactory,
+) -> None:
+    """During the restart's first failed refresh the restored time is kept."""
+    await setup_entry(hass, entry)
+    await hass.config_entries.async_unload(entry.entry_id)
+
+    clock.tick(timedelta(hours=3))
+    upstream.fail_all(EntsoeRateLimitError(600))
+    assert await setup_entry(hass, entry) is ConfigEntryState.LOADED
+
+    assert hass.states.get(LAST_REFRESH).state == START.isoformat()
+    assert hass.states.get(STATUS).state == "error"
+
+
+def _wrong_zone(data: dict[str, Any]) -> None:
+    data["schedules"][0]["zone"] = "10YOTHER-------1"
+
+
+def _bad_unit(data: dict[str, Any]) -> None:
+    data["schedules"][0]["unit"] = "MWh"
+
+
+def _overlapping(data: dict[str, Any]) -> None:
+    intervals = data["schedules"][0]["intervals"]
+    intervals[1][0] = intervals[0][0]
+
+
+def _non_numeric_price(data: dict[str, Any]) -> None:
+    data["schedules"][0]["intervals"][0][2] = "free"
+
+
+def _missing_field(data: dict[str, Any]) -> None:
+    del data["schedules"][0]["status"]
+
+
+def _status_mismatch(data: dict[str, Any]) -> None:
+    data["schedules"][0]["intervals"].pop()
+
+
+def _not_a_dict(data: dict[str, Any]) -> None:
+    data["schedules"] = "garbage"
+
+
+INVALID_CACHES = [
+    _wrong_zone,
+    _bad_unit,
+    _overlapping,
+    _non_numeric_price,
+    _missing_field,
+    _status_mismatch,
+    _not_a_dict,
+]
+
+
+async def _saved_valid_cache(
+    hass: HomeAssistant,
+    entry: MockConfigEntry,
+    hass_storage: dict[str, Any],
+) -> dict[str, Any]:
+    await setup_entry(hass, entry)
+    await hass.config_entries.async_unload(entry.entry_id)
+    return hass_storage[cache_key(entry)]["data"]
+
+
+@pytest.mark.parametrize("corrupt", INVALID_CACHES)
+async def test_invalid_cache_never_yields_a_price_and_upstream_recovers(
+    hass: HomeAssistant,
+    hass_storage: dict[str, Any],
+    entry: MockConfigEntry,
+    upstream: FakeUpstream,
+    clock: FrozenDateTimeFactory,
+    caplog: pytest.LogCaptureFixture,
+    corrupt: Any,
+) -> None:
+    """An untrusted cache is ignored, reported safely and replaced after a fetch."""
+    data = await _saved_valid_cache(hass, entry, hass_storage)
+    corrupt(data)
+
+    upstream.fail_all(EntsoeCommunicationError("offline"))
+    assert await setup_entry(hass, entry) is ConfigEntryState.SETUP_RETRY
+    assert price(hass) is None
+
+    upstream.default = None
+    upstream.responses[TODAY] = day_schedule(TODAY, "0.20")
+    upstream.responses[TOMORROW] = day_schedule(TOMORROW, "0.20")
+    clock.tick(timedelta(hours=1))
+    await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done()
+
+    assert price(hass) == 0.20
+    assert hass.states.get(STATUS).attributes["error_category"] is None
+    assert "Ignoring invalid cached prices" in caplog.text
+    assert TOKEN not in caplog.text
+    first_interval = stored_schedules(hass_storage, entry)[TODAY.isoformat()][
+        "intervals"
+    ][0]
+    assert first_interval[2] == "0.20"
+
+
+async def test_unsupported_storage_version_is_ignored(
+    hass: HomeAssistant,
+    hass_storage: dict[str, Any],
+    entry: MockConfigEntry,
+    upstream: FakeUpstream,  # noqa: ARG001
+) -> None:
+    """A cache written by a newer version cannot yield prices."""
+    hass_storage[cache_key(entry)] = {
+        "version": 99,
+        "minor_version": 1,
+        "key": cache_key(entry),
+        "data": {"schedules": [], "last_successful_refresh": None},
+    }
+
+    assert await setup_entry(hass, entry) is ConfigEntryState.LOADED
+    assert hass.states.get(STATUS).state == "ok"
+    assert price(hass) == 0.10
+
+
+async def test_expired_cache_is_discarded(
+    hass: HomeAssistant,
+    entry: MockConfigEntry,
+    upstream: FakeUpstream,
+    clock: FrozenDateTimeFactory,
+) -> None:
+    """A cache whose delivery days have passed gives no price when offline."""
+    await setup_entry(hass, entry)
+    await hass.config_entries.async_unload(entry.entry_id)
+
+    clock.tick(timedelta(days=3))
+    upstream.fail_all(EntsoeCommunicationError("offline"))
+    assert await setup_entry(hass, entry) is ConfigEntryState.SETUP_RETRY
+    assert price(hass) is None
+
+
+async def test_failed_write_is_reported_and_not_claimed_saved(
+    hass: HomeAssistant,
+    hass_storage: dict[str, Any],
+    entry: MockConfigEntry,
+    upstream: FakeUpstream,  # noqa: ARG001
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """A swallowed write error is still reported as a storage problem."""
+    with patch.object(Store, "async_save"):
+        await setup_entry(hass, entry)
+
+    assert cache_key(entry) not in hass_storage
+    status = hass.states.get(STATUS)
+    assert status.state == "ok"
+    assert status.attributes["error_category"] == "storage"
+    assert price(hass) == 0.10
+    assert "Unable to persist the price cache" in caplog.text
+
+
+async def test_ordinary_unload_keeps_cache_and_cancels_refreshes(
+    hass: HomeAssistant,
+    hass_storage: dict[str, Any],
+    entry: MockConfigEntry,
+    upstream: FakeUpstream,
+    clock: FrozenDateTimeFactory,
+) -> None:
+    """Unload keeps usable storage and leaves no pending refresh behind."""
+    await setup_entry(hass, entry)
+    assert await hass.config_entries.async_unload(entry.entry_id)
+
+    assert cache_key(entry) in hass_storage
+    upstream.calls.clear()
+    await advance(hass, clock, timedelta(hours=2))
+    assert upstream.calls == []
+
+
+async def test_removal_deletes_only_its_own_cache(
+    hass: HomeAssistant,
+    hass_storage: dict[str, Any],
+    entry: MockConfigEntry,
+    upstream: FakeUpstream,
+    clock: FrozenDateTimeFactory,
+) -> None:
+    """Removing the entry deletes its cache and stops refreshing."""
+    hass_storage["grid_price.other"] = {"version": 1, "key": "grid_price.other"}
+    await setup_entry(hass, entry)
+
+    await hass.config_entries.async_remove(entry.entry_id)
+    await hass.async_block_till_done()
+
+    assert cache_key(entry) not in hass_storage
+    assert "grid_price.other" in hass_storage
+    upstream.calls.clear()
+    await advance(hass, clock, timedelta(hours=2))
+    assert upstream.calls == []
+
+
+async def test_setup_without_coverage_retries_and_honors_rate_limit(
+    hass: HomeAssistant,
+    entry: MockConfigEntry,
+    upstream: FakeUpstream,
+    clock: FrozenDateTimeFactory,
+) -> None:
+    """No cache and no prices: setup retries, but not before the rate limit ends."""
+    upstream.fail_all(EntsoeRateLimitError(1200))
+
+    assert await setup_entry(hass, entry) is ConfigEntryState.SETUP_RETRY
+    assert upstream.calls == [TODAY]
+    assert price(hass) is None
+
+    await advance(hass, clock, timedelta(minutes=15))
+    assert upstream.calls == [TODAY]
+
+    upstream.responses[TODAY] = day_schedule(TODAY)
+    await advance(hass, clock, timedelta(minutes=6))
+    assert entry.state is ConfigEntryState.LOADED
+    assert price(hass) == 0.10
+
+
+async def test_valid_no_data_is_a_publication_outcome_not_a_failure(
+    hass: HomeAssistant,
+    entry: MockConfigEntry,
+    upstream: FakeUpstream,
+) -> None:
+    """No data for either day sets up cleanly with an unavailable price."""
+    upstream.responses[TODAY] = day_schedule(TODAY, status=ScheduleStatus.NO_DATA)
+    upstream.responses[TOMORROW] = day_schedule(TOMORROW, status=ScheduleStatus.NO_DATA)
+
+    assert await setup_entry(hass, entry) is ConfigEntryState.LOADED
+    assert hass.states.get(STATUS).state == "ok"
+    assert price(hass) is None

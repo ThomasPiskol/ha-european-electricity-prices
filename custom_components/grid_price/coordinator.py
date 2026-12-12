@@ -2,47 +2,237 @@
 
 from __future__ import annotations
 
+import asyncio
 from datetime import UTC, datetime, time, timedelta
 from typing import TYPE_CHECKING
 
 from homeassistant.exceptions import ConfigEntryAuthFailed
+from homeassistant.helpers.event import async_track_point_in_utc_time
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
+from homeassistant.util import dt as dt_util
 
-from .price_client import (
-    EntsoeAuthenticationError,
-    EntsoePriceError,
-    EntsoeRateLimitError,
+from .price_cache import InvalidCacheError
+from .price_client import EntsoePriceError, EntsoeRateLimitError
+from .price_models import DE_LU, PriceSchedule, ScheduleStatus
+from .refresh import (
+    INCOMPLETE_TOMORROW_INTERVAL,
+    NORMAL_INTERVAL,
+    ErrorCategory,
+    RefreshStatus,
+    RetryState,
+    backoff_delay,
+    classify,
+    is_transient,
+    worst_failure,
 )
-from .price_models import DE_LU
 
 if TYPE_CHECKING:
+    from datetime import date
+    from logging import Logger
+
+    from homeassistant.core import CALLBACK_TYPE, HomeAssistant
+
     from .data import GridPriceConfigEntry
+    from .price_cache import PriceCache
+    from .price_client import EntsoePriceClient
+
+# Failures after which a request must not be repeated before the delay elapsed.
+_BLOCKING = (
+    ErrorCategory.RATE_LIMIT,
+    ErrorCategory.COMMUNICATION,
+    ErrorCategory.SERVER,
+)
 
 
 # https://developers.home-assistant.io/docs/integration_fetching_data#coordinated-single-api-poll-for-data-for-all-entities
-class GridPriceDataUpdateCoordinator(DataUpdateCoordinator):
-    """Fetch and share the DE-LU price schedule."""
+class GridPriceDataUpdateCoordinator(
+    DataUpdateCoordinator[tuple[PriceSchedule, ...]],
+):
+    """Fetch and share the DE-LU price schedules with offline-first health."""
 
     config_entry: GridPriceConfigEntry
 
-    async def _async_update_data(self) -> tuple:
-        """Fetch today and tomorrow."""
+    def __init__(  # noqa: PLR0913 -- Collaborators are injected for tests.
+        self,
+        hass: HomeAssistant,
+        logger: Logger,
+        name: str,
+        config_entry: GridPriceConfigEntry,
+        client: EntsoePriceClient,
+        cache: PriceCache,
+        retry: RetryState,
+    ) -> None:
+        """Initialize without a fixed polling interval; refreshes are scheduled here."""
+        super().__init__(hass, logger, name=name, config_entry=config_entry)
+        self._client = client
+        self._cache = cache
+        self._retry = retry
+        self._schedules: dict[date, PriceSchedule] = {}
+        self._lock = asyncio.Lock()
+        self._unsub_timer: CALLBACK_TYPE | None = None
+        self._awaiting_first_refresh = True
+        self._auth_failed = False
+        self._storage_failed = False
+        self._failure: ErrorCategory | None = None
+        self.refresh_status = RefreshStatus.PENDING
+        self.last_successful_refresh: datetime | None = None
+        self.data = ()
+
+    @property
+    def error_category(self) -> ErrorCategory | None:
+        """Return the current failure; retrieval failures outrank storage ones."""
+        if self.refresh_status is RefreshStatus.ERROR:
+            return self._failure
+        return ErrorCategory.STORAGE if self._storage_failed else None
+
+    async def async_restore(self) -> None:
+        """Restore validated cached coverage; this is not a successful refresh."""
         try:
-            now = datetime.now(DE_LU.timezone)
-            today = now.date()
-            start = datetime.combine(today, time.min, DE_LU.timezone).astimezone(UTC)
-            end = datetime.combine(
-                today + timedelta(days=2), time.min, DE_LU.timezone
-            ).astimezone(UTC)
-            return await self.config_entry.runtime_data.client.async_fetch(
-                DE_LU, start, end
+            cached = await self._cache.async_load(dt_util.utcnow())
+        except InvalidCacheError:
+            self.logger.warning("Ignoring invalid cached prices; refetching")
+            self._storage_failed = True
+            return
+        if cached is None:
+            return
+        self._schedules = {item.delivery_date: item for item in cached.schedules}
+        self.last_successful_refresh = cached.last_successful_refresh
+        self.data = self._known_schedules()
+
+    async def async_shutdown(self) -> None:
+        """Cancel the scheduled refresh and ignore new runs."""
+        self._cancel_timer()
+        await super().async_shutdown()
+
+    def _known_schedules(self) -> tuple[PriceSchedule, ...]:
+        return tuple(sorted(self._schedules.values(), key=lambda s: s.delivery_date))
+
+    def _has_coverage(self, now: datetime) -> bool:
+        return any(
+            interval.end > now
+            for schedule in self._schedules.values()
+            for interval in schedule.intervals
+        )
+
+    def _cancel_timer(self) -> None:
+        if self._unsub_timer is not None:
+            self._unsub_timer()
+            self._unsub_timer = None
+
+    def _schedule_refresh_at(self, when: datetime) -> None:
+        self._cancel_timer()
+        if not self._shutdown_requested:
+            self._unsub_timer = async_track_point_in_utc_time(
+                self.hass, self._async_timer_fired, when
             )
-        except EntsoeAuthenticationError as exception:
-            raise ConfigEntryAuthFailed(exception) from exception
-        except EntsoeRateLimitError as exception:
-            raise UpdateFailed(
-                exception,
-                retry_after=exception.retry_after,
-            ) from exception
-        except EntsoePriceError as exception:
-            raise UpdateFailed(exception) from exception
+
+    async def _async_timer_fired(self, _now: datetime) -> None:
+        self._unsub_timer = None
+        await self.async_refresh()
+
+    async def _async_update_data(self) -> tuple[PriceSchedule, ...]:
+        """Fetch each delivery day separately and keep every validated result."""
+        if self._lock.locked() or self._auth_failed:
+            return self._known_schedules()
+        async with self._lock:
+            return await self._async_refresh_days()
+
+    async def _async_refresh_days(self) -> tuple[PriceSchedule, ...]:
+        now = dt_util.utcnow()
+        first = self._awaiting_first_refresh
+        if self._retry.not_before is not None and now < self._retry.not_before:
+            if first and not self._has_coverage(now):
+                msg = "A previous failure is still backing off"
+                raise UpdateFailed(msg)
+            self._schedule_refresh_at(self._retry.not_before)
+            return self._known_schedules()
+
+        today = now.astimezone(DE_LU.timezone).date()
+        days = (today, today + timedelta(days=1))
+        fetched: dict[date, PriceSchedule] = {}
+        failures: list[EntsoePriceError] = []
+        for day in days:
+            try:
+                fetched[day] = await self._client.async_fetch_day(DE_LU, day)
+            except EntsoePriceError as error:
+                failures.append(error)
+                if classify(error) in (
+                    ErrorCategory.AUTHENTICATION,
+                    ErrorCategory.RATE_LIMIT,
+                ):
+                    break
+
+        now = dt_util.utcnow()
+        self._awaiting_first_refresh = False
+        self._schedules = {
+            day: schedule
+            for day, schedule in (self._schedules | fetched).items()
+            if day in days
+        }
+        if not failures:
+            await self._async_record_success(now)
+            return self._known_schedules()
+
+        failure = worst_failure(failures)
+        category = classify(failure)
+        if fetched:
+            await self._async_persist(now)
+        self.refresh_status = RefreshStatus.ERROR
+        self._failure = category
+        self.logger.warning("Price refresh failed (%s)", category.value)
+
+        # Setup without any usable coverage fails instead of inventing prices.
+        abort_setup = first and not self._has_coverage(now)
+        if category is ErrorCategory.AUTHENTICATION:
+            self._auth_failed = True
+            if abort_setup:
+                raise ConfigEntryAuthFailed(failure) from failure
+            self.config_entry.async_start_reauth(self.hass)
+        else:
+            self._plan_retry(now, failure, category, schedule=not abort_setup)
+            if abort_setup:
+                raise UpdateFailed(failure) from failure
+        return self._known_schedules()
+
+    def _plan_retry(
+        self,
+        now: datetime,
+        failure: EntsoePriceError,
+        category: ErrorCategory,
+        *,
+        schedule: bool,
+    ) -> None:
+        if isinstance(failure, EntsoeRateLimitError):
+            delay = timedelta(seconds=failure.retry_after)
+        elif is_transient(category):
+            self._retry.failures += 1
+            delay = backoff_delay(self._retry.failures)
+        else:
+            delay = NORMAL_INTERVAL
+        self._retry.not_before = now + delay if category in _BLOCKING else None
+        if schedule:
+            self._schedule_refresh_at(now + delay)
+
+    async def _async_record_success(self, now: datetime) -> None:
+        self.refresh_status = RefreshStatus.OK
+        self._failure = None
+        self._retry.failures = 0
+        self._retry.not_before = None
+        self.last_successful_refresh = now
+        await self._async_persist(now)
+        local_today = now.astimezone(DE_LU.timezone).date()
+        tomorrow = self._schedules.get(local_today + timedelta(days=1))
+        complete = tomorrow is not None and tomorrow.status is ScheduleStatus.COMPLETE
+        midnight = datetime.combine(
+            local_today + timedelta(days=1), time.min, DE_LU.timezone
+        ).astimezone(UTC)
+        delay = NORMAL_INTERVAL if complete else INCOMPLETE_TOMORROW_INTERVAL
+        self._schedule_refresh_at(min(now + delay, midnight))
+
+    async def _async_persist(self, now: datetime) -> None:
+        saved = await self._cache.async_save(
+            self._known_schedules(), self.last_successful_refresh, now
+        )
+        if not saved:
+            self.logger.warning("Unable to persist the price cache")
+        self._storage_failed = not saved

@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-from datetime import timedelta
 from typing import TYPE_CHECKING
 
 from homeassistant.const import Platform
@@ -12,12 +11,12 @@ from homeassistant.loader import async_get_loaded_integration
 from .const import CONF_SECURITY_TOKEN, DOMAIN, LOGGER
 from .coordinator import GridPriceDataUpdateCoordinator
 from .data import GridPriceConfigEntry, GridPriceData
+from .price_cache import PriceCache
 from .price_client import EntsoePriceClient
+from .refresh import RetryState
 
 if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant
-
-    from .data import GridPriceConfigEntry
 
 PLATFORMS: list[Platform] = [Platform.SENSOR]
 
@@ -25,22 +24,28 @@ PLATFORMS: list[Platform] = [Platform.SENSOR]
 # https://developers.home-assistant.io/docs/config_entries_index/#setting-up-an-entry
 async def async_setup_entry(hass: HomeAssistant, entry: GridPriceConfigEntry) -> bool:
     """Set up this integration using UI."""
+    client = EntsoePriceClient(
+        entry.data[CONF_SECURITY_TOKEN],
+        session=async_get_clientsession(hass),
+    )
+    # Setup retries recreate the coordinator; backoff must survive them.
+    retry = hass.data.setdefault(DOMAIN, {}).setdefault(entry.entry_id, RetryState())
     coordinator = GridPriceDataUpdateCoordinator(
         hass=hass,
         logger=LOGGER,
         name=DOMAIN,
-        update_interval=timedelta(hours=1),
         config_entry=entry,
+        client=client,
+        cache=PriceCache(hass, entry.entry_id),
+        retry=retry,
     )
     entry.runtime_data = GridPriceData(
-        client=EntsoePriceClient(
-            entry.data[CONF_SECURITY_TOKEN],
-            session=async_get_clientsession(hass),
-        ),
+        client=client,
         integration=async_get_loaded_integration(hass, entry.domain),
         coordinator=coordinator,
     )
 
+    await coordinator.async_restore()
     # https://developers.home-assistant.io/docs/integration_fetching_data#coordinated-single-api-poll-for-data-for-all-entities
     await coordinator.async_config_entry_first_refresh()
 
@@ -53,5 +58,14 @@ async def async_unload_entry(
     hass: HomeAssistant,
     entry: GridPriceConfigEntry,
 ) -> bool:
-    """Handle removal of an entry."""
+    """Unload platforms; the coordinator cancels its timer and the cache is kept."""
     return await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
+
+
+async def async_remove_entry(
+    hass: HomeAssistant,
+    entry: GridPriceConfigEntry,
+) -> None:
+    """Delete everything this entry owns."""
+    hass.data.get(DOMAIN, {}).pop(entry.entry_id, None)
+    await PriceCache(hass, entry.entry_id).async_remove()
