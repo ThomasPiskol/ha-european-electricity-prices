@@ -46,7 +46,7 @@ class GridPriceDataUpdateCoordinator(
 
     config_entry: GridPriceConfigEntry
 
-    def __init__(  # noqa: PLR0913 -- Collaborators are injected for tests.
+    def __init__(  # noqa: PLR0913, PLR0917 -- Collaborators are injected for tests.
         self,
         hass: HomeAssistant,
         logger: Logger,
