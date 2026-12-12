@@ -13,6 +13,17 @@
       "description": "Home Assistant should match the homeassistant key in hacs.json",
       "matchPackageNames": ["homeassistant"],
       "enabled": false
+    },
+    {
+      "description": "pytest-homeassistant-custom-component requires one exact Home Assistant version, so it moves together with homeassistant",
+      "matchPackageNames": ["pytest-homeassistant-custom-component"],
+      "enabled": false
+    },
+    {
+      "description": "Python must stay on the series the pinned Home Assistant supports",
+      "matchPackageNames": ["python"],
+      "matchUpdateTypes": ["major", "minor"],
+      "enabled": false
     }
   ]
 }
