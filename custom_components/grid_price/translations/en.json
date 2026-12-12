@@ -20,7 +20,7 @@
         },
         "error": {
             "auth": "The ENTSO-E security token was rejected.",
-            "connection": "ENTSO-E could not be reached.",
+            "connection": "ENTSO-E is temporarily unavailable. Please try again later.",
             "rate_limit": "ENTSO-E is temporarily rate limiting requests.",
             "invalid_data": "ENTSO-E returned unusable price data.",
             "unknown": "ENTSO-E rejected the price request."
@@ -40,7 +40,7 @@
         },
         "error": {
             "auth": "The ENTSO-E security token was rejected.",
-            "connection": "ENTSO-E could not be reached.",
+            "connection": "ENTSO-E is temporarily unavailable. Please try again later.",
             "rate_limit": "ENTSO-E is temporarily rate limiting requests.",
             "invalid_data": "ENTSO-E returned unusable price data.",
             "unknown": "ENTSO-E rejected the price request."

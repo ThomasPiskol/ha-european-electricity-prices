@@ -362,6 +362,7 @@ async def test_generic_999_rejection_is_not_an_empty_success(
             )
         ),
         price_document(price_series(point(1, "100"), currency="synthetic-secret")),
+        price_document(price_series(point(1, "100"), currency="USD")),
         price_document(price_series(point(2, "100"), curve="A03")),
         price_document(
             price_series(point(1, "100"), currency="EUR")

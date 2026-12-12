@@ -147,6 +147,10 @@ def _bad_unit(data: dict[str, Any]) -> None:
     data["schedules"][0]["unit"] = "MWh"
 
 
+def _wrong_currency(data: dict[str, Any]) -> None:
+    data["schedules"][0]["currency"] = "USD"
+
+
 def _overlapping(data: dict[str, Any]) -> None:
     intervals = data["schedules"][0]["intervals"]
     intervals[1][0] = intervals[0][0]
@@ -171,6 +175,7 @@ def _not_a_dict(data: dict[str, Any]) -> None:
 INVALID_CACHES = [
     _wrong_zone,
     _bad_unit,
+    _wrong_currency,
     _overlapping,
     _non_numeric_price,
     _missing_field,

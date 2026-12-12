@@ -308,7 +308,27 @@ async def test_ambiguous_tomorrow_keeps_todays_update_and_cached_tomorrow(
     await advance(hass, clock, 59 * MINUTE)
     assert upstream.calls == []
     await advance(hass, clock, MINUTE)
-    assert upstream.calls == [TODAY, TOMORROW]
+    assert upstream.calls == [TOMORROW]
+
+
+async def test_reload_retries_only_failed_today(
+    hass: HomeAssistant,
+    entry: MockConfigEntry,
+    upstream: FakeUpstream,
+    clock: FrozenDateTimeFactory,
+) -> None:
+    """A verified tomorrow stays final while cached today needs verification."""
+    await setup_entry(hass, entry)
+    await hass.config_entries.async_unload(entry.entry_id)
+    upstream.responses[TODAY] = EntsoeInvalidDocumentError("bad")
+    await setup_entry(hass, entry)
+    assert health(hass) == ("error", "invalid_data")
+    upstream.calls.clear()
+    upstream.responses[TODAY] = day_schedule(TODAY, "0.25")
+    await advance(hass, clock, 60 * MINUTE)
+    assert upstream.calls == [TODAY]
+    assert price(hass) == 0.25
+    assert health(hass) == ("ok", None)
 
 
 async def test_invalid_and_rejected_data_retry_hourly_without_backoff(

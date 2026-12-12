@@ -16,6 +16,7 @@ from homeassistant.util import dt as dt_util
 
 from .data import entry_auction
 from .entity import GridPriceEntity, GridPriceScheduleEntity
+from .price_models import DE_LU
 from .price_stats import current_interval, next_interval, today_statistics
 from .refresh import RefreshStatus
 
@@ -37,7 +38,7 @@ PRICE_DESCRIPTION = SensorEntityDescription(
     key="current_price",
     name="Current price",
     icon="mdi:currency-eur",
-    native_unit_of_measurement="EUR/kWh",
+    native_unit_of_measurement=f"{DE_LU.currency}/kWh",
     device_class=SensorDeviceClass.MONETARY,
 )
 NEXT_PRICE_DESCRIPTION = replace(PRICE_DESCRIPTION, key="next_price", name="Next price")

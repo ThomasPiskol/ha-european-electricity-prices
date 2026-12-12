@@ -37,13 +37,6 @@ if TYPE_CHECKING:
     from .price_cache import PriceCache
     from .price_client import EntsoePriceClient
 
-# Failures after which a request must not be repeated before the delay elapsed.
-_BLOCKING = (
-    ErrorCategory.RATE_LIMIT,
-    ErrorCategory.COMMUNICATION,
-    ErrorCategory.SERVER,
-)
-
 
 # https://developers.home-assistant.io/docs/integration_fetching_data#coordinated-single-api-poll-for-data-for-all-entities
 class GridPriceDataUpdateCoordinator(
@@ -72,8 +65,7 @@ class GridPriceDataUpdateCoordinator(
         self._lock = asyncio.Lock()
         self._unsub_timer: CALLBACK_TYPE | None = None
         self._awaiting_first_refresh = True
-        # Complete days are final, but a (re)load re-verifies them until a success.
-        self._refetch_complete = True
+        self._pending_verification: set[date] = set()
         self._auth_failed = False
         self._storage_failed = False
         self._failure: ErrorCategory | None = None
@@ -99,6 +91,7 @@ class GridPriceDataUpdateCoordinator(
         if cached is None:
             return
         self._schedules = {item.delivery_date: item for item in cached.schedules}
+        self._pending_verification = set(self._schedules)
         self.last_successful_refresh = cached.last_successful_refresh
         self.data = self._known_schedules()
 
@@ -137,7 +130,7 @@ class GridPriceDataUpdateCoordinator(
         """Fetch each delivery day separately and keep every validated result."""
         if self._lock.locked() or self._auth_failed:
             return self._known_schedules()
-        async with self._lock:
+        async with self._lock, self._retry.lock:
             return await self._async_refresh_days()
 
     async def _async_refresh_days(self) -> tuple[PriceSchedule, ...]:
@@ -158,7 +151,7 @@ class GridPriceDataUpdateCoordinator(
             self._schedules,
             now,
             self._client.auction,
-            refetch_complete=self._refetch_complete,
+            pending_verification=self._pending_verification,
         )
         fetched: dict[date, PriceSchedule] = {}
         failures: list[EntsoePriceError] = []
@@ -175,6 +168,7 @@ class GridPriceDataUpdateCoordinator(
 
         now = dt_util.utcnow()
         self._awaiting_first_refresh = False
+        self._pending_verification.difference_update(fetched)
         self._schedules = {
             day: schedule
             for day, schedule in (self._schedules | fetched).items()
@@ -187,7 +181,6 @@ class GridPriceDataUpdateCoordinator(
             )
             return self._known_schedules()
         if not failures:
-            self._refetch_complete = False
             await self._async_record_success(now)
             return self._known_schedules()
 
@@ -221,21 +214,25 @@ class GridPriceDataUpdateCoordinator(
         schedule: bool,
     ) -> None:
         if isinstance(failure, EntsoeRateLimitError):
-            delay = timedelta(seconds=failure.retry_after)
+            when = self._retry.defer_rate_limit(now, failure)
         elif is_transient(category):
             self._retry.failures += 1
-            delay = backoff_delay(self._retry.failures)
+            when = now + backoff_delay(self._retry.failures)
+            self._retry.not_before = when
+            self._retry.rate_limited = False
         else:
-            delay = UNUSABLE_RETRY_INTERVAL
-        self._retry.not_before = now + delay if category in _BLOCKING else None
+            when = now + UNUSABLE_RETRY_INTERVAL
+            self._retry.not_before = None
+            self._retry.rate_limited = False
         if schedule:
-            self._schedule_refresh_at(now + delay)
+            self._schedule_refresh_at(when)
 
     async def _async_record_success(self, now: datetime) -> None:
         self.refresh_status = RefreshStatus.OK
         self._failure = None
         self._retry.failures = 0
         self._retry.not_before = None
+        self._retry.rate_limited = False
         self.last_successful_refresh = now
         await self._async_persist(now)
         self._schedule_refresh_at(

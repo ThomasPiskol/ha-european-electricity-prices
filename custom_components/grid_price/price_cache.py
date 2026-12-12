@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import re
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, time, timedelta
 from decimal import Decimal, InvalidOperation
@@ -87,7 +86,7 @@ def _deserialize(raw: dict[str, Any]) -> PriceSchedule:
         if currency is not None:
             msg = "No-data schedules have no currency"
             raise InvalidCacheError(msg)
-    elif not isinstance(currency, str) or re.fullmatch(r"[A-Z]{3}", currency) is None:
+    elif currency != DE_LU.currency:
         msg = "Invalid currency"
         raise InvalidCacheError(msg)
     day = date.fromisoformat(raw["delivery_date"])

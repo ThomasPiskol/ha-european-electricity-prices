@@ -15,14 +15,15 @@ if TYPE_CHECKING:
 
 @dataclass(frozen=True, slots=True)
 class BiddingZone:
-    """A supported market identity and its delivery-day time zone."""
+    """A supported market identity, delivery-day time zone and price currency."""
 
     code: str
     eic: str
     timezone: ZoneInfo
+    currency: str
 
 
-DE_LU = BiddingZone("DE_LU", "10Y1001A1001A82H", ZoneInfo("Europe/Berlin"))
+DE_LU = BiddingZone("DE_LU", "10Y1001A1001A82H", ZoneInfo("Europe/Berlin"), "EUR")
 
 
 class Auction(StrEnum):

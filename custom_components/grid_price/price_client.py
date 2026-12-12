@@ -2,7 +2,6 @@
 
 import asyncio
 import math
-import re
 from datetime import UTC, date, datetime, time, timedelta
 from decimal import Decimal, InvalidOperation
 from email.utils import parsedate_to_datetime
@@ -186,8 +185,7 @@ def _series_intervals(
     auction: Auction,
     start: datetime,
     end: datetime,
-) -> tuple[str, list[PriceInterval]]:
-    currency = _text(series, "currency_Unit.name")
+) -> list[PriceInterval]:
     curve = _text(series, "curveType")
     if (
         _text(series, "in_Domain.mRID") != zone.eic
@@ -195,7 +193,7 @@ def _series_intervals(
         or _text(series, "contract_MarketAgreement.type") != "A01"
         or _text(series, SEQUENCE_FIELD) != auction.sequence
         or _text(series, "price_Measure_Unit.name") != "MWH"
-        or re.fullmatch(r"[A-Z]{3}", currency) is None
+        or _text(series, "currency_Unit.name") != zone.currency
         or curve not in ("A01", "A03")
     ):
         msg = "Unsupported or inconsistent price series metadata"
@@ -204,7 +202,7 @@ def _series_intervals(
     if not periods:
         msg = "Price series has no periods"
         raise EntsoeInvalidDocumentError(msg)
-    return currency, [
+    return [
         interval
         for period in periods
         for interval in _period_intervals(period, curve, start, end)
@@ -261,17 +259,9 @@ def _decode_schedule(  # noqa: PLR0913 -- Decoding needs the full request identi
     if not series_list or len(series_list) >= MAX_SERIES:
         msg = "Missing or potentially truncated price series"
         raise EntsoeInvalidDocumentError(msg)
-    currency: str | None = None
     all_intervals: list[PriceInterval] = []
     for series in series_list:
-        series_currency, series_intervals = _series_intervals(
-            series, zone, auction, start, end
-        )
-        if currency is not None and currency != series_currency:
-            msg = "Inconsistent price currencies"
-            raise EntsoeInvalidDocumentError(msg)
-        currency = series_currency
-        all_intervals.extend(series_intervals)
+        all_intervals.extend(_series_intervals(series, zone, auction, start, end))
     intervals = sorted(set(all_intervals), key=lambda interval: interval.start)
     if any(left.end > right.start for left, right in pairwise(intervals)):
         msg = "Conflicting price series coverage"
@@ -287,7 +277,7 @@ def _decode_schedule(  # noqa: PLR0913 -- Decoding needs the full request identi
         start.astimezone(zone.timezone).date(),
         start,
         end,
-        currency,
+        zone.currency,
         ScheduleStatus.COMPLETE if complete else ScheduleStatus.PARTIAL,
         tuple(intervals),
     )

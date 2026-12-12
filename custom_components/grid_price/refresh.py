@@ -2,8 +2,9 @@
 
 from __future__ import annotations
 
+import asyncio
 import random
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from enum import StrEnum
 from typing import TYPE_CHECKING
@@ -70,10 +71,18 @@ _TRANSIENT = (ErrorCategory.COMMUNICATION, ErrorCategory.SERVER)
 
 @dataclass(slots=True)
 class RetryState:
-    """Backoff that must outlive a coordinator recreated by setup retries."""
+    """Entry-wide request coordination that survives coordinator reloads."""
 
     failures: int = 0
     not_before: datetime | None = None
+    rate_limited: bool = False
+    lock: asyncio.Lock = field(default_factory=asyncio.Lock)
+
+    def defer_rate_limit(self, now: datetime, error: EntsoeRateLimitError) -> datetime:
+        """Honor the upstream delay for both refresh and auction validation."""
+        self.not_before = now + timedelta(seconds=error.retry_after)
+        self.rate_limited = True
+        return self.not_before
 
 
 # Most specific types first: ambiguous data is a kind of invalid data.
@@ -135,7 +144,7 @@ def days_to_request(
     now: datetime,
     auction: Auction,
     *,
-    refetch_complete: bool,
+    pending_verification: set[date],
 ) -> tuple[date, ...]:
     """Return the delivery days worth requesting; complete days are final."""
     today = now.astimezone(DE_LU.timezone).date()
@@ -144,7 +153,7 @@ def days_to_request(
     return tuple(
         day
         for day in ((today, tomorrow) if published else (today,))
-        if refetch_complete or not _is_complete(schedules, day)
+        if day in pending_verification or not _is_complete(schedules, day)
     )
 
 

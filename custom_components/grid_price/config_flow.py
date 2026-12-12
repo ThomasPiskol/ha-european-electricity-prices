@@ -18,20 +18,22 @@ from homeassistant.helpers.selector import (
 )
 
 from .const import CONF_AUCTION, CONF_SECURITY_TOKEN, DOMAIN
-from .data import entry_auction
+from .data import entry_auction, entry_retry_state
 from .price_client import (
-    EntsoeAmbiguousDataError,
     EntsoeAuthenticationError,
     EntsoeCommunicationError,
     EntsoeInvalidDocumentError,
     EntsoePriceClient,
     EntsoeRateLimitError,
     EntsoeRequestError,
+    EntsoeServerError,
 )
 from .price_models import DE_LU, Auction, PriceSchedule
 
 if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant
+
+    from .refresh import RetryState
 
 
 AUCTION_SELECTOR = SelectSelector(
@@ -57,22 +59,28 @@ async def async_fetch_delivery_days(
 
 
 async def async_validate(
-    hass: HomeAssistant, token: str, auction: Auction
+    hass: HomeAssistant, token: str, auction: Auction, retry: RetryState | None = None
 ) -> dict[str, str]:
     """Return form errors of a test fetch, empty if the settings work."""
+    if retry and retry.not_before and datetime.now(UTC) < retry.not_before:
+        return {"base": "rate_limit" if retry.rate_limited else "connection"}
     try:
         await async_fetch_delivery_days(hass, token, auction)
     except EntsoeAuthenticationError:
-        return {"base": "auth"}
-    except EntsoeCommunicationError:
-        return {"base": "connection"}
-    except EntsoeRateLimitError:
-        return {"base": "rate_limit"}
-    except EntsoeInvalidDocumentError, EntsoeAmbiguousDataError:
-        return {"base": "invalid_data"}
+        reason = "auth"
+    except EntsoeCommunicationError, EntsoeServerError:
+        reason = "connection"
+    except EntsoeRateLimitError as error:
+        if retry:
+            retry.defer_rate_limit(datetime.now(UTC), error)
+        reason = "rate_limit"
+    except EntsoeInvalidDocumentError:
+        reason = "invalid_data"
     except EntsoeRequestError:
-        return {"base": "unknown"}
-    return {}
+        reason = "unknown"
+    else:
+        return {}
+    return {"base": reason}
 
 
 class GridPriceFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
@@ -84,9 +92,6 @@ class GridPriceFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
         self, _entry_data: dict
     ) -> config_entries.ConfigFlowResult:
         """Start reauthentication without changing the entry identity."""
-        self._reauth_entry = self.hass.config_entries.async_get_entry(
-            self.context["entry_id"]
-        )
         return await self.async_step_reauth_confirm()
 
     async def async_step_reauth_confirm(
@@ -95,14 +100,15 @@ class GridPriceFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
         """Replace credentials and retain the stable market identity."""
         errors = {}
         if user_input is not None:
+            entry = self._get_reauth_entry()
             errors = await async_validate(
                 self.hass,
                 user_input[CONF_SECURITY_TOKEN],
-                entry_auction(self._reauth_entry),
+                entry_auction(entry),
             )
             if not errors:
                 return self.async_update_reload_and_abort(
-                    self._reauth_entry,
+                    entry,
                     data_updates=user_input,
                 )
 
@@ -178,9 +184,14 @@ class GridPriceOptionsFlow(config_entries.OptionsFlowWithReload):
         errors = {}
         if user_input is not None:
             auction = Auction(user_input[CONF_AUCTION])
-            errors = await async_validate(
-                self.hass, self.config_entry.data[CONF_SECURITY_TOKEN], auction
-            )
+            retry = entry_retry_state(self.hass, self.config_entry)
+            async with retry.lock:
+                errors = await async_validate(
+                    self.hass,
+                    self.config_entry.data[CONF_SECURITY_TOKEN],
+                    auction,
+                    retry,
+                )
             if not errors:
                 return self.async_create_entry(data={CONF_AUCTION: auction.value})
 

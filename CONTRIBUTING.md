@@ -94,6 +94,13 @@ require no security token and permit sockets only to `127.0.0.1`; upstream reque
 must not be enabled. Suppress fixture-server access logs because the API
 credentials are query parameters.
 
+For DE-LU, test both live-response parsing and cache restoration against the
+zone's EUR currency. No-data schedules have no currency. When testing reloads,
+verify each cached day independently: a failed day must not cause a completed
+day to be fetched again. Auction changes and refreshes share the entry's
+request lock and rate-limit deadline; exercise both directions with a frozen
+clock.
+
 ### Development secrets
 
 Only two development activities use a real ENTSO-E security token: the local
