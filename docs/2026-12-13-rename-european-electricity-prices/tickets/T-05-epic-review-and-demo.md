@@ -1,7 +1,6 @@
 # T-05 - Epic review and demo
 
-Status: resolved (demo browser steps awaiting operator verification, see
-[demo.md](../demo.md))
+Status: claimed
 Epic: `rename-european-electricity-prices`; plan, dependency graph and
 integration record in [tickets.md](../tickets.md).
 
@@ -23,3 +22,10 @@ standards and demonstrated from a clean start.
    revision. Steps needing the live token or a browser are marked as awaiting
    operator verification if they cannot be run.
 3. Final checks pass and the leftover-name check prints nothing.
+
+## Comments
+
+- 2026-12-13: review and demo are done ([report](../reports/T-05.md)). The
+  ticket stays `claimed` until the maintainer confirms the remaining browser
+  check: the new icon in Settings > Devices & services. The card rendering was
+  confirmed from the maintainer's screenshots.

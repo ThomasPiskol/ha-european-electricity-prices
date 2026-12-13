@@ -140,7 +140,7 @@ printed).
 | 2 | `type=create_entry errors=None title=European Electricity Prices`; the device name read through a template is `European Electricity Prices`. |
 | 3 | Nine `european_electricity_prices_*` entities; current price 0.17923 EUR/kWh (`sdac`), `refresh_status` `ok`, price horizon `2026-12-14T23:00:00+00:00`, tomorrow-data sensor `on`; `price_horizon` `prices` has 192 entries (`start`, `end`, `price`); storage file `european_electricity_prices.<entry id>`. |
 | 4 | Today and tomorrow: `status=complete`, `zone=DE_LU`, `unit=EUR/kWh`, 96 intervals each. |
-| 5 | Automated part passed: 2 tests; icons 256×256 and 512×512 RGBA with corner alpha 0. **Awaiting operator verification:** the browser checks (icon in the UI, card rendering); no browser was available. |
+| 5 | Automated part passed: 2 tests; icons 256×256 and 512×512 RGBA with corner alpha 0. The maintainer's screenshots confirm the card: title **European Electricity Prices**, header `19,11 ct/kWh`, "Now" marker, 48 hours of columns; the entity dialog shows `0,19112 EUR/kWh` as intended. **Awaiting operator verification:** the new icon in Settings > Devices & services. |
 | 6 | `ha-european-electricity-prices PRIVATE`; `origin` is the new URL; `git fetch` succeeds. |
 | 7 | `ruff check` and `ruff format --check` clean; 157 tests passed; leftover-name check prints nothing. |
 
