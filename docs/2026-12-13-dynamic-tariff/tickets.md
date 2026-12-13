@@ -127,7 +127,7 @@ Serialize their implementation and commits in ticket order.
 | Ticket | Status | Verified integration commit |
 | --- | --- | --- |
 | T-01 | resolved | `7389e82` |
-| T-02 | open | |
+| T-02 | resolved | `e7af207` |
 | T-03 | open | |
 | T-04 | open | |
 | T-05 | open | |
