@@ -140,7 +140,7 @@ Serialize their implementation and commits in ticket order.
 | T-04 | resolved | `3788ad7` |
 | T-05 | resolved | `eb4fd13` |
 | T-06 | resolved | `f5f8af2` |
-| T-07 | open | |
+| T-07 | resolved | `a59e63e` |
 | T-08 | open | |
 | T-09 | open | |
 | T-10 | resolved | `c4eccb9` |

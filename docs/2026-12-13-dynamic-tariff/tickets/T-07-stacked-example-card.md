@@ -1,6 +1,6 @@
 # T-07 - Stack the breakdown in the example card
 
-Status: open
+Status: resolved
 Epic: `dynamic-tariff`; plan, dependency graph and integration record in [tickets.md](../tickets.md).
 
 **Stories:** US-05.
