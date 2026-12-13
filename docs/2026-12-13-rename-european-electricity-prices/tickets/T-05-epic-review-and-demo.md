@@ -1,6 +1,7 @@
 # T-05 - Epic review and demo
 
-Status: open
+Status: resolved (demo browser steps awaiting operator verification, see
+[demo.md](../demo.md))
 Epic: `rename-european-electricity-prices`; plan, dependency graph and
 integration record in [tickets.md](../tickets.md).
 
@@ -12,7 +13,7 @@ standards and demonstrated from a clean start.
 
 ## Acceptance criteria
 
-1. `code-review` runs on the range from `8dba42d5` to the epic head, with
+1. `code-review` runs on the range from `8dba42d` to the epic head, with
    [user-stories.md](../user-stories.md), [tickets.md](../tickets.md) and the
    ticket files supplied explicitly; findings and resolutions are recorded in
    `code-review.md`, and fixes are committed and verified.

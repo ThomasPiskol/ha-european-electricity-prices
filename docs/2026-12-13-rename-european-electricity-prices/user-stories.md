@@ -3,7 +3,7 @@
 Status: **Approved as a whole set on 2026-12-13.**
 Epic ID: `rename-european-electricity-prices`.
 Integration branch: `epic/rename-european-electricity-prices`, starting commit
-`8dba42d5`.
+`8dba42d`.
 
 ## Problem statement
 
