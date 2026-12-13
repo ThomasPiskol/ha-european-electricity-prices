@@ -3,8 +3,8 @@
   "name": "European Electricity Prices",
   "codeowners": ["@ThomasPiskol"],
   "config_flow": true,
-  "documentation": "https://github.com/ThomasPiskol/ha-grid-price",
+  "documentation": "https://github.com/ThomasPiskol/ha-european-electricity-prices",
   "iot_class": "cloud_polling",
-  "issue_tracker": "https://github.com/ThomasPiskol/ha-grid-price/issues",
+  "issue_tracker": "https://github.com/ThomasPiskol/ha-european-electricity-prices/issues",
   "version": "0.1.0"
 }

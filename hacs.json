@@ -1,5 +1,5 @@
 {
-    "name": "Grid Price",
+    "name": "European Electricity Prices",
     "homeassistant": "2026.10.4",
     "hacs": "2.0.5"
 }
