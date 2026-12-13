@@ -134,3 +134,28 @@ schedule) and live data.
 - The prior epic's out-of-scope list excluded custom dashboard cards and
   long-term statistics import. This epic keeps both exclusions. US-02 only lets
   Home Assistant compile its own statistics.
+
+## Approval record
+
+The criteria above are kept as approved on 2026-12-13. Later decisions are
+recorded here instead.
+
+- **No ticket plan.** The epic was implemented directly from the approved
+  stories, without `tickets.md`, ticket files or per-ticket reports. A plan
+  written afterwards would only restate the commits, so none was made. The
+  traceability is in the table below and in the [code review](code-review.md).
+- **US-03 AC4 amended (operator-approved 2026-12-13).** The example card shows
+  ct/kWh by default (`304cf2d`), and the README explains how to show EUR/kWh
+  instead. The other parts of AC4 are unchanged.
+- **Unplanned fix.** The demo found that ENTSO-E's unpublished-day answer now
+  reads `No matching data found for Data item ...`. `17a573a` accepts it, with
+  a client test. Without it, setup fails while tomorrow is unpublished.
+- **Developer tooling.** `c8e8f69` adds the Home Assistant frontend to the
+  development requirements so the devcontainer can serve dashboards for the
+  demo. Operator behavior is unchanged.
+
+| Story | Commits | Evidence |
+| --- | --- | --- |
+| US-01 | `c4b8288`, `9e33449` | `tests/test_sensor.py` (`test_price_horizon_*`: complete, gap, `no_data`, empty, midnight rollover, unrecorded attribute); demo Steps 1-5 |
+| US-02 | `c4b8288`, `7288203` | `test_only_the_current_price_has_long_term_statistics`; README "Long-term statistics"; demo Step 5 |
+| US-03 | `7288203`, `9e33449`, `304cf2d` | `tests/test_example_card.py` (valid YAML, default entities only, README embeds the file verbatim); demo Steps 0-4 |
