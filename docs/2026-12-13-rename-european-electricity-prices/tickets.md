@@ -81,6 +81,7 @@ the old identity. The glossary needs no exclusion: its _Avoid_ entries use
 | Ticket | Verified commit | Checks |
 | --- | --- | --- |
 | T-01 | `99aa7c2` | `pytest -q` 155 passed; `ruff check` and `ruff format --check` clean; leftover-name check on owned paths shows only the manifest repository URLs owned by T-03. [Report](reports/T-01.md) |
+| T-02 | `647275c` | Pillow: RGBA PNGs, 256×256 and 512×512, transparent corners, no fringe; `pytest -q` 155 passed; `ruff check` and `ruff format --check` clean. Maintainer selected proposal C. [Report](reports/T-02.md) |
 
 ## Approval record
 
