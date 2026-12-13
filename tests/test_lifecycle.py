@@ -12,7 +12,7 @@ from homeassistant.config_entries import ConfigEntryState
 from homeassistant.const import STATE_UNAVAILABLE
 from homeassistant.helpers.storage import Store
 
-from custom_components.european_electricity_prices.const import CONF_AUCTION
+from custom_components.european_electricity_prices.const import CONF_AUCTION, DOMAIN
 from custom_components.european_electricity_prices.price_client import (
     EntsoeCommunicationError,
     EntsoeRateLimitError,
@@ -53,7 +53,7 @@ def price(hass: HomeAssistant) -> float | None:
 
 def cache_key(entry: MockConfigEntry) -> str:
     """Return the entry-owned storage key."""
-    return f"european_electricity_prices.{entry.entry_id}"
+    return f"{DOMAIN}.{entry.entry_id}"
 
 
 def stored_schedules(
@@ -330,7 +330,7 @@ async def test_removal_deletes_only_its_own_cache(
     clock: FrozenDateTimeFactory,
 ) -> None:
     """Removing the entry deletes its cache and stops refreshing."""
-    other = "european_electricity_prices.other"
+    other = f"{DOMAIN}.other"
     hass_storage[other] = {"version": 1, "key": other}
     await setup_entry(hass, entry)
 

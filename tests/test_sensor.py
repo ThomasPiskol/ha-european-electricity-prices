@@ -10,7 +10,7 @@ from freezegun import freeze_time
 from homeassistant.const import STATE_UNAVAILABLE
 from homeassistant.helpers import entity_registry as er
 
-from custom_components.european_electricity_prices.const import CONF_AUCTION
+from custom_components.european_electricity_prices.const import CONF_AUCTION, DOMAIN
 from custom_components.european_electricity_prices.price_client import (
     EntsoeCommunicationError,
 )
@@ -60,9 +60,7 @@ def test_sensor_switches_at_exact_interval_boundary() -> None:
         ScheduleStatus.COMPLETE,
         (first, next_interval),
     )
-    entry = SimpleNamespace(
-        entry_id="entry", unique_id=DE_LU.eic, domain="european_electricity_prices"
-    )
+    entry = SimpleNamespace(entry_id="entry", unique_id=DE_LU.eic, domain=DOMAIN)
     coordinator = SimpleNamespace(config_entry=entry, data=(schedule,))
 
     sensor = ElectricityPricesSensor(coordinator, PRICE_DESCRIPTION)
