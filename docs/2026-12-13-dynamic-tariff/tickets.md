@@ -137,7 +137,7 @@ Serialize their implementation and commits in ticket order.
 | T-01 | resolved | `7389e82` |
 | T-02 | resolved | `e7af207` |
 | T-03 | resolved | `1a2dce0` |
-| T-04 | open | |
+| T-04 | resolved | `3788ad7` |
 | T-05 | open | |
 | T-06 | open | |
 | T-07 | open | |

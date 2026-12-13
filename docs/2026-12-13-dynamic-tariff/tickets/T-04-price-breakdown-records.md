@@ -1,6 +1,6 @@
 # T-04 - Add the price breakdown to price records
 
-Status: open
+Status: resolved
 Epic: `dynamic-tariff`; plan, dependency graph and integration record in [tickets.md](../tickets.md).
 
 **Stories:** US-03.
