@@ -1,6 +1,6 @@
 # T-05 - Manage surcharges in the options menu
 
-Status: open
+Status: resolved
 Epic: `dynamic-tariff`; plan, dependency graph and integration record in [tickets.md](../tickets.md).
 
 **Stories:** US-01.
