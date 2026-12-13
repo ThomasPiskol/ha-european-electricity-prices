@@ -20,7 +20,7 @@ from pathlib import Path
 BASE = os.environ.get("GP_DEMO_URL", "http://localhost:8123")
 STATE = Path(os.environ.get("GP_DEMO_DIR", "/tmp/grid-price-demo")) / "auth.json"  # noqa: S108
 CLIENT_ID = f"{BASE}/"
-OWNER = {"name": "Demo", "username": "demo", "password": "demo-password-1"}
+OWNER = {"name": "Demo", "username": "demo", "password": "demo"}
 
 
 def _call(

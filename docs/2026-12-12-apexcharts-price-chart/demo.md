@@ -87,7 +87,7 @@ card verbatim**, exactly what an operator pastes from the README. Home
 Assistant logs a warning that Grid Price is a custom integration; that is
 normal.
 
-Log in to `http://localhost:8123` with user `demo`, password `demo-password-1`
+Log in to `http://localhost:8123` with user `demo`, password `demo`
 and open the **Prices** dashboard at `http://localhost:8123/lovelace/0`.
 
 ## Step 1 - Live data (US-01, US-03)
