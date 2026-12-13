@@ -1,7 +1,8 @@
-# Grid Price
+# European Electricity Prices
 
-Language for a read-only integration that exposes wholesale electricity prices
-for a selected market.
+Language for an integration that exposes wholesale electricity prices for a
+selected bidding zone and compares what metered consumption costs under a
+dynamic tariff with a fixed tariff.
 
 ## Language
 
@@ -13,7 +14,22 @@ _Avoid_: Country price, grid region
 **Day-ahead price**:
 The wholesale market price for electricity delivered during a specified interval
 on the next delivery day. It is not the customer's final electricity tariff.
-_Avoid_: Household tariff, total energy cost
+_Avoid_: Household tariff, total energy cost, grid price
+
+**Surcharge**:
+A charge added to the day-ahead price to form the price a customer pays per
+kWh, such as a supplier markup, network charges, levies or VAT.
+_Avoid_: Grid price, fee (unqualified)
+
+**Dynamic tariff**:
+The per-kWh price a customer pays for a price interval: that interval's
+day-ahead price plus surcharges.
+_Avoid_: Day-ahead price, spot price (when surcharges are included)
+
+**Fixed tariff**:
+A per-kWh price that does not vary by price interval, including all
+surcharges, used as the baseline for comparison.
+_Avoid_: Flat price, reference price
 
 **Delivery day**:
 The calendar day in the bidding zone's market time zone during which the
