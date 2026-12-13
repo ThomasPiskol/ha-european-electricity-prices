@@ -145,7 +145,7 @@ class ElectricityPricesFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
                 await self.async_set_unique_id(DE_LU.eic)
                 self._abort_if_unique_id_configured()
                 return self.async_create_entry(
-                    title="DE-LU day-ahead prices",
+                    title="European Electricity Prices",
                     data={CONF_SECURITY_TOKEN: user_input[CONF_SECURITY_TOKEN]},
                     options={CONF_AUCTION: auction.value},
                 )

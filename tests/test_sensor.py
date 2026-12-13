@@ -421,6 +421,8 @@ async def test_price_sensors_pass_home_assistants_class_validation(
     """The price sensors combine device class, state class and unit validly."""
     await setup_entry(hass, entry)
 
+    current = hass.states.get(CURRENT).attributes
+    assert "device_class" not in current
+    assert current["state_class"] == "measurement"
+    assert current["unit_of_measurement"] == "EUR/kWh"
     assert "impossible considering device class" not in caplog.text
-    assert "is not a valid unit" not in caplog.text
-    assert hass.states.get(CURRENT).attributes["unit_of_measurement"] == "EUR/kWh"

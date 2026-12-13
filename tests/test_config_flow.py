@@ -147,7 +147,8 @@ async def test_valid_no_data_creates_one_de_lu_entry(hass: HomeAssistant) -> Non
         )
 
     assert result["type"] is FlowResultType.CREATE_ENTRY
-    assert result["title"] == "DE-LU day-ahead prices"
+    assert result["title"] == "European Electricity Prices"
+    assert result["result"].domain == DOMAIN
     assert result["data"] == {CONF_SECURITY_TOKEN: "synthetic-secret"}
     assert result["options"] == {CONF_AUCTION: "sdac"}
 
