@@ -408,7 +408,8 @@ in red.
   zone, while delivery days are Berlin days. In another time zone the chart
   does not start at a delivery day's start.
 - **Gaps.** Intervals that are not cached appear as missing columns, never as
-  zero.
+  zero. With no cached prices at all the card shows apexcharts-card's
+  "Loading..." placeholder.
 
 ## Long-term statistics
 
