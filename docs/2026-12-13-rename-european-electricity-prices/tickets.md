@@ -83,7 +83,7 @@ the old identity. The glossary needs no exclusion: its _Avoid_ entries use
 | T-01 | `99aa7c2` | `pytest -q` 155 passed; `ruff check` and `ruff format --check` clean; leftover-name check on owned paths shows only the manifest repository URLs owned by T-03. [Report](reports/T-01.md) |
 | T-02 | `647275c` | Pillow: RGBA PNGs, 256×256 and 512×512, transparent corners, no fringe; `pytest -q` 155 passed; `ruff check` and `ruff format --check` clean. Maintainer selected proposal C. [Report](reports/T-02.md) |
 | T-03 | `e554f3d` | `gh repo view`: renamed, PRIVATE; `git fetch` succeeds from the new origin; leftover-name check prints nothing; `pytest -q` 155 passed; `ruff check` and `ruff format --check` clean. [Report](reports/T-03.md) |
-| T-04 | `475f5f9` | Criteria 1 and 2 verified (no old-domain state or directory; fresh log has no `grid_price` warning). Criterion 3 awaiting operator verification: ENTSO-E unreachable from the container and the dev instance is not onboarded. [Report](reports/T-04.md) |
+| T-04 | see below | No old-domain state, directory or log warning; live setup with the real token created the entry, and current price, price horizon and `get_prices` (96 intervals) returned data. [Report](reports/T-04.md) |
 
 ## Approval record
 
