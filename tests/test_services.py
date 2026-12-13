@@ -61,6 +61,8 @@ async def test_today_response_has_the_documented_shape(
         "start": "2026-12-06T23:00:00+00:00",
         "end": "2026-12-07T00:00:00+00:00",
         "price": -0.05,
+        "day_ahead_price": -0.05,
+        "surcharges": {},
     }
     assert intervals[-1]["end"] == "2026-12-07T23:00:00+00:00"
     assert [i["start"] for i in intervals] == sorted(i["start"] for i in intervals)
@@ -212,3 +214,63 @@ async def test_repeated_calls_use_the_cache_and_never_leak_the_token(
 
     assert upstream.calls == []
     assert TOKEN not in json.dumps(responses) + "".join(messages) + caplog.text
+
+
+async def test_records_carry_the_price_breakdown_in_configured_order(
+    hass: HomeAssistant,
+    entry: MockConfigEntry,
+    upstream: FakeUpstream,
+) -> None:
+    """The T-01 worked example: 0.0841 + 12 ct + 2.05 ct + 19 % VAT."""
+    upstream.responses[TODAY] = day_schedule(TODAY, "0.0841")
+    hass.config_entries.async_update_entry(
+        entry,
+        options={
+            "surcharges": [
+                {"name": "Network", "kind": "fixed", "value": "0.12"},
+                {"name": "Stromsteuer", "kind": "fixed", "value": "0.0205"},
+                {"name": "VAT", "kind": "percent_of_subtotal", "value": "0.19"},
+            ]
+        },
+    )
+    await setup_entry(hass, entry)
+
+    response = await get_prices(hass, config_entry_id=entry.entry_id, day="today")
+
+    assert response["intervals"][0] == {
+        "start": "2026-12-06T23:00:00+00:00",
+        "end": "2026-12-07T00:00:00+00:00",
+        "price": 0.267274,
+        "day_ahead_price": 0.0841,
+        "surcharges": {"Network": 0.12, "Stromsteuer": 0.0205, "VAT": 0.042674},
+    }
+    assert list(response["intervals"][0]["surcharges"]) == [
+        "Network",
+        "Stromsteuer",
+        "VAT",
+    ]
+
+
+async def test_negative_day_ahead_interval_has_a_negative_vat_amount(
+    hass: HomeAssistant,
+    entry: MockConfigEntry,
+    upstream: FakeUpstream,
+) -> None:
+    """-0.05 with 19 % VAT: -0.0095 VAT, tariff -0.0595, parts add up."""
+    upstream.responses[TODAY] = day_schedule(TODAY, "-0.05")
+    hass.config_entries.async_update_entry(
+        entry,
+        options={
+            "surcharges": [
+                {"name": "VAT", "kind": "percent_of_subtotal", "value": "0.19"}
+            ]
+        },
+    )
+    await setup_entry(hass, entry)
+
+    response = await get_prices(hass, config_entry_id=entry.entry_id, day="today")
+
+    record = response["intervals"][0]
+    assert record["price"] == -0.0595
+    assert record["day_ahead_price"] == -0.05
+    assert record["surcharges"] == {"VAT": -0.0095}

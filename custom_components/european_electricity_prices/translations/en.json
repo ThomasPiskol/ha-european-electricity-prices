@@ -63,7 +63,7 @@
     "services": {
         "get_prices": {
             "name": "Get prices",
-            "description": "Returns the cached day-ahead price schedule of a Berlin delivery day without contacting ENTSO-E. The response contains zone, delivery_date, timezone, currency, unit, status (complete, partial or no_data), refresh_status (ok, pending or error), last_successful_refresh, error_category and intervals, a list of UTC start, end and price (EUR/kWh) entries sorted by start.",
+            "description": "Returns the cached day-ahead price schedule of a Berlin delivery day without contacting ENTSO-E. The response contains zone, delivery_date, timezone, currency, unit, status (complete, partial or no_data), refresh_status (ok, pending or error), last_successful_refresh, error_category and intervals, a list sorted by start. Each interval has the UTC start and end, the price (the dynamic tariff after all surcharges), the day_ahead_price and surcharges, a mapping of each surcharge name to its amount in configured order. All prices and amounts are in EUR/kWh.",
             "fields": {
                 "config_entry_id": {
                     "name": "Entry",
@@ -102,6 +102,12 @@
                 "state_attributes": {
                     "auction": {
                         "name": "Auction"
+                    },
+                    "day_ahead_price": {
+                        "name": "Day-ahead price"
+                    },
+                    "surcharges": {
+                        "name": "Surcharges"
                     }
                 }
             },

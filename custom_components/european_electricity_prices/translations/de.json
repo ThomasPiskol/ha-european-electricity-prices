@@ -63,7 +63,7 @@
     "services": {
         "get_prices": {
             "name": "Preise abrufen",
-            "description": "Gibt den zwischengespeicherten Day-Ahead-Preisverlauf eines Liefertags (Berliner Zeit) zurück, ohne ENTSO-E abzufragen. Die Antwort enthält zone, delivery_date, timezone, currency, unit, status (complete, partial oder no_data), refresh_status (ok, pending oder error), last_successful_refresh, error_category und intervals, eine nach Beginn sortierte Liste mit start, end (UTC) und price (EUR/kWh).",
+            "description": "Gibt den zwischengespeicherten Day-Ahead-Preisverlauf eines Liefertags (Berliner Zeit) zurück, ohne ENTSO-E abzufragen. Die Antwort enthält zone, delivery_date, timezone, currency, unit, status (complete, partial oder no_data), refresh_status (ok, pending oder error), last_successful_refresh, error_category und intervals, eine nach Beginn sortierte Liste. Jedes Intervall enthält start und end (UTC), price (der dynamische Tarif nach allen Aufschlägen), day_ahead_price und surcharges, eine Zuordnung jedes Aufschlagnamens zu seinem Betrag in der konfigurierten Reihenfolge. Alle Preise und Beträge sind in EUR/kWh.",
             "fields": {
                 "config_entry_id": {
                     "name": "Eintrag",
@@ -102,6 +102,12 @@
                 "state_attributes": {
                     "auction": {
                         "name": "Auktion"
+                    },
+                    "day_ahead_price": {
+                        "name": "Day-Ahead-Preis"
+                    },
+                    "surcharges": {
+                        "name": "Aufschläge"
                     }
                 }
             },

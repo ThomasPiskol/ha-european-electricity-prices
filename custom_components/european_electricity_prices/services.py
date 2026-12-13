@@ -89,7 +89,7 @@ def _response(
         ),
         "error_category": category.value if category else None,
         "intervals": [
-            interval_data(interval)
+            interval_data(interval, entry.runtime_data.surcharges)
             for interval in sorted(schedule.intervals, key=lambda i: i.start)
         ],
     }

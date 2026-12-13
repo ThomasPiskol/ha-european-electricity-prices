@@ -111,3 +111,13 @@ def test_entity_names_come_from_the_translations() -> None:
 
     assert hardcoded == []
     assert unnamed == []
+
+
+@pytest.mark.parametrize("language", ["en", "de"])
+def test_price_breakdown_attributes_have_translated_names(language: str) -> None:
+    """The current price and price horizon attributes are named in the UI."""
+    strings = _strings(TRANSLATIONS / f"{language}.json")
+    prefix = "entity.sensor.current_price.state_attributes"
+
+    for attribute in ("auction", "day_ahead_price", "surcharges"):
+        assert strings[f"{prefix}.{attribute}.name"].strip()

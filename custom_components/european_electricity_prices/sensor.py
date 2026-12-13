@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from dataclasses import replace
 from operator import attrgetter
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from homeassistant.components.sensor import (
     SensorDeviceClass,
@@ -19,6 +19,7 @@ from .data import entry_auction
 from .entity import ElectricityPricesEntity, ElectricityPricesScheduleEntity
 from .price_models import DE_LU
 from .price_stats import (
+    breakdown_data,
     chart_intervals,
     current_interval,
     interval_data,
@@ -113,7 +114,7 @@ async def async_setup_entry(
                 DailyStatisticSensor(coordinator, description, statistic, surcharges)
                 for description, statistic in DAILY_STATISTICS
             ),
-            PriceHorizonSensor(coordinator, PRICE_HORIZON_DESCRIPTION),
+            PriceHorizonSensor(coordinator, PRICE_HORIZON_DESCRIPTION, surcharges),
             RefreshStatusSensor(coordinator, REFRESH_STATUS_DESCRIPTION),
             LastSuccessfulRefreshSensor(coordinator, LAST_REFRESH_DESCRIPTION),
         ]
@@ -121,7 +122,7 @@ async def async_setup_entry(
 
 
 class DynamicTariffSensor(ElectricityPricesScheduleEntity, SensorEntity):
-    """A sensor that reports day-ahead prices with the surcharges applied."""
+    """A sensor derived from day-ahead prices and the entry's surcharges."""
 
     def __init__(
         self,
@@ -158,9 +159,17 @@ class ElectricityPricesSensor(DynamicTariffSensor):
         return self._tariff(self._current_interval())
 
     @property
-    def extra_state_attributes(self) -> dict[str, str]:
-        """Return the day-ahead auction the price comes from."""
-        return {"auction": entry_auction(self.coordinator.config_entry).value}
+    def extra_state_attributes(self) -> dict[str, Any]:
+        """Return the auction and the price breakdown of the current interval."""
+        attributes: dict[str, Any] = {
+            "auction": entry_auction(self.coordinator.config_entry).value
+        }
+        interval = self._current_interval()
+        if interval is not None:
+            breakdown = breakdown_data(interval, self._surcharges)
+            attributes["day_ahead_price"] = breakdown["day_ahead_price"]
+            attributes["surcharges"] = breakdown["surcharges"]
+        return attributes
 
 
 class NextPriceSensor(DynamicTariffSensor):
@@ -209,7 +218,7 @@ class DailyStatisticSensor(DynamicTariffSensor):
         return reported_price(self._statistic(statistics))
 
 
-class PriceHorizonSensor(ElectricityPricesScheduleEntity, SensorEntity):
+class PriceHorizonSensor(DynamicTariffSensor):
     """Where known prices run out, with the price schedule for charts."""
 
     # About 17 KB for two days of quarter-hours exceeds the recorder's limit.
@@ -221,11 +230,11 @@ class PriceHorizonSensor(ElectricityPricesScheduleEntity, SensorEntity):
         return price_horizon(self.coordinator.data or (), dt_util.utcnow())
 
     @property
-    def extra_state_attributes(self) -> dict[str, list[dict[str, str | float]]]:
+    def extra_state_attributes(self) -> dict[str, list[dict[str, Any]]]:
         """Return today's and tomorrow's cached intervals as the action does."""
         return {
             "prices": [
-                interval_data(interval)
+                interval_data(interval, self._surcharges)
                 for interval in chart_intervals(
                     self.coordinator.data or (), dt_util.utcnow()
                 )

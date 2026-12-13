@@ -1,6 +1,7 @@
 """Verify current-price interval behavior."""
 
 import copy
+import json
 from datetime import UTC, date, datetime, time, timedelta
 from decimal import Decimal
 from types import SimpleNamespace
@@ -8,6 +9,7 @@ from typing import TYPE_CHECKING, Any
 
 import pytest
 from freezegun import freeze_time
+from homeassistant.components.recorder.db_schema import MAX_STATE_ATTRS_BYTES
 from homeassistant.const import STATE_UNAVAILABLE
 from homeassistant.helpers import entity_registry as er
 
@@ -317,6 +319,8 @@ async def test_price_horizon_lists_both_days_and_ends_with_the_schedule(
         "start": "2026-12-06T23:00:00+00:00",
         "end": "2026-12-07T00:00:00+00:00",
         "price": 0.1,
+        "day_ahead_price": 0.1,
+        "surcharges": {},
     }
     assert prices[-1]["end"] == "2026-12-08T23:00:00+00:00"
     assert [p["start"] for p in prices] == sorted(p["start"] for p in prices)
@@ -613,3 +617,109 @@ async def test_changed_surcharges_recalculate_every_cached_interval_offline(
     assert hass_storage[cache_key]["data"]["schedules"] == cached
     assert hass.states.get(REFRESH_STATUS).state == "ok"
     assert hass.states.get(LAST_REFRESH).state == START.isoformat()
+
+
+WORKED_BREAKDOWN = {
+    "price": 0.267274,
+    "day_ahead_price": 0.0841,
+    "surcharges": {"Network": 0.12, "Stromsteuer": 0.0205, "VAT": 0.042674},
+}
+
+
+async def test_prices_attribute_holds_the_breakdown_of_every_interval(
+    hass: HomeAssistant,
+    entry: MockConfigEntry,
+    upstream: FakeUpstream,
+) -> None:
+    """Each record shows the T-01 worked example, and the parts add up."""
+    upstream.responses[TODAY] = day_schedule(TODAY, "0.0841")
+    hass.config_entries.async_update_entry(
+        entry, options={"surcharges": [NETWORK, STROMSTEUER, VAT]}
+    )
+    await setup_entry(hass, entry)
+
+    first = prices_of(hass)[0]
+    assert first == {
+        "start": "2026-12-06T23:00:00+00:00",
+        "end": "2026-12-07T00:00:00+00:00",
+        **WORKED_BREAKDOWN,
+    }
+    assert list(first["surcharges"]) == ["Network", "Stromsteuer", "VAT"]
+    for record in prices_of(hass):
+        total = record["day_ahead_price"] + sum(record["surcharges"].values())
+        assert total == pytest.approx(record["price"], abs=1e-6)
+
+
+async def test_current_price_attributes_show_the_breakdown_of_its_interval(
+    hass: HomeAssistant,
+    entry: MockConfigEntry,
+    upstream: FakeUpstream,
+) -> None:
+    """Negative day-ahead -0.05 with 19 % VAT: the VAT amount is negative."""
+    upstream.responses[TODAY] = day_schedule(TODAY, "-0.05")
+    hass.config_entries.async_update_entry(entry, options={"surcharges": [VAT]})
+    await setup_entry(hass, entry)
+
+    attributes = hass.states.get(CURRENT).attributes
+    assert attributes["auction"] == "sdac"
+    assert attributes["day_ahead_price"] == -0.05
+    assert attributes["surcharges"] == {"VAT": -0.0095}
+    assert value(hass, CURRENT) == -0.0595
+
+
+async def test_current_price_without_surcharges_has_an_empty_mapping(
+    hass: HomeAssistant,
+    entry: MockConfigEntry,
+    upstream: FakeUpstream,  # noqa: ARG001
+) -> None:
+    """With no surcharges the price equals the day-ahead price."""
+    await setup_entry(hass, entry)
+
+    attributes = hass.states.get(CURRENT).attributes
+    assert attributes["day_ahead_price"] == value(hass, CURRENT) == 0.1
+    assert attributes["surcharges"] == {}
+
+
+async def test_breakdown_attributes_are_absent_without_a_current_interval(
+    hass: HomeAssistant,
+    entry: MockConfigEntry,
+    upstream: FakeUpstream,
+    clock: FrozenDateTimeFactory,
+) -> None:
+    """The unavailable current price sensor shows no stale breakdown."""
+    upstream.responses[TODAY] = day_schedule(TODAY, status=ScheduleStatus.PARTIAL)
+    upstream.responses[TOMORROW] = day_schedule(TOMORROW, status=ScheduleStatus.NO_DATA)
+    clock.move_to(datetime(2026, 12, 7, 14, tzinfo=UTC))
+    await setup_entry(hass, entry)
+
+    state = hass.states.get(CURRENT)
+    assert state.state == STATE_UNAVAILABLE
+    assert "day_ahead_price" not in state.attributes
+    assert "surcharges" not in state.attributes
+
+
+async def test_twenty_long_surcharge_names_fit_the_recorder_limit(
+    hass: HomeAssistant,
+    entry: MockConfigEntry,
+    upstream: FakeUpstream,  # noqa: ARG001
+) -> None:
+    """The recorded current price attributes stay below its 16 KB limit."""
+    names = [f"Surcharge {number:02} " + "x" * 90 for number in range(20)]
+    hass.config_entries.async_update_entry(
+        entry,
+        options={
+            "surcharges": [
+                {"name": name, "kind": "fixed", "value": "0.0123456"} for name in names
+            ]
+        },
+    )
+    await setup_entry(hass, entry)
+
+    state = hass.states.get(CURRENT)
+    recorded = {
+        key: item
+        for key, item in state.attributes.items()
+        if key not in state.state_info["unrecorded_attributes"]
+    }
+    assert len(json.dumps(recorded)) < MAX_STATE_ATTRS_BYTES
+    assert "prices" in hass.states.get(HORIZON).state_info["unrecorded_attributes"]

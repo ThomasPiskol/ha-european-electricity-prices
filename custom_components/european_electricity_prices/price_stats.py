@@ -5,10 +5,10 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import UTC, datetime, time, timedelta
 from operator import attrgetter
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from .price_models import DE_LU, ScheduleStatus
-from .tariff import price_breakdown
+from .tariff import price_breakdown, reported_price
 
 if TYPE_CHECKING:
     from decimal import Decimal
@@ -75,12 +75,29 @@ def price_horizon(
     return current.end
 
 
-def interval_data(interval: PriceInterval) -> dict[str, str | float]:
+def breakdown_data(
+    interval: PriceInterval, surcharges: tuple[Surcharge, ...]
+) -> dict[str, Any]:
+    """Describe an interval's price breakdown, every amount in EUR/kWh."""
+    breakdown = price_breakdown(interval.price, surcharges)
+    return {
+        "price": reported_price(breakdown.dynamic_tariff),
+        "day_ahead_price": reported_price(breakdown.day_ahead_price),
+        "surcharges": {
+            surcharge.name: reported_price(amount)
+            for surcharge, amount in zip(surcharges, breakdown.amounts, strict=True)
+        },
+    }
+
+
+def interval_data(
+    interval: PriceInterval, surcharges: tuple[Surcharge, ...] = ()
+) -> dict[str, Any]:
     """Describe an interval in the vocabulary of the get_prices action."""
     return {
         "start": interval.start.astimezone(UTC).isoformat(),
         "end": interval.end.astimezone(UTC).isoformat(),
-        "price": float(interval.price),
+        **breakdown_data(interval, surcharges),
     }
 
 
