@@ -170,6 +170,16 @@
                     "description": "Der Liefertag (Berliner Zeit), der zurückgegeben werden soll."
                 }
             }
+        },
+        "get_chart_card": {
+            "name": "Diagrammkarte abrufen",
+            "description": "Gibt eine einsatzbereite apexcharts-card als YAML-Text zurück, mit einer gestapelten Säule je konfiguriertem Aufschlag in der Reihenfolge ihrer Anwendung und einer Linie für den dynamischen Tarif. Die Entity-IDs stammen aus den Sensoren des Eintrags, umbenannte Entitäten funktionieren also. ENTSO-E wird nicht abgefragt. Die Antwort enthält card.",
+            "fields": {
+                "config_entry_id": {
+                    "name": "Eintrag",
+                    "description": "Der Eintrag von European Electricity Prices, für den die Karte erzeugt wird."
+                }
+            }
         }
     },
     "exceptions": {
@@ -184,6 +194,9 @@
         },
         "no_schedule": {
             "message": "Für den {delivery_date} sind keine geprüften Preise zwischengespeichert."
+        },
+        "chart_entities_not_found": {
+            "message": "Die Sensoren für Preishorizont und aktuellen Preis dieses Eintrags wurden nicht gefunden. Lade den Eintrag neu."
         }
     },
     "entity": {

@@ -3,12 +3,16 @@
 from __future__ import annotations
 
 import json
+import re
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 import pytest
 import voluptuous as vol
+import yaml
 from homeassistant.exceptions import ServiceValidationError
+from homeassistant.helpers import entity_registry as er
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.european_electricity_prices.const import DOMAIN
@@ -274,3 +278,192 @@ async def test_negative_day_ahead_interval_has_a_negative_vat_amount(
     assert record["price"] == -0.0595
     assert record["day_ahead_price"] == -0.05
     assert record["surcharges"] == {"VAT": -0.0095}
+
+
+PRICE_HORIZON = "sensor.european_electricity_prices_price_horizon"
+CURRENT_PRICE = "sensor.european_electricity_prices_current_price"
+NETWORK = {"name": "Network", "kind": "fixed", "value": "0.12"}
+STROMSTEUER = {"name": "Stromsteuer", "kind": "fixed", "value": "0.0205"}
+VAT = {"name": "VAT", "kind": "percent_of_subtotal", "value": "0.19"}
+
+
+async def get_chart_card(hass: HomeAssistant, **data: Any) -> dict[str, Any]:
+    """Call the chart card action and return its response."""
+    return await hass.services.async_call(
+        DOMAIN, "get_chart_card", data, blocking=True, return_response=True
+    )
+
+
+def plotted(card: dict[str, Any]) -> list[dict[str, Any]]:
+    """Return the series of a card that draw something in the chart."""
+    return [
+        series
+        for series in card["series"]
+        if series.get("show", {}).get("in_chart", True)
+    ]
+
+
+async def generated_card(hass: HomeAssistant, entry: MockConfigEntry) -> dict[str, Any]:
+    """Return the parsed YAML of the card generated for an entry."""
+    response = await get_chart_card(hass, config_entry_id=entry.entry_id)
+    assert set(response) == {"card"}
+    return yaml.safe_load(response["card"])
+
+
+async def test_card_without_surcharges_has_only_the_day_ahead_column_and_the_line(
+    hass: HomeAssistant,
+    entry: MockConfigEntry,
+    upstream: FakeUpstream,
+) -> None:
+    """The generated card keeps the example card's style and asks nothing of ENTSO-E."""
+    await setup_entry(hass, entry)
+    upstream.calls.clear()
+
+    response = await get_chart_card(hass, config_entry_id=entry.entry_id)
+    card = yaml.safe_load(response["card"])
+
+    assert "to: -0.000001\n" in response["card"]
+    assert card["type"] == "custom:apexcharts-card"
+    assert card["stacked"] is True
+    assert card["graph_span"] == "48h"
+    assert card["now"]["show"] is True
+    assert [(s["name"], s["type"]) for s in plotted(card)] == [
+        ("Day-ahead price", "column"),
+        ("Dynamic tariff", "line"),
+    ]
+    assert {s["unit"] for s in card["series"]} == {"ct/kWh"}
+    header = next(s for s in card["series"] if s not in plotted(card))
+    assert header["entity"] == CURRENT_PRICE
+    assert {s["entity"] for s in plotted(card)} == {PRICE_HORIZON}
+    assert plotted(card)[0]["data_generator"].count("p.day_ahead_price * 100") == 1
+    assert plotted(card)[-1]["data_generator"].count("p.price * 100") == 1
+    assert upstream.calls == []
+
+
+async def test_card_has_one_column_per_surcharge_in_configured_order(
+    hass: HomeAssistant,
+    entry: MockConfigEntry,
+    upstream: FakeUpstream,  # noqa: ARG001
+) -> None:
+    """Day-ahead price, each surcharge in order, then the dynamic tariff line."""
+    hass.config_entries.async_update_entry(
+        entry, options={"surcharges": [NETWORK, STROMSTEUER, VAT]}
+    )
+    await setup_entry(hass, entry)
+
+    card = await generated_card(hass, entry)
+
+    assert [(s["name"], s["type"]) for s in plotted(card)] == [
+        ("Day-ahead price", "column"),
+        ("Network", "column"),
+        ("Stromsteuer", "column"),
+        ("VAT", "column"),
+        ("Dynamic tariff", "line"),
+    ]
+    assert 'p.surcharges["VAT"]' in plotted(card)[3]["data_generator"]
+    assert len({s["color"] for s in plotted(card)[:-1]}) == 4
+
+
+async def test_card_uses_the_entity_ids_of_the_registry(
+    hass: HomeAssistant,
+    entry: MockConfigEntry,
+    upstream: FakeUpstream,  # noqa: ARG001
+) -> None:
+    """Renamed entities work: the IDs come from the entry's registry entries."""
+    await setup_entry(hass, entry)
+    registry = er.async_get(hass)
+    registry.async_update_entity(PRICE_HORIZON, new_entity_id="sensor.my_horizon")
+    registry.async_update_entity(CURRENT_PRICE, new_entity_id="sensor.my_price")
+
+    card = await generated_card(hass, entry)
+
+    assert next(s for s in card["series"] if s not in plotted(card))["entity"] == (
+        "sensor.my_price"
+    )
+    assert {s["entity"] for s in plotted(card)} == {"sensor.my_horizon"}
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        'Netz "Nord": 1\\',
+        "O'Brien",
+        "Steuer [A] ?? {b}",
+        "Zuschlag ä €",
+        "a\u2028b",
+        "[[[ not code ]]]",
+        "- dash: colon # hash",
+    ],
+)
+async def test_special_characters_in_names_give_valid_yaml_and_a_safe_generator(
+    hass: HomeAssistant,
+    entry: MockConfigEntry,
+    upstream: FakeUpstream,  # noqa: ARG001
+    name: str,
+) -> None:
+    """The name round-trips through YAML and into a JavaScript string literal."""
+    hass.config_entries.async_update_entry(
+        entry,
+        options={"surcharges": [{"name": name, "kind": "fixed", "value": "0.01"}]},
+    )
+    await setup_entry(hass, entry)
+
+    card = await generated_card(hass, entry)
+
+    series = plotted(card)[1]
+    assert series["name"] == name
+    literal = re.search(r"p\.surcharges\[(.+)\] \?\? 0\)", series["data_generator"])
+    assert literal is not None
+    assert json.loads(literal.group(1)) == name
+    assert "\u2028" not in series["data_generator"]
+
+
+async def test_chart_card_rejects_unknown_foreign_and_unloaded_entries(
+    hass: HomeAssistant,
+    entry: MockConfigEntry,
+    upstream: FakeUpstream,  # noqa: ARG001
+) -> None:
+    """The action is registered without entries and fails like get_prices."""
+    foreign = MockConfigEntry(domain="other")
+    foreign.add_to_hass(hass)
+    await setup_entry(hass, entry)
+    await hass.config_entries.async_unload(entry.entry_id)
+    assert hass.services.has_service(DOMAIN, "get_chart_card")
+
+    for entry_id, key in (
+        (entry.entry_id, "entry_not_loaded"),
+        (foreign.entry_id, "entry_not_found"),
+        ("missing", "entry_not_found"),
+    ):
+        with pytest.raises(ServiceValidationError) as error:
+            await get_chart_card(hass, config_entry_id=entry_id)
+        assert error.value.translation_key == key
+
+    with pytest.raises(vol.Invalid):
+        await hass.services.async_call(
+            DOMAIN, "get_chart_card", {}, blocking=True, return_response=True
+        )
+
+
+async def test_missing_entities_are_reported_instead_of_guessed(
+    hass: HomeAssistant,
+    entry: MockConfigEntry,
+    upstream: FakeUpstream,  # noqa: ARG001
+) -> None:
+    """Without the registry's sensors no card is invented from default IDs."""
+    await setup_entry(hass, entry)
+    er.async_get(hass).async_remove(CURRENT_PRICE)
+
+    with pytest.raises(ServiceValidationError) as error:
+        await get_chart_card(hass, config_entry_id=entry.entry_id)
+
+    assert error.value.translation_key == "chart_entities_not_found"
+
+
+def test_the_action_is_described_in_services_yaml() -> None:
+    """The action and its field are declared like get_prices."""
+    path = Path(__file__).parents[1] / "custom_components" / DOMAIN / "services.yaml"
+
+    declared = yaml.safe_load(path.read_text(encoding="utf-8"))
+
+    assert declared["get_chart_card"]["fields"]["config_entry_id"]["required"] is True

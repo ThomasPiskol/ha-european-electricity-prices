@@ -170,6 +170,16 @@
                     "description": "The Berlin delivery day to return."
                 }
             }
+        },
+        "get_chart_card": {
+            "name": "Get chart card",
+            "description": "Returns a ready-to-paste apexcharts-card as YAML text, with one stacked column per configured surcharge, in the order they are applied, and a line for the dynamic tariff. The entity IDs are those of the entry's sensors, so renamed entities work. It does not contact ENTSO-E. The response contains card.",
+            "fields": {
+                "config_entry_id": {
+                    "name": "Entry",
+                    "description": "The European Electricity Prices entry to build the card for."
+                }
+            }
         }
     },
     "exceptions": {
@@ -184,6 +194,9 @@
         },
         "no_schedule": {
             "message": "No verified prices are cached for {delivery_date}."
+        },
+        "chart_entities_not_found": {
+            "message": "The price horizon and current price sensors of this entry were not found. Reload the entry."
         }
     },
     "entity": {

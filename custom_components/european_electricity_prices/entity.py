@@ -17,7 +17,13 @@ from .price_stats import next_change
 if TYPE_CHECKING:
     from datetime import datetime
 
+    from homeassistant.config_entries import ConfigEntry
     from homeassistant.helpers.entity import EntityDescription
+
+
+def entity_unique_id(entry: ConfigEntry, key: str) -> str:
+    """Return the registry identity of an entry's entity: entry, market and key."""
+    return f"{entry.entry_id}-{entry.unique_id}-{key}"
 
 
 class ElectricityPricesEntity(
@@ -36,9 +42,9 @@ class ElectricityPricesEntity(
         """Initialize."""
         super().__init__(coordinator)
         self.entity_description = entity_description
-        entry_id = coordinator.config_entry.entry_id
-        market_id = coordinator.config_entry.unique_id
-        self._attr_unique_id = f"{entry_id}-{market_id}-{entity_description.key}"
+        self._attr_unique_id = entity_unique_id(
+            coordinator.config_entry, entity_description.key
+        )
         self._attr_device_info = DeviceInfo(
             identifiers={
                 (
