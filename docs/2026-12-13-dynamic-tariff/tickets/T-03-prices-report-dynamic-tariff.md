@@ -1,6 +1,6 @@
 # T-03 - Report the dynamic tariff on the price sensors
 
-Status: open
+Status: resolved
 Epic: `dynamic-tariff`; plan, dependency graph and integration record in [tickets.md](../tickets.md).
 
 **Stories:** US-02.
