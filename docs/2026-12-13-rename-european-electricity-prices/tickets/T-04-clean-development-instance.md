@@ -1,6 +1,7 @@
 # T-04 - Clean development instance
 
-Status: open
+Status: claimed (criterion 3 awaiting operator verification, see
+[report](../reports/T-04.md))
 Epic: `rename-european-electricity-prices`; plan, dependency graph and
 integration record in [tickets.md](../tickets.md).
 
