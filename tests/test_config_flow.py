@@ -2,6 +2,7 @@
 
 import asyncio
 import json
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -19,6 +20,7 @@ if TYPE_CHECKING:
 
     from freezegun.api import FrozenDateTimeFactory
     from homeassistant.core import HomeAssistant
+    from pytest_homeassistant_custom_component.typing import WebSocketGenerator
 
 from custom_components.european_electricity_prices.const import (
     CONF_AUCTION,
@@ -658,3 +660,201 @@ async def test_surcharge_actions_keep_the_auction_and_ask_nothing_of_entsoe(
     assert entry.options == {CONF_AUCTION: "exaa", "surcharges": [NETWORK]}
     assert hass.states.get(CURRENT).state == "0.22"
     assert upstream.calls == []
+
+
+STROMSTEUER = {
+    "name": "Stromsteuer",
+    "kind": "fixed",
+    "value": "0.0205",
+    "absolute": False,
+}
+START_PREVIEW = f"{DOMAIN}/start_preview"
+
+
+async def loaded_entry_with_prices(
+    hass: HomeAssistant,
+    upstream: FakeUpstream,
+    *surcharges: dict[str, Any],
+) -> MockConfigEntry:
+    """Set up an entry whose cached day-ahead price is 0.0841 EUR/kWh."""
+    upstream.responses[TODAY] = day_schedule(TODAY, "0.0841")
+    entry = surcharge_entry(hass, *surcharges)
+    await setup_entry(hass, entry)
+    return entry
+
+
+async def preview(
+    hass: HomeAssistant,
+    hass_ws_client: WebSocketGenerator,
+    flow: dict[str, Any],
+    user_input: dict[str, Any],
+    *,
+    events: int = 1,
+) -> list[dict[str, Any]]:
+    """Subscribe like the frontend does and collect the messages it receives."""
+    client = await hass_ws_client(hass)
+    await client.send_json_auto_id(
+        {
+            "type": START_PREVIEW,
+            "flow_id": flow["flow_id"],
+            "flow_type": "options_flow",
+            "user_input": user_input,
+        }
+    )
+    messages = [await client.receive_json()]
+    if messages[0]["success"]:
+        messages += [await client.receive_json() for _ in range(events)]
+    return messages
+
+
+@pytest.mark.parametrize("kind", KINDS)
+async def test_every_surcharge_form_declares_a_preview(
+    hass: HomeAssistant, kind: str
+) -> None:
+    """Add and edit use the same forms, which both carry the preview."""
+    entry = surcharge_entry(hass, NETWORK)
+    result = await open_options_step(hass, entry, "add_surcharge")
+
+    result = await configure(hass, result, {"kind": kind})
+
+    assert result["preview"] == DOMAIN
+
+
+async def test_preview_of_an_added_surcharge_follows_the_saved_ones(
+    hass: HomeAssistant,
+    upstream: FakeUpstream,
+    hass_ws_client: WebSocketGenerator,
+) -> None:
+    """The T-01 worked example: VAT is previewed after the saved surcharges."""
+    entry = await loaded_entry_with_prices(hass, upstream, NETWORK, STROMSTEUER)
+    result = await open_options_step(hass, entry, "add_surcharge")
+    result = await configure(hass, result, {"kind": "percent_of_subtotal"})
+
+    result_message, event = await preview(
+        hass, hass_ws_client, result, {"name": "VAT", "value": 19}
+    )
+
+    assert result_message["success"] is True
+    assert event["event"] == {
+        "state": "0.267274",
+        "domain": "sensor",
+        "attributes": {
+            "friendly_name": "Current price",
+            "unit_of_measurement": "EUR/kWh",
+            "day_ahead_price": 0.0841,
+            "surcharges": {"Network": 0.12, "Stromsteuer": 0.0205, "VAT": 0.042674},
+        },
+    }
+    assert entry.options["surcharges"] == [NETWORK, STROMSTEUER]
+
+
+async def test_preview_of_an_edited_surcharge_replaces_it_in_place(
+    hass: HomeAssistant,
+    upstream: FakeUpstream,
+    hass_ws_client: WebSocketGenerator,
+) -> None:
+    """Stromsteuer 3 ct instead of 2.05 ct: (0.0841 + 0.12 + 0.03) * 1.19."""
+    entry = await loaded_entry_with_prices(hass, upstream, NETWORK, STROMSTEUER, VAT)
+    result = await open_options_step(hass, entry, "edit_surcharge")
+    result = await configure(hass, result, {"surcharge": "1"})
+
+    _, event = await preview(
+        hass, hass_ws_client, result, {"name": "Stromsteuer", "value": 3}
+    )
+
+    assert event["event"]["state"] == "0.278579"
+    assert event["event"]["attributes"]["surcharges"] == {
+        "Network": 0.12,
+        "Stromsteuer": 0.03,
+        "VAT": 0.044479,
+    }
+    assert entry.options["surcharges"] == [NETWORK, STROMSTEUER, VAT]
+
+
+@pytest.mark.parametrize(
+    ("user_input", "errors"),
+    [
+        ({"name": "", "value": 1}, {"name": "empty_name"}),
+        ({"name": "network", "value": 1}, {"name": "duplicate_name"}),
+        ({"name": "New", "value": "x"}, {"value": "invalid_value"}),
+    ],
+)
+async def test_invalid_input_previews_the_validation_error_not_a_price(
+    hass: HomeAssistant,
+    upstream: FakeUpstream,
+    hass_ws_client: WebSocketGenerator,
+    user_input: dict[str, Any],
+    errors: dict[str, str],
+) -> None:
+    """The errors reach the form fields, as when submitting."""
+    entry = await loaded_entry_with_prices(hass, upstream, NETWORK)
+    result = await open_options_step(hass, entry, "add_surcharge")
+    result = await configure(hass, result, {"kind": "fixed"})
+
+    [message] = await preview(hass, hass_ws_client, result, user_input)
+
+    assert message["success"] is False
+    assert message["error"] == {"code": "invalid_user_input", "message": errors}
+
+
+async def test_percentage_out_of_range_is_a_preview_error(
+    hass: HomeAssistant,
+    upstream: FakeUpstream,
+    hass_ws_client: WebSocketGenerator,
+) -> None:
+    """The range rule of T-01 applies to the preview too."""
+    entry = await loaded_entry_with_prices(hass, upstream)
+    result = await open_options_step(hass, entry, "add_surcharge")
+    result = await configure(hass, result, {"kind": "percent_of_subtotal"})
+
+    [message] = await preview(
+        hass, hass_ws_client, result, {"name": "VAT", "value": 1001}
+    )
+
+    assert message["error"]["message"] == {"value": "percentage_out_of_range"}
+
+
+@pytest.mark.parametrize(
+    ("language", "message"),
+    [
+        ("en", "No current price is known yet."),
+        ("de", "Es ist noch kein aktueller Preis bekannt."),
+    ],
+)
+async def test_preview_without_a_current_price_says_so(
+    hass: HomeAssistant,
+    upstream: FakeUpstream,
+    hass_ws_client: WebSocketGenerator,
+    language: str,
+    message: str,
+) -> None:
+    """With only early-morning prices cached nothing covers the present."""
+    hass.config.language = language
+    morning = day_schedule(TODAY)
+    upstream.responses[TODAY] = replace(
+        morning, status=ScheduleStatus.PARTIAL, intervals=morning.intervals[:6]
+    )
+    upstream.responses[TOMORROW] = day_schedule(TOMORROW, status=ScheduleStatus.NO_DATA)
+    entry = surcharge_entry(hass)
+    await setup_entry(hass, entry)
+    result = await open_options_step(hass, entry, "add_surcharge")
+    result = await configure(hass, result, {"kind": "fixed"})
+
+    _, event = await preview(hass, hass_ws_client, result, {"name": "Fee", "value": 1})
+
+    assert event["event"] == {"error": message}
+
+
+async def test_preview_waits_for_a_value(
+    hass: HomeAssistant,
+    upstream: FakeUpstream,
+    hass_ws_client: WebSocketGenerator,
+) -> None:
+    """Before a value is typed the form shows no price and no error."""
+    entry = await loaded_entry_with_prices(hass, upstream)
+    result = await open_options_step(hass, entry, "add_surcharge")
+    result = await configure(hass, result, {"kind": "fixed"})
+
+    [message] = await preview(hass, hass_ws_client, result, {"name": ""}, events=0)
+
+    assert message["success"] is True

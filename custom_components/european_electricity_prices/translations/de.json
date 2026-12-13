@@ -128,7 +128,8 @@
             "invalid_value": "Gib eine endliche Zahl ein.",
             "percentage_out_of_range": "Ein Prozentsatz muss zwischen -100 % und 1000 % liegen.",
             "nothing_selected": "Wähle mindestens einen Aufschlag aus.",
-            "invalid_surcharges": "Die gespeicherten Aufschläge sind ungültig."
+            "invalid_surcharges": "Die gespeicherten Aufschläge sind ungültig.",
+            "no_current_price": "Es ist noch kein aktueller Preis bekannt."
         },
         "abort": {
             "too_many_surcharges": "Es gibt bereits 20 Aufschläge, das Maximum. Entferne einen, bevor du einen weiteren hinzufügst."

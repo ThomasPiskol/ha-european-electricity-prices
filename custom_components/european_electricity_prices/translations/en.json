@@ -128,7 +128,8 @@
             "invalid_value": "Enter a finite number.",
             "percentage_out_of_range": "A percentage must be between -100 % and 1000 %.",
             "nothing_selected": "Select at least one surcharge.",
-            "invalid_surcharges": "The stored surcharges are invalid."
+            "invalid_surcharges": "The stored surcharges are invalid.",
+            "no_current_price": "No current price is known yet."
         },
         "abort": {
             "too_many_surcharges": "There are already 20 surcharges, the maximum. Remove one before adding another."

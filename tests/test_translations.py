@@ -135,6 +135,7 @@ def test_every_surcharge_form_error_has_a_translated_message(language: str) -> N
         "percentage_out_of_range",
         "nothing_selected",
         "invalid_surcharges",
+        "no_current_price",
     ):
         assert strings[f"options.error.{key}"].strip()
     assert strings["options.abort.too_many_surcharges"].strip()

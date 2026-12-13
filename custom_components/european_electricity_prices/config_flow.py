@@ -25,6 +25,7 @@ from homeassistant.helpers.selector import (
 
 from .const import CONF_AUCTION, CONF_SECURITY_TOKEN, CONF_SURCHARGES, DOMAIN
 from .data import entry_auction, entry_retry_state, entry_surcharges, store_prefetched
+from .preview import async_setup_preview, form_errors
 from .price_client import (
     EntsoeAuthenticationError,
     EntsoeCommunicationError,
@@ -41,7 +42,6 @@ from .tariff import (
     Surcharge,
     SurchargeError,
     SurchargeKind,
-    SurchargeProblem,
     entered_value,
     stored_value,
     surcharges_from_options,
@@ -348,9 +348,9 @@ class ElectricityPricesOptionsFlow(config_entries.OptionsFlowWithReload):
         errors: dict[str, str] = {}
         if user_input is not None:
             try:
-                return self._save(self._with_input(surcharges, user_input))
+                return self._save(self.surcharges_with(user_input))
             except SurchargeError as error:
-                errors = _form_error(error.problem)
+                errors = form_errors(error)
             current = user_input
         elif self._index is not None:
             current = _entered_values(surcharges[self._index])
@@ -376,14 +376,25 @@ class ElectricityPricesOptionsFlow(config_entries.OptionsFlowWithReload):
                 BooleanSelector()
             )
         return self.async_show_form(
-            step_id=step_id, data_schema=vol.Schema(fields), errors=errors
+            step_id=step_id,
+            data_schema=vol.Schema(fields),
+            errors=errors,
+            preview=DOMAIN,
         )
 
-    def _with_input(
-        self, surcharges: tuple[Surcharge, ...], user_input: dict
-    ) -> tuple[Surcharge, ...]:
-        """Validate the form input in place of, or after, the existing surcharges."""
-        options = surcharges_to_options(surcharges)
+    @staticmethod
+    async def async_setup_preview(hass: HomeAssistant) -> None:
+        """Register the websocket command behind the forms' preview."""
+        async_setup_preview(hass)
+
+    def surcharges_with(self, user_input: dict) -> tuple[Surcharge, ...]:
+        """
+        Return the surcharges as they would be with this form input applied.
+
+        The input replaces the surcharge being edited, or comes last when adding.
+        Invalid input raises a `SurchargeError`.
+        """
+        options = surcharges_to_options(self._surcharges())
         new = {
             "name": user_input["name"],
             "kind": self._kind.value,
@@ -489,15 +500,3 @@ def _entered_values(surcharge: Surcharge) -> dict[str, Any]:
         "value": float(entered_value(surcharge.value)),
         "absolute": surcharge.absolute,
     }
-
-
-def _form_error(problem: SurchargeProblem) -> dict[str, str]:
-    """Place a validation problem on the form field it belongs to."""
-    if problem in (SurchargeProblem.EMPTY_NAME, SurchargeProblem.DUPLICATE_NAME):
-        return {"name": problem.value}
-    if problem in (
-        SurchargeProblem.INVALID_VALUE,
-        SurchargeProblem.PERCENTAGE_OUT_OF_RANGE,
-    ):
-        return {"value": problem.value}
-    return {"base": "invalid_surcharges"}
