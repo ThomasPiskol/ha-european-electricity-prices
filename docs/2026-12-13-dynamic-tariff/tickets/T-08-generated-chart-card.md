@@ -1,6 +1,6 @@
 # T-08 - Generate a detailed chart card
 
-Status: open
+Status: resolved
 Epic: `dynamic-tariff`; plan, dependency graph and integration record in [tickets.md](../tickets.md).
 
 **Stories:** US-06.
