@@ -1,21 +1,29 @@
 # European Electricity Prices
 
 A read-only [Home Assistant](https://www.home-assistant.io/) custom integration
-that shows **wholesale day-ahead electricity prices for the Germany/Luxembourg
+that shows **day-ahead electricity prices for the Germany/Luxembourg
 (DE-LU) bidding zone**, fetched from the
 [ENTSO-E Transparency Platform](https://transparency.entsoe.eu/) with your own
-API token. It provides current, next and daily-statistic price sensors, a
+API token, and turns them into **your dynamic tariff** by adding the surcharges
+from your bill. It provides current, next and daily-statistic price sensors, a
 "tomorrow's prices are known" sensor, refresh-health sensors, a price schedule
-for charts and an action that returns a full price schedule to your
-automations.
+with a price breakdown for charts, a ready-made chart card generator and an
+action that returns a full price schedule to your automations. The interface is
+available in English and German.
 
 European Electricity Prices never controls devices. It is an independent project and is **not**
 affiliated with, sponsored by or endorsed by ENTSO-E, its members, the owners
 of the price data or Home Assistant.
 
-> **These are wholesale market prices, not your tariff.** They exclude
-> supplier margins, network charges, taxes, levies and VAT. European Electricity
-> Prices does not calculate bills.
+> **Day-ahead prices are wholesale prices, and your tariff is more.** Without
+> surcharges, every price entity reports the wholesale day-ahead price, which
+> excludes supplier margins, network charges, taxes, levies and VAT. Add your
+> surcharges (see [Surcharges and the dynamic tariff](#surcharges-and-the-dynamic-tariff))
+> and every price entity reports the **dynamic tariff**: the day-ahead price
+> plus your surcharges, the price you pay per kWh. The integration calculates
+> prices per kWh only. It does not know your standing charges, compare tariffs
+> or calculate bills. See the
+> [decision record](docs/adr/0007-price-entities-report-the-dynamic-tariff.md).
 
 > **Data source:** all price data comes from the
 > [ENTSO-E Transparency Platform](https://transparency.entsoe.eu/), dataset
@@ -31,7 +39,9 @@ of the price data or Home Assistant.
 - [Installation](#installation)
 - [Setup](#setup)
 - [Entities](#entities)
+- [Surcharges and the dynamic tariff](#surcharges-and-the-dynamic-tariff)
 - [The `european_electricity_prices.get_prices` action](#the-european_electricity_pricesget_prices-action)
+- [The `european_electricity_prices.get_chart_card` action](#the-european_electricity_pricesget_chart_card-action)
 - [How prices are interpreted](#how-prices-are-interpreted)
 - [Refresh, cache and offline restarts](#refresh-cache-and-offline-restarts)
 - [Automation example](#automation-example)
@@ -51,7 +61,8 @@ of the price data or Home Assistant.
 - Outbound HTTPS access from Home Assistant to `web-api.tp.entsoe.eu`.
 
 Only the DE-LU bidding zone (`10Y1001A1001A82H`) is supported. Other zones,
-supplier tariffs, intraday markets and historical prices are out of scope.
+standing charges, tariff comparison, intraday markets and historical prices are
+out of scope.
 
 ## Get an ENTSO-E token
 
@@ -113,8 +124,10 @@ Once the repository is public:
    reused for the first refresh. Home Assistant then shows its standard
    **Name and assign** step for the new **European Electricity Prices** device; you can skip it.
 
-Only one DE-LU entry can exist. To change the auction later, use **Configure**
-on the entry; the new choice is validated and the entry reloads. Prices cached
+Only one DE-LU entry can exist. To change the auction or the surcharges later,
+use **Configure** on the entry (see
+[Surcharges and the dynamic tariff](#surcharges-and-the-dynamic-tariff)); a new
+auction is validated before it is stored, and the entry reloads. Prices cached
 for the previous auction are ignored.
 
 When ENTSO-E rejects the token, Home Assistant marks the entry as needing
@@ -130,6 +143,17 @@ All entities share one device and carry the attribution
 generates from the names; they can differ if you rename entities or if IDs are
 already taken.
 
+**Entity IDs follow the system language.** Home Assistant builds the ID of a
+new entity from its name in the system language, so on a system set to German
+the entities are created with German IDs, for example
+`sensor.european_electricity_prices_aktueller_preis` instead of
+`sensor.european_electricity_prices_current_price`. This applies when the
+entities are first created. Entities that are already registered keep their
+IDs when the language changes. The device name is a brand name and is not
+translated, so every ID starts with `european_electricity_prices`. This
+document and the example card show the English IDs. See the
+[decision record](docs/adr/0008-entity-ids-follow-system-language.md).
+
 Prices are in **EUR/kWh**, not ct/kWh. Home Assistant's Energy dashboard
 assumes a price entity's state is in your currency per kWh and does not check
 the currency part of the unit. A ct/kWh sensor would be accepted silently and
@@ -137,14 +161,18 @@ make every cost 100 times too high. The [price chart](#price-chart-with-apexchar
 example converts to ct/kWh for display. See the
 [decision record](docs/adr/0006-price-entities-in-eur-per-kwh.md).
 
+Every price below is the **dynamic tariff**: the day-ahead price plus your
+[surcharges](#surcharges-and-the-dynamic-tariff), rounded to 6 decimal places.
+With no surcharges it equals the day-ahead price.
+
 | Entity ID | Meaning | Unit/state |
 | --- | --- | --- |
-| `sensor.european_electricity_prices_current_price` | Price of the interval containing the present instant. Has an `auction` attribute (`sdac` or `exaa`). Home Assistant keeps [long-term statistics](#long-term-statistics) for it. | EUR/kWh |
-| `sensor.european_electricity_prices_next_price` | Price of the interval that starts exactly where the current one ends, including the first interval of tomorrow when known. | EUR/kWh |
-| `sensor.european_electricity_prices_minimum_price_today` | Lowest price of today's delivery day. | EUR/kWh |
-| `sensor.european_electricity_prices_maximum_price_today` | Highest price of today's delivery day. | EUR/kWh |
-| `sensor.european_electricity_prices_average_price_today` | Average of today's delivery day, **weighted by interval duration**. | EUR/kWh |
-| `sensor.european_electricity_prices_price_horizon` | The **price horizon**: where known prices run out, that is the end of the uninterrupted run of intervals that starts with the current one. A later interval after a gap does not extend it. Unknown, but still available, while no interval covers the present instant. Its `prices` attribute lists the cached price schedule of today's Berlin delivery day, including past intervals, followed by tomorrow's when known, as `start`, `end` (UTC ISO 8601, start inclusive, end exclusive) and `price` (EUR/kWh) entries sorted by `start`, like the [action](#the-european_electricity_pricesget_prices-action) returns them. Missing intervals are absent, never `0`; the list is empty when nothing is cached. The attribute is **not recorded** in history. Used by the [price chart](#price-chart-with-apexcharts). | timestamp |
+| `sensor.european_electricity_prices_current_price` | Dynamic tariff of the interval containing the present instant. Attributes: `auction` (`sdac` or `exaa`), `day_ahead_price` (EUR/kWh) and `surcharges`, a mapping of each surcharge name to its amount (EUR/kWh) in the order they are applied (empty without surcharges). `day_ahead_price` and `surcharges` are absent while the sensor is unavailable. Home Assistant keeps [long-term statistics](#long-term-statistics) for it. | EUR/kWh |
+| `sensor.european_electricity_prices_next_price` | Dynamic tariff of the interval that starts exactly where the current one ends, including the first interval of tomorrow when known. | EUR/kWh |
+| `sensor.european_electricity_prices_minimum_price_today` | Lowest dynamic tariff of today's delivery day. | EUR/kWh |
+| `sensor.european_electricity_prices_maximum_price_today` | Highest dynamic tariff of today's delivery day. | EUR/kWh |
+| `sensor.european_electricity_prices_average_price_today` | Average dynamic tariff of today's delivery day, **weighted by interval duration**. | EUR/kWh |
+| `sensor.european_electricity_prices_price_horizon` | The **price horizon**: where known prices run out, that is the end of the uninterrupted run of intervals that starts with the current one. A later interval after a gap does not extend it. Unknown, but still available, while no interval covers the present instant. Its `prices` attribute lists the cached price schedule of today's Berlin delivery day, including past intervals, followed by tomorrow's when known. Each entry has `start`, `end` (UTC ISO 8601, start inclusive, end exclusive), `price` (the dynamic tariff), `day_ahead_price` and `surcharges` (name to amount, in order), all prices in EUR/kWh, sorted by `start`, like the [action](#the-european_electricity_pricesget_prices-action) returns them. Missing intervals are absent, never `0`; the list is empty when nothing is cached. The attribute is **not recorded** in history. Used by the [price chart](#price-chart-with-apexcharts). | timestamp |
 | `binary_sensor.european_electricity_prices_tomorrow_data_available` | On only when a **complete** schedule for tomorrow's delivery day is known. | on/off |
 | `sensor.european_electricity_prices_refresh_status` (diagnostic) | Health of the latest refresh: `ok`, `pending` or `error`. Attribute `error_category` is empty unless there is a failure. | enum |
 | `sensor.european_electricity_prices_last_successful_refresh` (diagnostic) | Time of the latest refresh in which every requested day succeeded. | timestamp |
@@ -159,6 +187,104 @@ Availability rules:
   that you can see why prices are unavailable.
 - Price sensors advance at interval boundaries and at Berlin midnight from the
   cached schedule; this does not contact ENTSO-E.
+
+## Surcharges and the dynamic tariff
+
+A **surcharge** is a named charge added to the day-ahead price, such as a
+supplier markup, network charges, levies or VAT. The prices the integration
+reports are the **dynamic tariff**: the day-ahead price plus all surcharges,
+which is what you pay per kWh. Everything is calculated locally from the cached
+day-ahead prices, so changing a surcharge never contacts ENTSO-E.
+
+### The three kinds of surcharge
+
+| Kind | You enter | Amount added for each interval |
+| --- | --- | --- |
+| **Fixed amount** | ct/kWh, may be negative | The entered amount. |
+| **Percentage of the day-ahead price** | %, plus the option *Use the absolute day-ahead price* | The percentage of the interval's day-ahead price. It keeps the sign of the day-ahead price. With the option set it uses the price without its sign, so a negative day-ahead price still adds a positive amount. |
+| **Percentage of the subtotal** | % | The percentage of the price so far, that is the day-ahead price plus every surcharge above it in the list. Use it for VAT. |
+
+Percentages range from -100 % to +1000 %. Names must be different, ignoring
+case, and you can have up to 20 surcharges.
+
+### Calculation order and VAT
+
+For each price interval the subtotal starts at the day-ahead price. The
+surcharges are applied **in the order of the list**, each one to the running
+subtotal. A surcharge's amount is the subtotal after it minus the subtotal
+before it, and the dynamic tariff is the final subtotal. The calculation is
+exact: nothing is clamped, amounts are signed, and only the reported values are
+rounded to 6 decimal places.
+
+Enter every value **net of VAT**, and add **VAT last** as a *percentage of the
+subtotal*, so that it applies to everything above it. The order matters for
+percentages of the subtotal: VAT placed before a fixed charge would not be
+charged on that fixed charge.
+
+### Illustrative German example
+
+> **Illustrative only.** The values below show how the calculation works. They
+> are **not** your tariff. Take the amounts and percentages from your own
+> electricity bill or your supplier's price sheet.
+
+For a day-ahead price of 8.41 ct/kWh (0.0841 EUR/kWh), with these surcharges in
+this order:
+
+| Step | Kind | Value | Amount | Subtotal |
+| --- | --- | --- | --- | --- |
+| Day-ahead price | | | | 8.41 ct |
+| Network charges | Fixed amount | 12 ct/kWh | +12 ct | 20.41 ct |
+| Stromsteuer | Fixed amount | 2.05 ct/kWh | +2.05 ct | 22.46 ct |
+| VAT | Percentage of the subtotal | 19 % | +4.2674 ct | 26.7274 ct |
+
+The dynamic tariff is **26.7274 ct/kWh, reported as 0.267274 EUR/kWh**. The
+`surcharges` attribute then holds `Network charges: 0.12`,
+`Stromsteuer: 0.0205` and `VAT: 0.042674` (EUR/kWh).
+
+### Negative day-ahead prices
+
+Day-ahead prices can be negative, and nothing is clamped to zero. With the same
+three surcharges:
+
+| Day-ahead price | Subtotal before VAT | VAT amount | Dynamic tariff |
+| --- | --- | --- | --- |
+| 8.41 ct | 22.46 ct | +4.2674 ct | 26.7274 ct |
+| -5 ct | 9.05 ct | +1.7195 ct | 10.7695 ct |
+| -20 ct | -5.95 ct | **-1.1305 ct** | **-7.0805 ct** |
+
+When the subtotal is negative, a percentage of the subtotal gives a negative
+amount, and the dynamic tariff can be negative. Whether this matches how your
+supplier bills negative prices is for you to check. For a *percentage of the
+day-ahead price*, 3 % of -5 ct is -0.15 ct, and +0.15 ct with the option *Use
+the absolute day-ahead price*.
+
+### Manage surcharges
+
+Go to **Settings > Devices & services**, open the European Electricity Prices
+entry and choose **Configure**. The menu offers:
+
+- **Auction**: the day-ahead auction, checked with a live ENTSO-E request as
+  during setup.
+- **Add surcharge**: choose the kind, then fill in its form. The new surcharge
+  is appended to the end of the list.
+- **Edit surcharge**: pick a surcharge; its form opens with the current values.
+  The kind cannot be changed; remove the surcharge and add a new one for that.
+- **Remove surcharge**: pick one or more surcharges and confirm.
+- **Reorder surcharges**: pick a surcharge and its new position.
+
+Edit, remove and reorder only appear once a surcharge exists, and adding stops
+at 20. The value fields show their unit (ct/kWh or %) and accept decimals such
+as 2.05. Errors, such as an empty or duplicate name or a percentage out of
+range, are shown on the field.
+
+While you add or edit a surcharge, the form shows a **preview** of what the
+current price would be: the saved surcharges plus the one you are entering, or
+with the edited one in its place. It shows "No current price is known yet." when
+no cached interval covers the present instant.
+
+Saving reloads the entry and **recalculates every cached interval**, including
+the earlier intervals of today, without any request to ENTSO-E. Values already
+recorded in your history and long-term statistics are not changed.
 
 ## The `european_electricity_prices.get_prices` action
 
@@ -187,14 +313,31 @@ error_category: null        # or one of the categories listed in Troubleshooting
 intervals:
   - start: "2026-05-31T22:00:00+00:00"
     end: "2026-05-31T22:15:00+00:00"
-    price: 0.1
+    price: 0.267274         # the dynamic tariff
+    day_ahead_price: 0.0841
+    surcharges:             # name -> amount, in the order they are applied
+      Network charges: 0.12
+      Stromsteuer: 0.0205
+      VAT: 0.042674
   - start: "2026-05-31T22:15:00+00:00"
     end: "2026-05-31T22:30:00+00:00"
-    price: -0.05
+    price: 0.107695
+    day_ahead_price: -0.05
+    surcharges:
+      Network charges: 0.12
+      Stromsteuer: 0.0205
+      VAT: 0.017195
 ```
 
 - `intervals` is sorted by `start`; `start` is inclusive and `end` exclusive,
   both UTC.
+- `price` is the **dynamic tariff** and `day_ahead_price` the wholesale price.
+  `surcharges` maps each surcharge name to its amount in the order they are
+  applied; it is `{}` without surcharges, and then `price` equals
+  `day_ahead_price`. All three are in EUR/kWh, rounded to 6 decimal places, and
+  within that rounding `day_ahead_price` plus the amounts equals `price`.
+  The example above uses the [illustrative surcharges](#illustrative-german-example),
+  not a real tariff.
 - `complete` means uninterrupted coverage of the whole delivery day.
   `partial` contains only verified intervals. `no_data` means ENTSO-E reported
   that no prices exist (yet) and `intervals` is empty. Check `status` before
@@ -203,6 +346,29 @@ intervals:
   when the entry is unknown or not loaded, `day` is invalid, or nothing is
   cached for that delivery day (for example tomorrow before the first request
   was made).
+
+## The `european_electricity_prices.get_chart_card` action
+
+Returns a ready-to-paste [apexcharts-card](#price-chart-with-apexcharts) as YAML
+text in the response field `card`. The card stacks one column for the
+day-ahead price and **one column per configured surcharge**, in the order they
+are applied and named after the surcharge, under a line for the dynamic tariff.
+It has the style of the [example card](#price-chart-with-apexcharts): 48 hours,
+a "Now" marker, the current price in the header, negative values in red and
+everything in ct/kWh. It reads only the cache and never contacts ENTSO-E.
+
+| Field | Description |
+| --- | --- |
+| `config_entry_id` | The European Electricity Prices entry (pick it in the UI). |
+
+To use it, call the action from **Developer tools > Actions**, copy the value
+of `card`, then edit a dashboard, add a **Manual** card and paste it. The
+entity IDs in the card are read from the entity registry, so renamed entities
+and German entity IDs work. The card is plain text: **generate it again after
+you change your surcharges**. Surcharge names with quotes, backslashes, colons
+or other special characters are written safely. The action fails with an error
+when the entry is unknown or not loaded, or when its price sensors cannot be
+found. It needs apexcharts-card v2.3.0 or later.
 
 ## How prices are interpreted
 
@@ -222,12 +388,16 @@ intervals:
 - **Currency and unit.** ENTSO-E publishes EUR per MWh. European Electricity Prices divides by
   1,000 without rounding the stored values, so 100 EUR/MWh is 0.1 EUR/kWh and
   -50 EUR/MWh is -0.05 EUR/kWh. The conversion is the only change made to the
-  published numbers.
-- **Wholesale only.** See the note at the top: no taxes, fees or supplier
-  margin are included.
+  stored day-ahead prices; surcharges are added on top when the price is
+  reported.
+- **Wholesale first, then your surcharges.** The day-ahead price is a wholesale
+  price. Without surcharges no taxes, fees or supplier margin are included;
+  with them, every reported price is the
+  [dynamic tariff](#surcharges-and-the-dynamic-tariff). The cache only ever
+  holds the day-ahead prices.
 - **Daily statistics** use today's complete delivery day. Minimum and maximum
-  are over its intervals; the average weights each price by how long it
-  applies.
+  are over the dynamic tariffs of its intervals; the average weights each
+  tariff by how long it applies.
 - **Validity versus health.** Whether a known price still applies (its
   interval has not ended) is separate from whether the latest refresh worked.
   A failed refresh does not invalidate prices already known for intervals that
@@ -239,7 +409,9 @@ intervals:
 ## Refresh, cache and offline restarts
 
 - A **complete** day is treated as final and is not refetched on a timer. A
-  restart or reload fetches again, which is how a rare correction arrives.
+  restart or a reload fetches again, which is how a rare correction arrives.
+  The exception is the reload that follows a change of your surcharges: it
+  recalculates from the cache and makes no request to ENTSO-E.
 - Today is polled every 15 minutes until it is complete. Tomorrow is not
   requested before it is normally published, one hour after the auction's gate
   closure (13:00 Berlin for SDAC, 11:15 for EXAA), then every 15 minutes until
@@ -337,6 +509,9 @@ Notes:
   `tomorrow.refresh_status == 'ok'` to the condition.
 - Interval timestamps are UTC; convert them (as above) for local display, and
   remember that Berlin "tomorrow" is not necessarily your local tomorrow.
+- `price` is the dynamic tariff, so the cheapest slot above is the cheapest
+  including your surcharges. Use `day_ahead_price` to rank by the wholesale
+  price instead.
 
 ## Price chart with ApexCharts
 
@@ -437,10 +612,12 @@ day-ahead prices, the orange columns the sum of all surcharges, and the black
 line the dynamic tariff, which is the top of the stack. With no surcharges the
 orange columns are zero and the line follows the blue columns.
 
-- **One column per surcharge.** To show each surcharge on its own, replace the
-  "All surcharges" series by one column series per surcharge, in the order they
-  are applied. Each reads its amount by name from the `surcharges` mapping of
-  the record:
+- **One column per surcharge.** To show each surcharge on its own, use the
+  [`get_chart_card` action](#the-european_electricity_pricesget_chart_card-action),
+  which generates this card with one column per configured surcharge. To do it
+  by hand, replace the "All surcharges" series by one column series per
+  surcharge, in the order they are applied. Each reads its amount by name from
+  the `surcharges` mapping of the record:
 
   ```js
   p.surcharges["Name"] * 100
@@ -491,6 +668,13 @@ To compare past prices with your consumption beyond the purge window, use the
 with this sensor, or pick it as the **entity with current price** in the
 [Energy dashboard](https://www.home-assistant.io/docs/energy/electricity-grid/).
 
+**Energy dashboard.** The current price sensor reports the dynamic tariff, so
+it **includes your surcharges**: the cost the dashboard calculates is your
+consumption times the price you pay, not the wholesale price. Without
+surcharges the sensor is the day-ahead price, as before. Statistics already
+recorded keep the value they had when they were recorded; changing your
+surcharges does not rewrite them.
+
 ## Troubleshooting
 
 `sensor.european_electricity_prices_refresh_status` and its `error_category` attribute tell you which of
@@ -510,6 +694,8 @@ responses.
 | Setup shows "failed to set up, retrying" | No usable cache and the first request failed. | Fix the cause above (connection, token); Home Assistant retries automatically. |
 | Config-flow error "security token was rejected" | Token invalid, or API access not granted. | Check the token and your ENTSO-E API access. |
 | Price sensors unavailable | No known interval covers now. Prices are never carried forward or zeroed. | Check `sensor.european_electricity_prices_refresh_status` and wait for recovery. |
+| Setup shows "The stored surcharges are invalid" | The surcharge options in the entry are damaged, for example after editing the storage by hand. Nothing is requested and no price is shown. | If the entry offers **Configure**, add the surcharges again; the menu starts from an empty list when the stored ones cannot be read. Otherwise delete the entry and set it up again. |
+| Surcharge preview says "No current price is known yet." | No cached interval covers the present instant. | Check `sensor.european_electricity_prices_refresh_status`. You can still save the surcharge. |
 
 Enable debug logging for `custom_components.european_electricity_prices` when reporting a
 problem, and review logs before attaching them: the integration does not log the
@@ -532,11 +718,14 @@ By creating an ENTSO-E account and token, you accept those terms yourself.
   data only as follows:
   - converts them from EUR/MWh to EUR/kWh (divides by 1000);
   - selects the price for the current and next interval;
+  - adds the surcharges you configure to calculate the dynamic tariff, and
+    rounds the reported prices to 6 decimal places;
   - calculates daily minimum, maximum and duration-weighted average values
-    from them, which ENTSO-E does not publish.
+    from the dynamic tariffs, which ENTSO-E does not publish.
 
-  European Electricity Prices never resamples, rounds, clamps or fills in missing intervals, and
-  never merges conflicting data.
+  The cache holds the unchanged day-ahead prices. European Electricity Prices
+  never resamples, clamps or fills in missing intervals, and never merges
+  conflicting data.
 - **Not affiliated, no endorsement.** European Electricity Prices is an independent open-source
   project. It is **not** affiliated with, sponsored by, endorsed by or
   supported by ENTSO-E, its member transmission system operators, the power
@@ -575,6 +764,9 @@ By creating an ENTSO-E account and token, you accept those terms yourself.
 - [Approved user stories](docs/2026-12-06-entsoe-day-ahead-prices/user-stories.md)
 - [Upstream research and evidence](docs/2026-12-06-entsoe-day-ahead-prices/research.md)
 - [Price unit research (EUR/kWh vs ct/kWh)](docs/2026-12-13-price-unit-research/research.md)
+- [Dynamic tariff epic: user stories, research and tickets](docs/2026-12-13-dynamic-tariff/tickets.md)
+- [Decision record: price entities report the dynamic tariff](docs/adr/0007-price-entities-report-the-dynamic-tariff.md)
+- [Decision record: entity IDs follow the system language](docs/adr/0008-entity-ids-follow-system-language.md)
 - [Glossary](docs/GLOSSARY.md) and [decision records](docs/adr/)
 - [Contributing and development setup](CONTRIBUTING.md)
 
