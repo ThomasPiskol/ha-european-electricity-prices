@@ -1,6 +1,6 @@
 # T-06 - Preview the dynamic tariff while editing
 
-Status: open
+Status: resolved
 Epic: `dynamic-tariff`; plan, dependency graph and integration record in [tickets.md](../tickets.md).
 
 **Stories:** US-04.
