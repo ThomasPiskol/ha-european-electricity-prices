@@ -80,6 +80,7 @@ the old identity. The glossary needs no exclusion: its _Avoid_ entries use
 
 | Ticket | Verified commit | Checks |
 | --- | --- | --- |
+| T-01 | `99aa7c2` | `pytest -q` 155 passed; `ruff check` and `ruff format --check` clean; leftover-name check on owned paths shows only the manifest repository URLs owned by T-03. [Report](reports/T-01.md) |
 
 ## Approval record
 

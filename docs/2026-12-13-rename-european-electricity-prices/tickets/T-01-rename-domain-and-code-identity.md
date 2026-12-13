@@ -1,6 +1,6 @@
 # T-01 - Rename domain and code identity
 
-Status: open
+Status: resolved
 Epic: `rename-european-electricity-prices`; plan, dependency graph and
 integration record in [tickets.md](../tickets.md).
 
