@@ -1,4 +1,4 @@
-"""Grid Price binary sensors."""
+"""European Electricity Prices binary sensors."""
 
 from __future__ import annotations
 
@@ -10,14 +10,14 @@ from homeassistant.components.binary_sensor import (
 )
 from homeassistant.util import dt as dt_util
 
-from .entity import GridPriceScheduleEntity
+from .entity import ElectricityPricesScheduleEntity
 from .price_stats import tomorrow_is_complete
 
 if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant
     from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
-    from .data import GridPriceConfigEntry
+    from .data import ElectricityPricesConfigEntry
 
 TOMORROW_DESCRIPTION = BinarySensorEntityDescription(
     key="tomorrow_data_available",
@@ -28,7 +28,7 @@ TOMORROW_DESCRIPTION = BinarySensorEntityDescription(
 
 async def async_setup_entry(
     hass: HomeAssistant,  # noqa: ARG001 Unused function argument: `hass`
-    entry: GridPriceConfigEntry,
+    entry: ElectricityPricesConfigEntry,
     async_add_entities: AddEntitiesCallback,
 ) -> None:
     """Set up the binary sensor platform."""
@@ -41,7 +41,7 @@ async def async_setup_entry(
     )
 
 
-class TomorrowDataAvailableSensor(GridPriceScheduleEntity, BinarySensorEntity):
+class TomorrowDataAvailableSensor(ElectricityPricesScheduleEntity, BinarySensorEntity):
     """Whether a complete schedule is known for the next delivery day."""
 
     @property

@@ -1,4 +1,4 @@
-"""Grid Price Home Assistant integration."""
+"""European Electricity Prices Home Assistant integration."""
 
 from __future__ import annotations
 
@@ -10,10 +10,10 @@ from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.loader import async_get_loaded_integration
 
 from .const import CONF_SECURITY_TOKEN, DOMAIN, LOGGER
-from .coordinator import GridPriceDataUpdateCoordinator
+from .coordinator import ElectricityPricesDataUpdateCoordinator
 from .data import (
-    GridPriceConfigEntry,
-    GridPriceData,
+    ElectricityPricesConfigEntry,
+    ElectricityPricesData,
     entry_auction,
     entry_retry_state,
     pop_prefetched,
@@ -37,7 +37,9 @@ async def async_setup(hass: HomeAssistant, _config: ConfigType) -> bool:
 
 
 # https://developers.home-assistant.io/docs/config_entries_index/#setting-up-an-entry
-async def async_setup_entry(hass: HomeAssistant, entry: GridPriceConfigEntry) -> bool:
+async def async_setup_entry(
+    hass: HomeAssistant, entry: ElectricityPricesConfigEntry
+) -> bool:
     """Set up this integration using UI."""
     auction = entry_auction(entry)
     client = EntsoePriceClient(
@@ -45,7 +47,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: GridPriceConfigEntry) ->
         session=async_get_clientsession(hass),
         auction=auction,
     )
-    coordinator = GridPriceDataUpdateCoordinator(
+    coordinator = ElectricityPricesDataUpdateCoordinator(
         hass=hass,
         logger=LOGGER,
         name=DOMAIN,
@@ -54,7 +56,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: GridPriceConfigEntry) ->
         cache=PriceCache(hass, entry.entry_id, auction),
         retry=entry_retry_state(hass, entry),
     )
-    entry.runtime_data = GridPriceData(
+    entry.runtime_data = ElectricityPricesData(
         client=client,
         integration=async_get_loaded_integration(hass, entry.domain),
         coordinator=coordinator,
@@ -72,7 +74,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: GridPriceConfigEntry) ->
 
 async def async_unload_entry(
     hass: HomeAssistant,
-    entry: GridPriceConfigEntry,
+    entry: ElectricityPricesConfigEntry,
 ) -> bool:
     """Unload platforms; the coordinator cancels its timer and the cache is kept."""
     return await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
@@ -80,7 +82,7 @@ async def async_unload_entry(
 
 async def async_remove_entry(
     hass: HomeAssistant,
-    entry: GridPriceConfigEntry,
+    entry: ElectricityPricesConfigEntry,
 ) -> None:
     """Delete everything this entry owns."""
     hass.data.get(DOMAIN, {}).pop(entry.entry_id, None)

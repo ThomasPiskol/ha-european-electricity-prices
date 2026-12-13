@@ -11,8 +11,8 @@ from homeassistant.config_entries import SOURCE_REAUTH, ConfigEntryState
 from homeassistant.const import STATE_UNAVAILABLE
 from homeassistant.util import dt as dt_util
 
-from custom_components.grid_price.const import CONF_AUCTION
-from custom_components.grid_price.price_client import (
+from custom_components.european_electricity_prices.const import CONF_AUCTION
+from custom_components.european_electricity_prices.price_client import (
     EntsoeAmbiguousDataError,
     EntsoeAuthenticationError,
     EntsoeCommunicationError,
@@ -21,8 +21,14 @@ from custom_components.grid_price.price_client import (
     EntsoeRequestError,
     EntsoeServerError,
 )
-from custom_components.grid_price.price_models import Auction, ScheduleStatus
-from custom_components.grid_price.refresh import backoff_delay, next_refresh
+from custom_components.european_electricity_prices.price_models import (
+    Auction,
+    ScheduleStatus,
+)
+from custom_components.european_electricity_prices.refresh import (
+    backoff_delay,
+    next_refresh,
+)
 
 from .conftest import (
     START,
@@ -42,7 +48,9 @@ if TYPE_CHECKING:
 
 MINUTE = timedelta(minutes=1)
 DAY_AFTER = date(2026, 12, 9)
-NO_JITTER = patch("custom_components.grid_price.refresh.random.uniform", return_value=0)
+JITTER = "custom_components.european_electricity_prices.refresh.random.uniform"
+HANDLER = "european_electricity_prices"
+NO_JITTER = patch(JITTER, return_value=0)
 
 
 def health(hass: HomeAssistant) -> tuple[str, Any]:
@@ -181,7 +189,7 @@ async def test_transient_failures_back_off_exponentially_and_recover(
     await setup_awaiting_tomorrow(hass, entry, upstream)
     upstream.fail_all(EntsoeServerError("down"))
 
-    with patch("custom_components.grid_price.refresh.random.uniform", return_value=0):
+    with patch(JITTER, return_value=0):
         await advance(hass, clock, 15 * MINUTE)
         for expected in (1, 2, 4, 8, 16, 32, 60, 60):
             upstream.calls.clear()
@@ -276,7 +284,9 @@ async def test_today_failure_does_not_discard_tomorrow_and_stops_after_rate_limi
 
     assert upstream.calls == [TODAY]
     assert price(hass) == 0.10
-    tomorrow = hass.states.get("binary_sensor.grid_price_tomorrow_data_available")
+    tomorrow = hass.states.get(
+        "binary_sensor.european_electricity_prices_tomorrow_data_available"
+    )
     assert tomorrow.state == "on"
 
 
@@ -376,14 +386,14 @@ async def test_authentication_failure_starts_reauth_and_stops_requests(
     assert upstream.calls == [TOMORROW]
     assert health(hass) == ("error", "authentication")
     assert price(hass) == 0.10
-    flows = hass.config_entries.flow.async_progress_by_handler("grid_price")
+    flows = hass.config_entries.flow.async_progress_by_handler(HANDLER)
     assert [flow["context"]["source"] for flow in flows] == [SOURCE_REAUTH]
 
     await advance(hass, clock, timedelta(hours=5))
     await entry.runtime_data.coordinator.async_request_refresh()
     await hass.async_block_till_done()
     assert upstream.calls == [TOMORROW]
-    assert len(hass.config_entries.flow.async_progress_by_handler("grid_price")) == 1
+    assert len(hass.config_entries.flow.async_progress_by_handler(HANDLER)) == 1
 
 
 async def test_authentication_failure_without_coverage_fails_setup_into_reauth(
@@ -396,7 +406,7 @@ async def test_authentication_failure_without_coverage_fails_setup_into_reauth(
 
     assert await setup_entry(hass, entry) is ConfigEntryState.SETUP_ERROR
     assert upstream.calls == [TODAY]
-    flows = hass.config_entries.flow.async_progress_by_handler("grid_price")
+    flows = hass.config_entries.flow.async_progress_by_handler(HANDLER)
     assert [flow["context"]["source"] for flow in flows] == [SOURCE_REAUTH]
 
 

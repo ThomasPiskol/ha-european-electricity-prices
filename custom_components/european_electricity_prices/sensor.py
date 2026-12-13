@@ -1,4 +1,4 @@
-"""Grid Price sensors."""
+"""European Electricity Prices sensors."""
 
 from __future__ import annotations
 
@@ -16,7 +16,7 @@ from homeassistant.const import EntityCategory
 from homeassistant.util import dt as dt_util
 
 from .data import entry_auction
-from .entity import GridPriceEntity, GridPriceScheduleEntity
+from .entity import ElectricityPricesEntity, ElectricityPricesScheduleEntity
 from .price_models import DE_LU
 from .price_stats import (
     chart_intervals,
@@ -36,8 +36,8 @@ if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant
     from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
-    from .coordinator import GridPriceDataUpdateCoordinator
-    from .data import GridPriceConfigEntry
+    from .coordinator import ElectricityPricesDataUpdateCoordinator
+    from .data import ElectricityPricesConfigEntry
     from .price_models import PriceInterval
     from .price_stats import DailyStatistics
     from .refresh import ErrorCategory
@@ -47,8 +47,9 @@ PRICE_DESCRIPTION = SensorEntityDescription(
     name="Current price",
     icon="mdi:currency-eur",
     native_unit_of_measurement=f"{DE_LU.currency}/kWh",
-    device_class=SensorDeviceClass.MONETARY,
 )
+# Not a monetary device class: Home Assistant allows that only with the "total"
+# state class and a plain currency unit, which cannot express a price per kWh.
 # Only the current price feeds long-term statistics.
 CURRENT_PRICE_DESCRIPTION = replace(
     PRICE_DESCRIPTION, state_class=SensorStateClass.MEASUREMENT
@@ -91,14 +92,14 @@ LAST_REFRESH_DESCRIPTION = SensorEntityDescription(
 
 async def async_setup_entry(
     hass: HomeAssistant,  # noqa: ARG001 Unused function argument: `hass`
-    entry: GridPriceConfigEntry,
+    entry: ElectricityPricesConfigEntry,
     async_add_entities: AddEntitiesCallback,
 ) -> None:
     """Set up the sensor platform."""
     coordinator = entry.runtime_data.coordinator
     async_add_entities(
         [
-            GridPriceSensor(coordinator, CURRENT_PRICE_DESCRIPTION),
+            ElectricityPricesSensor(coordinator, CURRENT_PRICE_DESCRIPTION),
             NextPriceSensor(coordinator, NEXT_PRICE_DESCRIPTION),
             *(
                 DailyStatisticSensor(coordinator, description, statistic)
@@ -111,7 +112,7 @@ async def async_setup_entry(
     )
 
 
-class GridPriceSensor(GridPriceScheduleEntity, SensorEntity):
+class ElectricityPricesSensor(ElectricityPricesScheduleEntity, SensorEntity):
     """Current wholesale price sensor."""
 
     def _current_interval(self) -> PriceInterval | None:
@@ -134,7 +135,7 @@ class GridPriceSensor(GridPriceScheduleEntity, SensorEntity):
         return {"auction": entry_auction(self.coordinator.config_entry).value}
 
 
-class NextPriceSensor(GridPriceScheduleEntity, SensorEntity):
+class NextPriceSensor(ElectricityPricesScheduleEntity, SensorEntity):
     """Price of the interval that directly follows the current one."""
 
     @property
@@ -149,12 +150,12 @@ class NextPriceSensor(GridPriceScheduleEntity, SensorEntity):
         return float(interval.price) if interval is not None else None
 
 
-class DailyStatisticSensor(GridPriceScheduleEntity, SensorEntity):
+class DailyStatisticSensor(ElectricityPricesScheduleEntity, SensorEntity):
     """A statistic of today's complete delivery day."""
 
     def __init__(
         self,
-        coordinator: GridPriceDataUpdateCoordinator,
+        coordinator: ElectricityPricesDataUpdateCoordinator,
         description: SensorEntityDescription,
         statistic: Callable[[DailyStatistics], Decimal],
     ) -> None:
@@ -174,7 +175,7 @@ class DailyStatisticSensor(GridPriceScheduleEntity, SensorEntity):
         return None if statistics is None else float(self._statistic(statistics))
 
 
-class PriceHorizonSensor(GridPriceScheduleEntity, SensorEntity):
+class PriceHorizonSensor(ElectricityPricesScheduleEntity, SensorEntity):
     """Where known prices run out, with the price schedule for charts."""
 
     # About 17 KB for two days of quarter-hours exceeds the recorder's limit.
@@ -198,7 +199,7 @@ class PriceHorizonSensor(GridPriceScheduleEntity, SensorEntity):
         }
 
 
-class RefreshStatusSensor(GridPriceEntity, SensorEntity):
+class RefreshStatusSensor(ElectricityPricesEntity, SensorEntity):
     """Refresh health, separate from whether known prices still cover now."""
 
     @property
@@ -213,7 +214,7 @@ class RefreshStatusSensor(GridPriceEntity, SensorEntity):
         return {"error_category": category.value if category else None}
 
 
-class LastSuccessfulRefreshSensor(GridPriceEntity, SensorEntity):
+class LastSuccessfulRefreshSensor(ElectricityPricesEntity, SensorEntity):
     """Time of the latest fully successful refresh, restored across restarts."""
 
     @property

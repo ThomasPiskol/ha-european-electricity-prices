@@ -5,7 +5,7 @@ get_prices:
       example: 1a2b3c4d5e6f
       selector:
         config_entry:
-          integration: grid_price
+          integration: european_electricity_prices
     day:
       required: true
       example: today

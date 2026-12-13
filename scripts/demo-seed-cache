@@ -24,7 +24,10 @@ from zoneinfo import ZoneInfo
 BERLIN = ZoneInfo("Europe/Berlin")
 EIC = "10Y1001A1001A82H"
 QUARTER = timedelta(minutes=15)
-CONFIG = Path(os.environ.get("GP_DEMO_DIR", "/tmp/grid-price-demo")) / "config"  # noqa: S108
+CONFIG = (
+    Path(os.environ.get("EEP_DEMO_DIR", "/tmp/european-electricity-prices-demo"))  # noqa: S108
+    / "config"
+)
 
 
 def _bounds(day: date) -> tuple[datetime, datetime]:
@@ -76,14 +79,16 @@ def _scenario(name: str, today: date) -> list[dict]:
 
 
 def main() -> None:
-    """Replace the cached schedules of the demo instance's Grid Price entry."""
+    """Replace the cached schedules of the demo instance's price entry."""
     name = sys.argv[1] if len(sys.argv) > 1 else ""
     entries = json.loads((CONFIG / ".storage" / "core.config_entries").read_text())
     entry_id = next(
-        e["entry_id"] for e in entries["data"]["entries"] if e["domain"] == "grid_price"
+        e["entry_id"]
+        for e in entries["data"]["entries"]
+        if e["domain"] == "european_electricity_prices"
     )
     now = datetime.now(UTC)
-    key = f"grid_price.{entry_id}"
+    key = f"european_electricity_prices.{entry_id}"
     document = {
         "version": 1,
         "minor_version": 1,

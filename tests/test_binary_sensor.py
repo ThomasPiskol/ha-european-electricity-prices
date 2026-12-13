@@ -8,8 +8,10 @@ from typing import TYPE_CHECKING
 import pytest
 from homeassistant.helpers import entity_registry as er
 
-from custom_components.grid_price.price_client import EntsoeCommunicationError
-from custom_components.grid_price.price_models import ScheduleStatus
+from custom_components.european_electricity_prices.price_client import (
+    EntsoeCommunicationError,
+)
+from custom_components.european_electricity_prices.price_models import ScheduleStatus
 
 from .conftest import (
     TOMORROW,
@@ -25,7 +27,7 @@ if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant
     from pytest_homeassistant_custom_component.common import MockConfigEntry
 
-AVAILABLE = "binary_sensor.grid_price_tomorrow_data_available"
+AVAILABLE = "binary_sensor.european_electricity_prices_tomorrow_data_available"
 
 
 @pytest.mark.parametrize(

@@ -8,8 +8,8 @@ import yaml
 ROOT = Path(__file__).parent.parent
 EXAMPLE = ROOT / "examples" / "apexcharts-price-chart.yaml"
 DEFAULT_ENTITY_IDS = {
-    "sensor.grid_price_current_price",
-    "sensor.grid_price_price_horizon",
+    "sensor.european_electricity_prices_current_price",
+    "sensor.european_electricity_prices_price_horizon",
 }
 
 

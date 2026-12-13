@@ -1,4 +1,4 @@
-# Grid Price
+# European Electricity Prices
 
 A read-only [Home Assistant](https://www.home-assistant.io/) custom integration
 that shows **wholesale day-ahead electricity prices for the Germany/Luxembourg
@@ -9,13 +9,13 @@ API token. It provides current, next and daily-statistic price sensors, a
 for charts and an action that returns a full price schedule to your
 automations.
 
-Grid Price never controls devices. It is an independent project and is **not**
+European Electricity Prices never controls devices. It is an independent project and is **not**
 affiliated with, sponsored by or endorsed by ENTSO-E, its members, the owners
 of the price data or Home Assistant.
 
 > **These are wholesale market prices, not your tariff.** They exclude
-> supplier margins, network charges, taxes, levies and VAT. Grid Price does not
-> calculate bills.
+> supplier margins, network charges, taxes, levies and VAT. European Electricity
+> Prices does not calculate bills.
 
 > **Data source:** all price data comes from the
 > [ENTSO-E Transparency Platform](https://transparency.entsoe.eu/), dataset
@@ -31,7 +31,7 @@ of the price data or Home Assistant.
 - [Installation](#installation)
 - [Setup](#setup)
 - [Entities](#entities)
-- [The `grid_price.get_prices` action](#the-grid_priceget_prices-action)
+- [The `european_electricity_prices.get_prices` action](#the-european_electricity_pricesget_prices-action)
 - [How prices are interpreted](#how-prices-are-interpreted)
 - [Refresh, cache and offline restarts](#refresh-cache-and-offline-restarts)
 - [Automation example](#automation-example)
@@ -63,7 +63,7 @@ operator. There is no shared project token.
 2. Email `transparency@entsoe.eu` with the subject `RESTful API access` and the
    email address of your registered account.
 3. After ENTSO-E confirms access (their help page mentions up to three working
-   days; Grid Price cannot influence this), sign in, open **My Account
+   days; European Electricity Prices cannot influence this), sign in, open **My Account
    Settings** and generate a security token. ENTSO-E's
    [token help](https://transparencyplatform.zendesk.com/hc/en-us/articles/12845911031188)
    is the authoritative description.
@@ -75,10 +75,10 @@ automations.
 
 ### Manual
 
-1. Copy the folder `custom_components/grid_price` of this repository into the
+1. Copy the folder `custom_components/european_electricity_prices` of this repository into the
    `custom_components` folder of your Home Assistant configuration directory
    (create it if it does not exist), so that
-   `<config>/custom_components/grid_price/manifest.json` exists.
+   `<config>/custom_components/european_electricity_prices/manifest.json` exists.
 2. Restart Home Assistant.
 
 ### HACS (custom repository)
@@ -91,14 +91,14 @@ submission or release exists yet, so HACS installs from the default branch.
 Once the repository is public:
 
 1. In HACS, open the three-dot menu, choose **Custom repositories**, enter
-   `https://github.com/ThomasPiskol/ha-grid-price` and select the type
+   `https://github.com/ThomasPiskol/ha-european-electricity-prices` and select the type
    **Integration**.
-2. Search for **Grid Price** in HACS, download it and restart Home Assistant.
+2. Search for **European Electricity Prices** in HACS, download it and restart Home Assistant.
 
 ## Setup
 
 1. Go to **Settings > Devices & services > Add integration** and select
-   **Grid Price**.
+   **European Electricity Prices**.
 2. Enter your ENTSO-E security token. The field is masked.
 3. Choose the **day-ahead auction**:
    - **SDAC** (default): the coupled European auction, gate closure 12:00
@@ -107,11 +107,11 @@ Once the repository is public:
 
    Prices of the two auctions are never mixed. A missing price of the selected
    auction is reported as missing and never filled from the other one.
-4. Submit. Grid Price performs a real price request to validate the token and
+4. Submit. European Electricity Prices performs a real price request to validate the token and
    auction before it creates the entry. ENTSO-E often needs 15 to 30 seconds
    to answer, so the form stays busy for that long (the form says so); the prices it fetched are
    reused for the first refresh. Home Assistant then shows its standard
-   **Name and assign** step for the new **Grid Price** device; you can skip it.
+   **Name and assign** step for the new **European Electricity Prices** device; you can skip it.
 
 Only one DE-LU entry can exist. To change the auction later, use **Configure**
 on the entry; the new choice is validated and the entry reloads. Prices cached
@@ -130,17 +130,24 @@ All entities share one device and carry the attribution
 generates from the names; they can differ if you rename entities or if IDs are
 already taken.
 
+Prices are in **EUR/kWh**, not ct/kWh. Home Assistant's Energy dashboard
+assumes a price entity's state is in your currency per kWh and does not check
+the currency part of the unit. A ct/kWh sensor would be accepted silently and
+make every cost 100 times too high. The [price chart](#price-chart-with-apexcharts)
+example converts to ct/kWh for display. See the
+[decision record](docs/adr/0006-price-entities-in-eur-per-kwh.md).
+
 | Entity ID | Meaning | Unit/state |
 | --- | --- | --- |
-| `sensor.grid_price_current_price` | Price of the interval containing the present instant. Has an `auction` attribute (`sdac` or `exaa`). Home Assistant keeps [long-term statistics](#long-term-statistics) for it. | EUR/kWh |
-| `sensor.grid_price_next_price` | Price of the interval that starts exactly where the current one ends, including the first interval of tomorrow when known. | EUR/kWh |
-| `sensor.grid_price_minimum_price_today` | Lowest price of today's delivery day. | EUR/kWh |
-| `sensor.grid_price_maximum_price_today` | Highest price of today's delivery day. | EUR/kWh |
-| `sensor.grid_price_average_price_today` | Average of today's delivery day, **weighted by interval duration**. | EUR/kWh |
-| `sensor.grid_price_price_horizon` | The **price horizon**: where known prices run out, that is the end of the uninterrupted run of intervals that starts with the current one. A later interval after a gap does not extend it. Unknown, but still available, while no interval covers the present instant. Its `prices` attribute lists the cached price schedule of today's Berlin delivery day, including past intervals, followed by tomorrow's when known, as `start`, `end` (UTC ISO 8601, start inclusive, end exclusive) and `price` (EUR/kWh) entries sorted by `start`, like the [action](#the-grid_priceget_prices-action) returns them. Missing intervals are absent, never `0`; the list is empty when nothing is cached. The attribute is **not recorded** in history. Used by the [price chart](#price-chart-with-apexcharts). | timestamp |
-| `binary_sensor.grid_price_tomorrow_data_available` | On only when a **complete** schedule for tomorrow's delivery day is known. | on/off |
-| `sensor.grid_price_refresh_status` (diagnostic) | Health of the latest refresh: `ok`, `pending` or `error`. Attribute `error_category` is empty unless there is a failure. | enum |
-| `sensor.grid_price_last_successful_refresh` (diagnostic) | Time of the latest refresh in which every requested day succeeded. | timestamp |
+| `sensor.european_electricity_prices_current_price` | Price of the interval containing the present instant. Has an `auction` attribute (`sdac` or `exaa`). Home Assistant keeps [long-term statistics](#long-term-statistics) for it. | EUR/kWh |
+| `sensor.european_electricity_prices_next_price` | Price of the interval that starts exactly where the current one ends, including the first interval of tomorrow when known. | EUR/kWh |
+| `sensor.european_electricity_prices_minimum_price_today` | Lowest price of today's delivery day. | EUR/kWh |
+| `sensor.european_electricity_prices_maximum_price_today` | Highest price of today's delivery day. | EUR/kWh |
+| `sensor.european_electricity_prices_average_price_today` | Average of today's delivery day, **weighted by interval duration**. | EUR/kWh |
+| `sensor.european_electricity_prices_price_horizon` | The **price horizon**: where known prices run out, that is the end of the uninterrupted run of intervals that starts with the current one. A later interval after a gap does not extend it. Unknown, but still available, while no interval covers the present instant. Its `prices` attribute lists the cached price schedule of today's Berlin delivery day, including past intervals, followed by tomorrow's when known, as `start`, `end` (UTC ISO 8601, start inclusive, end exclusive) and `price` (EUR/kWh) entries sorted by `start`, like the [action](#the-european_electricity_pricesget_prices-action) returns them. Missing intervals are absent, never `0`; the list is empty when nothing is cached. The attribute is **not recorded** in history. Used by the [price chart](#price-chart-with-apexcharts). | timestamp |
+| `binary_sensor.european_electricity_prices_tomorrow_data_available` | On only when a **complete** schedule for tomorrow's delivery day is known. | on/off |
+| `sensor.european_electricity_prices_refresh_status` (diagnostic) | Health of the latest refresh: `ok`, `pending` or `error`. Attribute `error_category` is empty unless there is a failure. | enum |
+| `sensor.european_electricity_prices_last_successful_refresh` (diagnostic) | Time of the latest refresh in which every requested day succeeded. | timestamp |
 
 Availability rules:
 
@@ -153,14 +160,14 @@ Availability rules:
 - Price sensors advance at interval boundaries and at Berlin midnight from the
   cached schedule; this does not contact ENTSO-E.
 
-## The `grid_price.get_prices` action
+## The `european_electricity_prices.get_prices` action
 
 Returns the cached schedule of one delivery day as **response data**. It reads
 only the cache and never contacts ENTSO-E, so it is cheap to call repeatedly.
 
 | Field | Description |
 | --- | --- |
-| `config_entry_id` | The Grid Price entry (pick it in the UI, or see the automation example for a template). |
+| `config_entry_id` | The European Electricity Prices entry (pick it in the UI, or see the automation example for a template). |
 | `day` | `today` or `tomorrow`, as **Berlin** delivery days. |
 
 Because it only returns a response, call it from **Developer tools > Actions**
@@ -200,7 +207,7 @@ intervals:
 ## How prices are interpreted
 
 - **Native intervals.** Prices keep ENTSO-E's own resolution (15, 30 or 60
-  minutes). Grid Price does not assume 24 hourly prices, resample, invent
+  minutes). European Electricity Prices does not assume 24 hourly prices, resample, invent
   missing intervals or clamp values. When this integration's live response
   shape was checked, the current DE-LU data was published in 15-minute
   intervals; do not hard-code a count.
@@ -209,10 +216,10 @@ intervals:
   Assistant uses. Schedule timestamps are UTC. For example, the Berlin delivery
   day `2026-06-01` runs from `2026-05-31T22:00:00+00:00` to
   `2026-06-01T22:00:00+00:00`. On daylight-saving days the day lasts 23 or 25
-  hours and Grid Price does not force 24.
+  hours and European Electricity Prices does not force 24.
 - **Negative prices are real.** They are kept as published and are never
   clamped to zero.
-- **Currency and unit.** ENTSO-E publishes EUR per MWh. Grid Price divides by
+- **Currency and unit.** ENTSO-E publishes EUR per MWh. European Electricity Prices divides by
   1,000 without rounding the stored values, so 100 EUR/MWh is 0.1 EUR/kWh and
   -50 EUR/MWh is -0.05 EUR/kWh. The conversion is the only change made to the
   published numbers.
@@ -225,7 +232,7 @@ intervals:
   interval has not ended) is separate from whether the latest refresh worked.
   A failed refresh does not invalidate prices already known for intervals that
   have not ended, and expired intervals are never carried forward. Read
-  `sensor.grid_price_refresh_status` and `sensor.grid_price_last_successful_refresh` to see how
+  `sensor.european_electricity_prices_refresh_status` and `sensor.european_electricity_prices_last_successful_refresh` to see how
   recent the data is; a cached "tomorrow available" can be hours old if the
   status is `error`.
 
@@ -243,17 +250,17 @@ intervals:
   `Retry-After`. Unusable, conflicting or rejected data is retried hourly.
   Authentication failures stop retries and ask you for a new token.
 - The current and next delivery-day schedules and the last successful refresh
-  time are saved in Home Assistant's storage (`.storage/grid_price.<entry id>`).
+  time are saved in Home Assistant's storage (`.storage/european_electricity_prices.<entry id>`).
   The token and raw responses are not stored there.
 - After a restart, valid cached prices are restored and used immediately, even
-  if ENTSO-E is unreachable. `sensor.grid_price_refresh_status` is `pending` until the
-  first refresh attempt finishes and `sensor.grid_price_last_successful_refresh` keeps the
+  if ENTSO-E is unreachable. `sensor.european_electricity_prices_refresh_status` is `pending` until the
+  first refresh attempt finishes and `sensor.european_electricity_prices_last_successful_refresh` keeps the
   *restored* time; a restart is never shown as a successful refresh. Yesterday's
   cache is never used as a current price.
 - If there is **no** usable cache and the first request fails, setup does not
   invent prices: Home Assistant shows the entry as failing to set up and retries
   (or asks for re-authentication when the token was rejected).
-- An unreadable or corrupt cache is discarded and Grid Price fetches fresh data,
+- An unreadable or corrupt cache is discarded and European Electricity Prices fetches fresh data,
   logging a warning ("Ignoring invalid cached prices; refetching"). If the
   fetch succeeds, `error_category` stays empty. `error_category` shows
   `storage` only while the cache cannot be saved.
@@ -267,16 +274,16 @@ notifies you; it does not switch any device, so replace the notification with
 your own steps.
 
 ```yaml
-alias: Grid Price - cheapest slot tomorrow
+alias: European Electricity Prices - cheapest slot tomorrow
 description: Notify the cheapest interval once tomorrow's prices are complete.
 triggers:
   - trigger: state
-    entity_id: binary_sensor.grid_price_tomorrow_data_available
+    entity_id: binary_sensor.european_electricity_prices_tomorrow_data_available
     to: "on"
 actions:
-  - action: grid_price.get_prices
+  - action: european_electricity_prices.get_prices
     data:
-      config_entry_id: "{{ config_entry_id('sensor.grid_price_current_price') }}"
+      config_entry_id: "{{ config_entry_id('sensor.european_electricity_prices_current_price') }}"
       day: tomorrow
     response_variable: tomorrow
     continue_on_error: true
@@ -318,7 +325,7 @@ actions:
 
 Notes:
 
-- `config_entry_id('sensor.grid_price_current_price')` looks up the entry that owns the
+- `config_entry_id('sensor.european_electricity_prices_current_price')` looks up the entry that owns the
   sensor. Alternatively select the entry in the visual editor and switch to
   YAML to see its ID.
 - `continue_on_error: true` lets the automation reach its own failure handling
@@ -342,20 +349,20 @@ Prerequisites:
 
 - apexcharts-card **v2.x** installed through HACS (tested with v2.5.1). v3
   pre-releases and other charting cards are not supported.
-- The `sensor.grid_price_price_horizon` and `sensor.grid_price_current_price`
+- The `sensor.european_electricity_prices_price_horizon` and `sensor.european_electricity_prices_current_price`
   entities enabled, with the default entity IDs (see [Entities](#entities)).
 
 To add it, edit a dashboard, add a **Manual** card and paste the YAML below.
 It is also available as
 [`examples/apexcharts-price-chart.yaml`](examples/apexcharts-price-chart.yaml).
-If your entity IDs differ, replace `sensor.grid_price_current_price` and
-`sensor.grid_price_price_horizon` in the `entity:` lines.
+If your entity IDs differ, replace `sensor.european_electricity_prices_current_price` and
+`sensor.european_electricity_prices_price_horizon` in the `entity:` lines.
 
 ```yaml
 type: custom:apexcharts-card
 header:
   show: true
-  title: Grid Price
+  title: European Electricity Prices
   show_states: true
   colorize_states: true
 graph_span: 48h
@@ -377,7 +384,7 @@ apex_config:
             to: -0.000001
             color: "#e53935"
 series:
-  - entity: sensor.grid_price_current_price
+  - entity: sensor.european_electricity_prices_current_price
     name: Current price
     type: line
     float_precision: 2
@@ -386,7 +393,7 @@ series:
     show:
       in_chart: false
       legend_value: false
-  - entity: sensor.grid_price_price_horizon
+  - entity: sensor.european_electricity_prices_price_horizon
     name: Price
     type: column
     color: "#03a9f4"
@@ -416,7 +423,7 @@ in red, all in ct/kWh.
 
 ## Long-term statistics
 
-The recorder keeps the 15-minute detail of `sensor.grid_price_current_price`
+The recorder keeps the 15-minute detail of `sensor.european_electricity_prices_current_price`
 only for its purge window (10 days by default). Because that sensor has the state
 class `measurement`, Home Assistant also compiles **long-term statistics**
 for it: the hourly mean, minimum and maximum, which are kept indefinitely. The
@@ -429,31 +436,31 @@ with this sensor, or pick it as the **entity with current price** in the
 
 ## Troubleshooting
 
-`sensor.grid_price_refresh_status` and its `error_category` attribute tell you which of
+`sensor.european_electricity_prices_refresh_status` and its `error_category` attribute tell you which of
 the following applies. Messages never contain your token or raw ENTSO-E
 responses.
 
 | Symptom or `error_category` | Meaning | What to do |
 | --- | --- | --- |
-| Tomorrow sensor off, `status: no_data`, or the action reports nothing cached for tomorrow | Tomorrow is not published yet, or only partly. This is **not** a failure. | Wait. SDAC prices normally appear shortly after 13:00 Berlin time, occasionally later. Grid Price keeps polling. |
+| Tomorrow sensor off, `status: no_data`, or the action reports nothing cached for tomorrow | Tomorrow is not published yet, or only partly. This is **not** a failure. | Wait. SDAC prices normally appear shortly after 13:00 Berlin time, occasionally later. European Electricity Prices keeps polling. |
 | `authentication` | ENTSO-E rejected the token (revoked, wrong, or API access not yet granted). | Complete the re-authentication prompt with a valid token; check your ENTSO-E account. Known prices are still used until their intervals end. |
-| `rate_limit` | ENTSO-E is limiting requests for your token. | Nothing; Grid Price waits for the delay ENTSO-E gives. Stop other tools that share the token. |
+| `rate_limit` | ENTSO-E is limiting requests for your token. | Nothing; European Electricity Prices waits for the delay ENTSO-E gives. Stop other tools that share the token. |
 | `communication` / `server` | ENTSO-E or the network is unreachable or errored. | Nothing; retries back off up to an hour. Cached prices keep working. |
-| `invalid_data` | ENTSO-E returned a document Grid Price cannot interpret safely. | Retried hourly. If it persists, open an issue with the category (not the data). |
+| `invalid_data` | ENTSO-E returned a document European Electricity Prices cannot interpret safely. | Retried hourly. If it persists, open an issue with the category (not the data). |
 | `ambiguous_data` | The response contained conflicting prices for the same interval. They are never merged or averaged, so the affected day is not used. | Retried hourly. Open an issue if it persists. |
 | `request_rejected` | ENTSO-E rejected the request itself. | Retried hourly. Open an issue if it persists. |
 | `storage` | The price cache could not be saved. | Check disk space and Home Assistant's logs. Prices stay available in memory; a restart before it recovers may lose offline coverage. |
 | Setup shows "failed to set up, retrying" | No usable cache and the first request failed. | Fix the cause above (connection, token); Home Assistant retries automatically. |
 | Config-flow error "security token was rejected" | Token invalid, or API access not granted. | Check the token and your ENTSO-E API access. |
-| Price sensors unavailable | No known interval covers now. Prices are never carried forward or zeroed. | Check `sensor.grid_price_refresh_status` and wait for recovery. |
+| Price sensors unavailable | No known interval covers now. Prices are never carried forward or zeroed. | Check `sensor.european_electricity_prices_refresh_status` and wait for recovery. |
 
-Enable debug logging for `custom_components.grid_price` when reporting a
+Enable debug logging for `custom_components.european_electricity_prices` when reporting a
 problem, and review logs before attaching them: the integration does not log the
 token, but you should confirm.
 
 ## Data source, attribution and your responsibilities
 
-Grid Price is designed to follow the ENTSO-E Transparency Platform
+European Electricity Prices is designed to follow the ENTSO-E Transparency Platform
 [Terms of Use](https://transparencyplatform.zendesk.com/hc/en-us/articles/40921911218961-Legal-Terms-and-Conditions).
 By creating an ENTSO-E account and token, you accept those terms yourself.
 
@@ -461,28 +468,28 @@ By creating an ENTSO-E account and token, you accept those terms yourself.
   **ENTSO-E Transparency Platform**
   ([transparency.entsoe.eu](https://transparency.entsoe.eu/)), data item
   [Energy Prices, Article 12.1.D](https://transparencyplatform.zendesk.com/hc/en-us/articles/16647234190100-Energy-Prices-12-1-D)
-  of Regulation (EU) No 543/2013. Every Grid Price entity carries the
+  of Regulation (EU) No 543/2013. Every European Electricity Prices entity carries the
   attribution "Source: ENTSO-E Transparency Platform". If you show or share
   these values elsewhere, name the same source.
-- **Changes made by Grid Price.** Grid Price changes or adds to the published
+- **Changes made by European Electricity Prices.** European Electricity Prices changes or adds to the published
   data only as follows:
   - converts them from EUR/MWh to EUR/kWh (divides by 1000);
   - selects the price for the current and next interval;
   - calculates daily minimum, maximum and duration-weighted average values
     from them, which ENTSO-E does not publish.
 
-  Grid Price never resamples, rounds, clamps or fills in missing intervals, and
+  European Electricity Prices never resamples, rounds, clamps or fills in missing intervals, and
   never merges conflicting data.
-- **Not affiliated, no endorsement.** Grid Price is an independent open-source
+- **Not affiliated, no endorsement.** European Electricity Prices is an independent open-source
   project. It is **not** affiliated with, sponsored by, endorsed by or
   supported by ENTSO-E, its member transmission system operators, the power
   exchanges or other primary owners of the data, or Home Assistant. Their
   names are used only to identify the source of the data. "ENTSO-E" and
   related names and logos belong to their owners. Do not contact ENTSO-E for
-  support with Grid Price; [open an issue](https://github.com/ThomasPiskol/ha-grid-price/issues)
+  support with European Electricity Prices; [open an issue](https://github.com/ThomasPiskol/ha-european-electricity-prices/issues)
   here instead.
 - **No warranty on the data.** ENTSO-E does not check the data for accuracy,
-  completeness or timeliness, and neither does Grid Price. You use the data
+  completeness or timeliness, and neither does European Electricity Prices. You use the data
   at your own risk and under your own responsibility. Do not rely on it for
   billing, trading or safety-relevant decisions.
 - **Data rights and redistribution.** Day-ahead prices are **not** on
@@ -492,7 +499,7 @@ By creating an ENTSO-E account and token, you accept those terms yourself.
   data, and the Terms of Use require their prior agreement for any use that
   could infringe those rights. Do not republish, redistribute or resell the
   data without that agreement. Nothing here is legal advice.
-- **Fair, automated access only through the API.** Grid Price uses only
+- **Fair, automated access only through the API.** European Electricity Prices uses only
   ENTSO-E's machine-to-machine API (`https://web-api.tp.entsoe.eu/api`), never
   the website. It polls sparingly (see
   [Refresh, cache and offline restarts](#refresh-cache-and-offline-restarts))
@@ -510,9 +517,10 @@ By creating an ENTSO-E account and token, you accept those terms yourself.
 - [Epic plan, tickets and integration record](docs/2026-12-06-entsoe-day-ahead-prices/tickets.md)
 - [Approved user stories](docs/2026-12-06-entsoe-day-ahead-prices/user-stories.md)
 - [Upstream research and evidence](docs/2026-12-06-entsoe-day-ahead-prices/research.md)
+- [Price unit research (EUR/kWh vs ct/kWh)](docs/2026-12-13-price-unit-research/research.md)
 - [Glossary](docs/GLOSSARY.md) and [decision records](docs/adr/)
 - [Contributing and development setup](CONTRIBUTING.md)
 
-The Grid Price source code is licensed under the [MIT License](LICENSE). That
+The European Electricity Prices source code is licensed under the [MIT License](LICENSE). That
 licence covers the code only, not the ENTSO-E price data it retrieves; see
 [Data source, attribution and your responsibilities](#data-source-attribution-and-your-responsibilities).

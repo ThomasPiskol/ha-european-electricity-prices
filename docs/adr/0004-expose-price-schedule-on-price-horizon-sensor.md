@@ -3,7 +3,7 @@
 Status: accepted on 2026-12-13.
 
 Dashboard charts such as apexcharts-card read entity attributes in the browser.
-They cannot easily consume the `grid_price.get_prices` action's response, so the
+They cannot easily consume the `european_electricity_prices.get_prices` action's response, so the
 cached price schedule for today and tomorrow is published as a `prices`
 attribute. The attribute uses the action's `{start, end, price}` entries.
 

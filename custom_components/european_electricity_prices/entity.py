@@ -1,4 +1,4 @@
-"""Grid Price entity base."""
+"""European Electricity Prices entity base."""
 
 from __future__ import annotations
 
@@ -11,7 +11,7 @@ from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from homeassistant.util import dt as dt_util
 
 from .const import ATTRIBUTION
-from .coordinator import GridPriceDataUpdateCoordinator
+from .coordinator import ElectricityPricesDataUpdateCoordinator
 from .price_stats import next_change
 
 if TYPE_CHECKING:
@@ -20,15 +20,17 @@ if TYPE_CHECKING:
     from homeassistant.helpers.entity import EntityDescription
 
 
-class GridPriceEntity(CoordinatorEntity[GridPriceDataUpdateCoordinator]):
-    """Grid Price coordinator entity."""
+class ElectricityPricesEntity(
+    CoordinatorEntity[ElectricityPricesDataUpdateCoordinator]
+):
+    """European Electricity Prices coordinator entity."""
 
     _attr_attribution = ATTRIBUTION
     _attr_has_entity_name = True
 
     def __init__(
         self,
-        coordinator: GridPriceDataUpdateCoordinator,
+        coordinator: ElectricityPricesDataUpdateCoordinator,
         entity_description: EntityDescription,
     ) -> None:
         """Initialize."""
@@ -44,7 +46,7 @@ class GridPriceEntity(CoordinatorEntity[GridPriceDataUpdateCoordinator]):
                     coordinator.config_entry.entry_id,
                 ),
             },
-            name="Grid Price",
+            name="European Electricity Prices",
             model="DE-LU day-ahead prices",
             entry_type=DeviceEntryType.SERVICE,
         )
@@ -55,7 +57,7 @@ class GridPriceEntity(CoordinatorEntity[GridPriceDataUpdateCoordinator]):
         return True
 
 
-class GridPriceScheduleEntity(GridPriceEntity):
+class ElectricityPricesScheduleEntity(ElectricityPricesEntity):
     """Entity derived from the cached schedule at the present instant."""
 
     _cancel_timer = None

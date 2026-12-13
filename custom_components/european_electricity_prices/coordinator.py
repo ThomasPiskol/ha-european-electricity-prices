@@ -1,4 +1,4 @@
-"""Grid Price coordinator."""
+"""European Electricity Prices coordinator."""
 
 from __future__ import annotations
 
@@ -33,25 +33,25 @@ if TYPE_CHECKING:
 
     from homeassistant.core import CALLBACK_TYPE, HomeAssistant
 
-    from .data import GridPriceConfigEntry
+    from .data import ElectricityPricesConfigEntry
     from .price_cache import PriceCache
     from .price_client import EntsoePriceClient
 
 
 # https://developers.home-assistant.io/docs/integration_fetching_data#coordinated-single-api-poll-for-data-for-all-entities
-class GridPriceDataUpdateCoordinator(
+class ElectricityPricesDataUpdateCoordinator(
     DataUpdateCoordinator[tuple[PriceSchedule, ...]],
 ):
     """Fetch and share the DE-LU price schedules with offline-first health."""
 
-    config_entry: GridPriceConfigEntry
+    config_entry: ElectricityPricesConfigEntry
 
     def __init__(  # noqa: PLR0913, PLR0917 -- Collaborators are injected for tests.
         self,
         hass: HomeAssistant,
         logger: Logger,
         name: str,
-        config_entry: GridPriceConfigEntry,
+        config_entry: ElectricityPricesConfigEntry,
         client: EntsoePriceClient,
         cache: PriceCache,
         retry: RetryState,

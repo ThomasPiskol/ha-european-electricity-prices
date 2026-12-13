@@ -1,1 +1,1 @@
-"""Tests for Grid Price."""
+"""Tests for European Electricity Prices."""

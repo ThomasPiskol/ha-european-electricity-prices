@@ -13,9 +13,14 @@ from pytest_homeassistant_custom_component.common import (
     async_fire_time_changed,
 )
 
-from custom_components.grid_price.const import CONF_SECURITY_TOKEN, DOMAIN
-from custom_components.grid_price.price_client import EntsoePriceClient
-from custom_components.grid_price.price_models import (
+from custom_components.european_electricity_prices.const import (
+    CONF_SECURITY_TOKEN,
+    DOMAIN,
+)
+from custom_components.european_electricity_prices.price_client import (
+    EntsoePriceClient,
+)
+from custom_components.european_electricity_prices.price_models import (
     DE_LU,
     Auction,
     PriceInterval,
