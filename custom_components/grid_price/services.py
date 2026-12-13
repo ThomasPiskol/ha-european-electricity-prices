@@ -14,6 +14,7 @@ from homeassistant.util import dt as dt_util
 
 from .const import DOMAIN
 from .price_models import DE_LU
+from .price_stats import interval_data
 
 if TYPE_CHECKING:
     from datetime import date
@@ -21,7 +22,7 @@ if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant, ServiceCall
 
     from .data import GridPriceConfigEntry
-    from .price_models import PriceInterval, PriceSchedule
+    from .price_models import PriceSchedule
 
 SERVICE_GET_PRICES = "get_prices"
 ATTR_CONFIG_ENTRY_ID = "config_entry_id"
@@ -69,14 +70,6 @@ def _delivery_date(day: str) -> date:
     return dt_util.utcnow().astimezone(DE_LU.timezone).date() + timedelta(days=offset)
 
 
-def _interval_data(interval: PriceInterval) -> dict[str, Any]:
-    return {
-        "start": dt_util.as_utc(interval.start).isoformat(),
-        "end": dt_util.as_utc(interval.end).isoformat(),
-        "price": float(interval.price),
-    }
-
-
 def _response(schedule: PriceSchedule, entry: GridPriceConfigEntry) -> dict[str, Any]:
     coordinator = entry.runtime_data.coordinator
     last_success = coordinator.last_successful_refresh
@@ -94,7 +87,7 @@ def _response(schedule: PriceSchedule, entry: GridPriceConfigEntry) -> dict[str,
         ),
         "error_category": category.value if category else None,
         "intervals": [
-            _interval_data(interval)
+            interval_data(interval)
             for interval in sorted(schedule.intervals, key=lambda i: i.start)
         ],
     }

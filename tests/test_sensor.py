@@ -278,3 +278,130 @@ def test_without_coverage_entities_still_wake_at_berlin_midnight(
 ) -> None:
     """Tomorrow identity changes at Berlin midnight, also on 25 and 23 hour days."""
     assert next_change((), now) == midnight
+
+
+HORIZON = "sensor.grid_price_price_horizon"
+CURRENT = "sensor.grid_price_current_price"
+
+
+def prices_of(hass: HomeAssistant) -> list[dict[str, Any]]:
+    """Return the price horizon sensor's prices attribute."""
+    state = hass.states.get(HORIZON)
+    assert state is not None
+    return state.attributes["prices"]
+
+
+async def test_price_horizon_lists_both_days_and_ends_with_the_schedule(
+    hass: HomeAssistant,
+    entry: MockConfigEntry,
+    upstream: FakeUpstream,  # noqa: ARG001
+) -> None:
+    """Complete days appear in action vocabulary, past intervals included."""
+    await setup_entry(hass, entry)
+
+    state = hass.states.get(HORIZON)
+    assert state.state == "2026-12-08T23:00:00+00:00"
+    prices = prices_of(hass)
+    assert len(prices) == 48
+    assert prices[0] == {
+        "start": "2026-12-06T23:00:00+00:00",
+        "end": "2026-12-07T00:00:00+00:00",
+        "price": 0.1,
+    }
+    assert prices[-1]["end"] == "2026-12-08T23:00:00+00:00"
+    assert [p["start"] for p in prices] == sorted(p["start"] for p in prices)
+
+
+async def test_price_horizon_stops_at_a_gap_but_lists_later_intervals(
+    hass: HomeAssistant,
+    entry: MockConfigEntry,
+    upstream: FakeUpstream,
+) -> None:
+    """A later interval after a gap does not extend the horizon."""
+    upstream.responses[TODAY] = day_schedule(TODAY, status=ScheduleStatus.PARTIAL)
+    await setup_entry(hass, entry)
+
+    assert hass.states.get(HORIZON).state == "2026-12-07T13:00:00+00:00"
+    assert len(prices_of(hass)) == 14 + 24
+
+
+async def test_price_horizon_is_unknown_but_available_without_current_interval(
+    hass: HomeAssistant,
+    entry: MockConfigEntry,
+    upstream: FakeUpstream,
+    clock: FrozenDateTimeFactory,
+) -> None:
+    """With a gap at the present the state is unknown, the attribute stays."""
+    upstream.responses[TODAY] = day_schedule(TODAY, status=ScheduleStatus.PARTIAL)
+    upstream.responses[TOMORROW] = day_schedule(TOMORROW, status=ScheduleStatus.NO_DATA)
+    clock.move_to(datetime(2026, 12, 7, 14, tzinfo=UTC))
+    await setup_entry(hass, entry)
+
+    state = hass.states.get(HORIZON)
+    assert state.state == "unknown"
+    assert len(state.attributes["prices"]) == 14
+
+
+async def test_price_horizon_without_any_cached_interval(
+    hass: HomeAssistant,
+    entry: MockConfigEntry,
+    upstream: FakeUpstream,
+) -> None:
+    """No_data days contribute nothing; the attribute is an empty list."""
+    upstream.responses[TODAY] = day_schedule(TODAY, status=ScheduleStatus.NO_DATA)
+    upstream.responses[TOMORROW] = day_schedule(TOMORROW, status=ScheduleStatus.NO_DATA)
+    await setup_entry(hass, entry)
+
+    state = hass.states.get(HORIZON)
+    assert state.state == "unknown"
+    assert state.attributes["prices"] == []
+
+
+async def test_price_horizon_rolls_over_at_berlin_midnight_offline(
+    hass: HomeAssistant,
+    entry: MockConfigEntry,
+    upstream: FakeUpstream,
+    clock: FrozenDateTimeFactory,
+) -> None:
+    """Yesterday's intervals leave the attribute at midnight without a fetch."""
+    clock.move_to(datetime(2026, 12, 7, 22, 30, tzinfo=UTC))
+    await setup_entry(hass, entry)
+    assert len(prices_of(hass)) == 48
+
+    upstream.fail_all(EntsoeCommunicationError("offline"))
+    upstream.calls.clear()
+    await advance(hass, clock, timedelta(minutes=30))
+
+    prices = prices_of(hass)
+    assert len(prices) == 24
+    assert prices[0]["start"] == "2026-12-07T23:00:00+00:00"
+    assert hass.states.get(HORIZON).state == "2026-12-08T23:00:00+00:00"
+
+
+async def test_price_horizon_describes_itself_and_keeps_prices_out_of_history(
+    hass: HomeAssistant,
+    entry: MockConfigEntry,
+    upstream: FakeUpstream,  # noqa: ARG001
+) -> None:
+    """The sensor is a plain enabled timestamp and its list is unrecorded."""
+    await setup_entry(hass, entry)
+
+    registered = er.async_get(hass).async_get(HORIZON)
+    state = hass.states.get(HORIZON)
+    assert registered.disabled_by is None
+    assert registered.entity_category is None
+    assert state.attributes["device_class"] == "timestamp"
+    assert "prices" in state.state_info["unrecorded_attributes"]
+
+
+async def test_only_the_current_price_has_long_term_statistics(
+    hass: HomeAssistant,
+    entry: MockConfigEntry,
+    upstream: FakeUpstream,  # noqa: ARG001
+) -> None:
+    """Home Assistant compiles statistics for the current price alone."""
+    await setup_entry(hass, entry)
+
+    assert hass.states.get(CURRENT).attributes["state_class"] == "measurement"
+    for entity_id in (NEXT, MINIMUM, MAXIMUM, AVERAGE, HORIZON):
+        assert "state_class" not in hass.states.get(entity_id).attributes
