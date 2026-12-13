@@ -284,14 +284,26 @@ async def test_complete_market_days_preserve_dst_and_native_resolution(
 
 
 @pytest.mark.parametrize("status", [200, 400])
+@pytest.mark.parametrize(
+    "text",
+    [
+        "No matching data found",
+        # Current ENTSO-E wording names the data item and interval.
+        (
+            "No matching data found for Data item ENERGY_PRICES [12.1.D] "
+            "(10Y1001A1001A82H, 10Y1001A1001A82H) and interval "
+            "2026-12-06T23:00:00Z/2026-12-07T23:00:00Z."
+        ),
+    ],
+)
 async def test_explicit_no_matching_data_is_a_publication_outcome(
-    aiohttp_server: AiohttpServer, status: int
+    aiohttp_server: AiohttpServer, status: int, text: str
 ) -> None:
     """No-data is distinct from malformed requests even with the same code."""
     body = (
         '<Acknowledgement_MarketDocument xmlns="'
         'urn:iec62325.351:tc57wg16:451-1:acknowledgementdocument:7:0">'
-        "<Reason><code>999</code><text>No matching data found</text></Reason>"
+        f"<Reason><code>999</code><text>{text}</text></Reason>"
         "</Acknowledgement_MarketDocument>"
     )
     schedules = await fetch_prices(aiohttp_server, body, status=status)
