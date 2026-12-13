@@ -49,7 +49,9 @@ Separate ct/kWh entities are not added. See
 **Validation** ([energy/validate.py][energy-validate]):
 
 ```python
-ENERGY_PRICE_UNITS = tuple(f"/{unit}" for units in ENERGY_USAGE_UNITS.values() for unit in units)
+ENERGY_PRICE_UNITS = tuple(
+    f"/{unit}" for units in ENERGY_USAGE_UNITS.values() for unit in units
+)
 ...
 if unit is None or not unit.endswith(allowed_units):
     issues.add_issue(hass, unit_error, entity_id, unit)
@@ -61,7 +63,9 @@ if unit is None or not unit.endswith(allowed_units):
 **Cost calculation** ([energy/sensor.py][energy-sensor], ~L688-720):
 
 ```python
-energy_price_unit = energy_price_state.attributes.get(UNIT_OF_MEASUREMENT, "").partition("/")[2]
+energy_price_unit = energy_price_state.attributes.get(
+    UNIT_OF_MEASUREMENT, ""
+).partition("/")[2]
 # For backwards compatibility we don't validate the unit of the price
 # If it is not valid, we assume it's our default price unit.
 ```
