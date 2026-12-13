@@ -797,6 +797,21 @@ async def test_invalid_input_previews_the_validation_error_not_a_price(
     assert message["error"] == {"code": "invalid_user_input", "message": errors}
 
 
+async def test_preview_without_a_name_reports_the_empty_name(
+    hass: HomeAssistant,
+    upstream: FakeUpstream,
+    hass_ws_client: WebSocketGenerator,
+) -> None:
+    """A frontend that omits the untouched name field still gets a field error."""
+    entry = await loaded_entry_with_prices(hass, upstream)
+    result = await open_options_step(hass, entry, "add_surcharge")
+    result = await configure(hass, result, {"kind": "fixed"})
+
+    [message] = await preview(hass, hass_ws_client, result, {"value": 1})
+
+    assert message["error"]["message"] == {"name": "empty_name"}
+
+
 async def test_percentage_out_of_range_is_a_preview_error(
     hass: HomeAssistant,
     upstream: FakeUpstream,

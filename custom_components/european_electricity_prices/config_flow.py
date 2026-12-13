@@ -207,7 +207,7 @@ class ElectricityPricesOptionsFlow(config_entries.OptionsFlowWithReload):
         """Remember which surcharge a form adds or edits, and a pending removal."""
         self._kind = SurchargeKind.FIXED
         self._index: int | None = None
-        self._removal: list[int] = []
+        self._removal_indexes: list[int] = []
 
     def _surcharges(self) -> tuple[Surcharge, ...]:
         """Return the stored surcharges; unusable stored options count as none."""
@@ -396,7 +396,7 @@ class ElectricityPricesOptionsFlow(config_entries.OptionsFlowWithReload):
         """
         options = surcharges_to_options(self._surcharges())
         new = {
-            "name": user_input["name"],
+            "name": user_input.get("name", ""),
             "kind": self._kind.value,
             "value": f"{stored_value(user_input['value']).normalize():f}",
             "absolute": bool(user_input.get("absolute", False)),
@@ -415,7 +415,9 @@ class ElectricityPricesOptionsFlow(config_entries.OptionsFlowWithReload):
         errors: dict[str, str] = {}
         if user_input is not None:
             if user_input["surcharges"]:
-                self._removal = sorted(int(index) for index in user_input["surcharges"])
+                self._removal_indexes = sorted(
+                    int(index) for index in user_input["surcharges"]
+                )
                 return await self.async_step_confirm_remove()
             errors["surcharges"] = "nothing_selected"
         return self.async_show_form(
@@ -440,10 +442,10 @@ class ElectricityPricesOptionsFlow(config_entries.OptionsFlowWithReload):
                 [
                     surcharge
                     for index, surcharge in enumerate(surcharges)
-                    if index not in self._removal
+                    if index not in self._removal_indexes
                 ]
             )
-        names = ", ".join(surcharges[index].name for index in self._removal)
+        names = ", ".join(surcharges[index].name for index in self._removal_indexes)
         return self.async_show_form(
             step_id="confirm_remove",
             data_schema=vol.Schema({}),
@@ -484,8 +486,10 @@ def _surcharge_selector(
     return SelectSelector(
         SelectSelectorConfig(
             options=[
-                SelectOptionDict(value=str(index), label=f"{index + 1}. {s.name}")
-                for index, s in enumerate(surcharges)
+                SelectOptionDict(
+                    value=str(index), label=f"{index + 1}. {surcharge.name}"
+                )
+                for index, surcharge in enumerate(surcharges)
             ],
             multiple=multiple,
             mode=SelectSelectorMode.DROPDOWN,

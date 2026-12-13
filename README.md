@@ -411,7 +411,10 @@ found. It needs apexcharts-card v2.3.0 or later.
 - A **complete** day is treated as final and is not refetched on a timer. A
   restart or a reload fetches again, which is how a rare correction arrives.
   The exception is the reload that follows a change of your surcharges: it
-  recalculates from the cache and makes no request to ENTSO-E.
+  recalculates from the cache and makes no request to ENTSO-E, as long as
+  today's and tomorrow's complete schedules were already verified since Home
+  Assistant started. A day that is missing or was only restored from the cache
+  and not yet verified is requested as usual.
 - Today is polled every 15 minutes until it is complete. Tomorrow is not
   requested before it is normally published, one hour after the auction's gate
   closure (13:00 Berlin for SDAC, 11:15 for EXAA), then every 15 minutes until
