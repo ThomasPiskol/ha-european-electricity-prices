@@ -1,4 +1,4 @@
-"""Grid Price actions."""
+"""European Electricity Prices actions."""
 
 from __future__ import annotations
 
@@ -21,7 +21,7 @@ if TYPE_CHECKING:
 
     from homeassistant.core import HomeAssistant, ServiceCall
 
-    from .data import GridPriceConfigEntry
+    from .data import ElectricityPricesConfigEntry
     from .price_models import PriceSchedule
 
 SERVICE_GET_PRICES = "get_prices"
@@ -48,7 +48,7 @@ def async_setup_services(hass: HomeAssistant) -> None:
     )
 
 
-def _loaded_entry(hass: HomeAssistant, entry_id: str) -> GridPriceConfigEntry:
+def _loaded_entry(hass: HomeAssistant, entry_id: str) -> ElectricityPricesConfigEntry:
     entry = hass.config_entries.async_get_entry(entry_id)
     if entry is None or entry.domain != DOMAIN:
         raise ServiceValidationError(
@@ -70,7 +70,9 @@ def _delivery_date(day: str) -> date:
     return dt_util.utcnow().astimezone(DE_LU.timezone).date() + timedelta(days=offset)
 
 
-def _response(schedule: PriceSchedule, entry: GridPriceConfigEntry) -> dict[str, Any]:
+def _response(
+    schedule: PriceSchedule, entry: ElectricityPricesConfigEntry
+) -> dict[str, Any]:
     coordinator = entry.runtime_data.coordinator
     last_success = coordinator.last_successful_refresh
     category = coordinator.error_category

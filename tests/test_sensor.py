@@ -10,16 +10,21 @@ from freezegun import freeze_time
 from homeassistant.const import STATE_UNAVAILABLE
 from homeassistant.helpers import entity_registry as er
 
-from custom_components.grid_price.const import CONF_AUCTION
-from custom_components.grid_price.price_client import EntsoeCommunicationError
-from custom_components.grid_price.price_models import (
+from custom_components.european_electricity_prices.const import CONF_AUCTION
+from custom_components.european_electricity_prices.price_client import (
+    EntsoeCommunicationError,
+)
+from custom_components.european_electricity_prices.price_models import (
     DE_LU,
     PriceInterval,
     PriceSchedule,
     ScheduleStatus,
 )
-from custom_components.grid_price.price_stats import next_change
-from custom_components.grid_price.sensor import PRICE_DESCRIPTION, GridPriceSensor
+from custom_components.european_electricity_prices.price_stats import next_change
+from custom_components.european_electricity_prices.sensor import (
+    PRICE_DESCRIPTION,
+    ElectricityPricesSensor,
+)
 
 from .conftest import (
     TODAY,
@@ -55,10 +60,12 @@ def test_sensor_switches_at_exact_interval_boundary() -> None:
         ScheduleStatus.COMPLETE,
         (first, next_interval),
     )
-    entry = SimpleNamespace(entry_id="entry", unique_id=DE_LU.eic, domain="grid_price")
+    entry = SimpleNamespace(
+        entry_id="entry", unique_id=DE_LU.eic, domain="european_electricity_prices"
+    )
     coordinator = SimpleNamespace(config_entry=entry, data=(schedule,))
 
-    sensor = GridPriceSensor(coordinator, PRICE_DESCRIPTION)
+    sensor = ElectricityPricesSensor(coordinator, PRICE_DESCRIPTION)
 
     with freeze_time("2026-12-07T00:00:00Z"):
         assert sensor.native_value == 0.20
@@ -82,14 +89,15 @@ async def test_price_sensor_names_its_auction(
     hass.config_entries.async_update_entry(entry, options=options)
     await setup_entry(hass, entry)
 
-    current = hass.states.get("sensor.grid_price_current_price")
+    current = hass.states.get(CURRENT)
     assert current.attributes["auction"] == auction
 
 
-NEXT = "sensor.grid_price_next_price"
-MINIMUM = "sensor.grid_price_minimum_price_today"
-MAXIMUM = "sensor.grid_price_maximum_price_today"
-AVERAGE = "sensor.grid_price_average_price_today"
+CURRENT = "sensor.european_electricity_prices_current_price"
+NEXT = "sensor.european_electricity_prices_next_price"
+MINIMUM = "sensor.european_electricity_prices_minimum_price_today"
+MAXIMUM = "sensor.european_electricity_prices_maximum_price_today"
+AVERAGE = "sensor.european_electricity_prices_average_price_today"
 SCALARS = (NEXT, MINIMUM, MAXIMUM, AVERAGE)
 
 
@@ -206,7 +214,7 @@ async def test_partial_day_has_no_statistics_and_a_gap_has_no_next_price(
     await setup_entry(hass, entry)
 
     # Partial coverage ends at 13:00 UTC; the current interval is its last.
-    assert value(hass, "sensor.grid_price_current_price") == 0.10
+    assert value(hass, CURRENT) == 0.10
     assert value(hass, NEXT) is None
     for entity_id in (MINIMUM, MAXIMUM, AVERAGE):
         assert value(hass, entity_id) is None
@@ -237,7 +245,7 @@ async def test_scalars_roll_over_at_berlin_midnight_offline(
     upstream.fail_all(EntsoeCommunicationError("offline"))
     await advance(hass, clock, timedelta(minutes=30))
 
-    assert value(hass, "sensor.grid_price_current_price") == 0.30
+    assert value(hass, CURRENT) == 0.30
     assert value(hass, NEXT) == 0.40
     assert value(hass, MINIMUM) == 0.30
     assert value(hass, MAXIMUM) == 0.40
@@ -280,8 +288,7 @@ def test_without_coverage_entities_still_wake_at_berlin_midnight(
     assert next_change((), now) == midnight
 
 
-HORIZON = "sensor.grid_price_price_horizon"
-CURRENT = "sensor.grid_price_current_price"
+HORIZON = "sensor.european_electricity_prices_price_horizon"
 
 
 def prices_of(hass: HomeAssistant) -> list[dict[str, Any]]:

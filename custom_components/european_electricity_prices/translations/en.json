@@ -67,7 +67,7 @@
             "fields": {
                 "config_entry_id": {
                     "name": "Entry",
-                    "description": "The Grid Price entry to read."
+                    "description": "The European Electricity Prices entry to read."
                 },
                 "day": {
                     "name": "Day",
@@ -78,10 +78,10 @@
     },
     "exceptions": {
         "entry_not_found": {
-            "message": "The selected entry is not a Grid Price entry."
+            "message": "The selected entry is not a European Electricity Prices entry."
         },
         "entry_not_loaded": {
-            "message": "The selected Grid Price entry is not loaded."
+            "message": "The selected European Electricity Prices entry is not loaded."
         },
         "invalid_day": {
             "message": "The day must be today or tomorrow."

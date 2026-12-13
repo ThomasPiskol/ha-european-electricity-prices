@@ -12,12 +12,15 @@ from homeassistant.config_entries import ConfigEntryState
 from homeassistant.const import STATE_UNAVAILABLE
 from homeassistant.helpers.storage import Store
 
-from custom_components.grid_price.const import CONF_AUCTION
-from custom_components.grid_price.price_client import (
+from custom_components.european_electricity_prices.const import CONF_AUCTION
+from custom_components.european_electricity_prices.price_client import (
     EntsoeCommunicationError,
     EntsoeRateLimitError,
 )
-from custom_components.grid_price.price_models import Auction, ScheduleStatus
+from custom_components.european_electricity_prices.price_models import (
+    Auction,
+    ScheduleStatus,
+)
 
 from .conftest import (
     START,
@@ -35,9 +38,9 @@ if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant
     from pytest_homeassistant_custom_component.common import MockConfigEntry
 
-PRICE = "sensor.grid_price_current_price"
-STATUS = "sensor.grid_price_refresh_status"
-LAST_REFRESH = "sensor.grid_price_last_successful_refresh"
+PRICE = "sensor.european_electricity_prices_current_price"
+STATUS = "sensor.european_electricity_prices_refresh_status"
+LAST_REFRESH = "sensor.european_electricity_prices_last_successful_refresh"
 
 
 def price(hass: HomeAssistant) -> float | None:
@@ -50,7 +53,7 @@ def price(hass: HomeAssistant) -> float | None:
 
 def cache_key(entry: MockConfigEntry) -> str:
     """Return the entry-owned storage key."""
-    return f"grid_price.{entry.entry_id}"
+    return f"european_electricity_prices.{entry.entry_id}"
 
 
 def stored_schedules(
@@ -327,14 +330,15 @@ async def test_removal_deletes_only_its_own_cache(
     clock: FrozenDateTimeFactory,
 ) -> None:
     """Removing the entry deletes its cache and stops refreshing."""
-    hass_storage["grid_price.other"] = {"version": 1, "key": "grid_price.other"}
+    other = "european_electricity_prices.other"
+    hass_storage[other] = {"version": 1, "key": other}
     await setup_entry(hass, entry)
 
     await hass.config_entries.async_remove(entry.entry_id)
     await hass.async_block_till_done()
 
     assert cache_key(entry) not in hass_storage
-    assert "grid_price.other" in hass_storage
+    assert other in hass_storage
     upstream.calls.clear()
     await advance(hass, clock, timedelta(hours=2))
     assert upstream.calls == []

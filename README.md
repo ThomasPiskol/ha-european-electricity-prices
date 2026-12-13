@@ -355,7 +355,7 @@ If your entity IDs differ, replace `sensor.grid_price_current_price` and
 type: custom:apexcharts-card
 header:
   show: true
-  title: Grid Price
+  title: European Electricity Prices
   show_states: true
   colorize_states: true
 graph_span: 48h
@@ -377,7 +377,7 @@ apex_config:
             to: -0.000001
             color: "#e53935"
 series:
-  - entity: sensor.grid_price_current_price
+  - entity: sensor.european_electricity_prices_current_price
     name: Current price
     type: line
     float_precision: 2
@@ -386,7 +386,7 @@ series:
     show:
       in_chart: false
       legend_value: false
-  - entity: sensor.grid_price_price_horizon
+  - entity: sensor.european_electricity_prices_price_horizon
     name: Price
     type: column
     color: "#03a9f4"

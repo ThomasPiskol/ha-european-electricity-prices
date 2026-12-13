@@ -1,6 +1,6 @@
 {
-  "domain": "grid_price",
-  "name": "Grid Price",
+  "domain": "european_electricity_prices",
+  "name": "European Electricity Prices",
   "codeowners": ["@ThomasPiskol"],
   "config_flow": true,
   "documentation": "https://github.com/ThomasPiskol/ha-grid-price",

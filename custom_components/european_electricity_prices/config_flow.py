@@ -1,4 +1,4 @@
-"""Config flow for Grid Price."""
+"""Config flow for European Electricity Prices."""
 
 from __future__ import annotations
 
@@ -88,8 +88,8 @@ async def async_validate(
     return {"base": reason}
 
 
-class GridPriceFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
-    """Configure Grid Price."""
+class ElectricityPricesFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
+    """Configure European Electricity Prices."""
 
     VERSION = 1
 
@@ -176,12 +176,12 @@ class GridPriceFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
     @callback
     def async_get_options_flow(
         _config_entry: config_entries.ConfigEntry,
-    ) -> GridPriceOptionsFlow:
+    ) -> ElectricityPricesOptionsFlow:
         """Allow changing the day-ahead auction."""
-        return GridPriceOptionsFlow()
+        return ElectricityPricesOptionsFlow()
 
 
-class GridPriceOptionsFlow(config_entries.OptionsFlowWithReload):
+class ElectricityPricesOptionsFlow(config_entries.OptionsFlowWithReload):
     """Change the day-ahead auction of an existing entry."""
 
     async def async_step_init(

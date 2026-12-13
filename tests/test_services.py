@@ -11,9 +11,11 @@ import voluptuous as vol
 from homeassistant.exceptions import ServiceValidationError
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
-from custom_components.grid_price.const import DOMAIN
-from custom_components.grid_price.price_client import EntsoeCommunicationError
-from custom_components.grid_price.price_models import ScheduleStatus
+from custom_components.european_electricity_prices.const import DOMAIN
+from custom_components.european_electricity_prices.price_client import (
+    EntsoeCommunicationError,
+)
+from custom_components.european_electricity_prices.price_models import ScheduleStatus
 
 from .conftest import START, TODAY, TOKEN, TOMORROW, day_schedule, setup_entry
 

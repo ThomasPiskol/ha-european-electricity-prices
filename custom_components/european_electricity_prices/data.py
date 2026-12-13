@@ -1,4 +1,4 @@
-"""Runtime types for Grid Price."""
+"""Runtime types for European Electricity Prices."""
 
 from __future__ import annotations
 
@@ -15,19 +15,19 @@ if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant
     from homeassistant.loader import Integration
 
-    from .coordinator import GridPriceDataUpdateCoordinator
+    from .coordinator import ElectricityPricesDataUpdateCoordinator
     from .price_client import EntsoePriceClient
 
 
-type GridPriceConfigEntry = ConfigEntry[GridPriceData]
+type ElectricityPricesConfigEntry = ConfigEntry[ElectricityPricesData]
 
 
 @dataclass
-class GridPriceData:
-    """Shared Grid Price runtime data."""
+class ElectricityPricesData:
+    """Shared European Electricity Prices runtime data."""
 
     client: EntsoePriceClient
-    coordinator: GridPriceDataUpdateCoordinator
+    coordinator: ElectricityPricesDataUpdateCoordinator
     integration: Integration
 
 

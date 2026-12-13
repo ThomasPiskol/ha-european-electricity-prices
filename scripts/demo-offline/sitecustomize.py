@@ -11,7 +11,10 @@ access.
 import os
 import socket
 
-FLAG = os.environ.get("GP_DEMO_OFFLINE_FLAG", "/tmp/grid-price-demo/offline")  # noqa: S108
+FLAG = os.environ.get(
+    "EEP_DEMO_OFFLINE_FLAG",
+    "/tmp/european-electricity-prices-demo/offline",  # noqa: S108
+)
 _real_connect = socket.socket.connect
 
 

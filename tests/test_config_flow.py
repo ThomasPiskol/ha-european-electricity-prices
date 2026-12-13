@@ -1,4 +1,4 @@
-"""Verify Grid Price configuration through the Home Assistant flow seam."""
+"""Verify European Electricity Prices configuration through the flow seam."""
 
 import asyncio
 from datetime import UTC, datetime, timedelta
@@ -15,17 +15,17 @@ if TYPE_CHECKING:
     from freezegun.api import FrozenDateTimeFactory
     from homeassistant.core import HomeAssistant
 
-from custom_components.grid_price.const import (
+from custom_components.european_electricity_prices.const import (
     CONF_AUCTION,
     CONF_SECURITY_TOKEN,
     DOMAIN,
 )
-from custom_components.grid_price.price_client import (
+from custom_components.european_electricity_prices.price_client import (
     EntsoeAuthenticationError,
     EntsoeRateLimitError,
     EntsoeServerError,
 )
-from custom_components.grid_price.price_models import (
+from custom_components.european_electricity_prices.price_models import (
     DE_LU,
     Auction,
     PriceSchedule,
@@ -33,6 +33,10 @@ from custom_components.grid_price.price_models import (
 )
 
 from .conftest import TODAY, TOMORROW, FakeUpstream, advance, day_schedule, setup_entry
+
+PACKAGE = "custom_components.european_electricity_prices"
+FETCH = f"{PACKAGE}.config_flow.async_fetch_delivery_days"
+SETUP_ENTRY = f"{PACKAGE}.async_setup_entry"
 
 pytestmark = pytest.mark.usefixtures("enable_custom_integrations")
 
@@ -49,7 +53,7 @@ async def test_server_error_keeps_token_form_open(
         context["entry_id"] = entry.entry_id
     result = await hass.config_entries.flow.async_init(DOMAIN, context=context)
     with patch(
-        "custom_components.grid_price.config_flow.async_fetch_delivery_days",
+        FETCH,
         side_effect=EntsoeServerError("unavailable"),
     ):
         result = await hass.config_entries.flow.async_configure(
@@ -90,14 +94,16 @@ async def test_setup_reuses_the_prices_the_flow_verified(
 
     assert result["type"] is FlowResultType.CREATE_ENTRY
     assert sorted(upstream.calls) == [TODAY, TOMORROW]
-    assert hass.states.get("sensor.grid_price_refresh_status").state == "ok"
-    assert hass.states.get("sensor.grid_price_current_price").state != "unavailable"
+    status = hass.states.get("sensor.european_electricity_prices_refresh_status")
+    assert status.state == "ok"
+    price = hass.states.get("sensor.european_electricity_prices_current_price")
+    assert price.state != "unavailable"
     entry_id = result["result"].entry_id
     device = dr.async_get(hass).async_get_device_by_identifier(
         (DOMAIN, entry_id), entry_id
     )
     assert device is not None
-    assert device.name == "Grid Price"
+    assert device.name == "European Electricity Prices"
 
 
 async def test_valid_no_data_creates_one_de_lu_entry(hass: HomeAssistant) -> None:
@@ -120,14 +126,8 @@ async def test_valid_no_data_creates_one_de_lu_entry(hass: HomeAssistant) -> Non
     )
 
     with (
-        patch(
-            "custom_components.grid_price.config_flow.async_fetch_delivery_days",
-            return_value=(schedule,),
-        ),
-        patch(
-            "custom_components.grid_price.async_setup_entry",
-            return_value=True,
-        ),
+        patch(FETCH, return_value=(schedule,)),
+        patch(SETUP_ENTRY, return_value=True),
     ):
         result = await hass.config_entries.flow.async_configure(
             result["flow_id"],
@@ -149,11 +149,8 @@ async def test_setup_validates_and_stores_the_selected_auction(
     )
     fetch = AsyncMock(return_value=())
     with (
-        patch(
-            "custom_components.grid_price.config_flow.async_fetch_delivery_days",
-            fetch,
-        ),
-        patch("custom_components.grid_price.async_setup_entry", return_value=True),
+        patch(FETCH, fetch),
+        patch(SETUP_ENTRY, return_value=True),
     ):
         result = await hass.config_entries.flow.async_configure(
             result["flow_id"],
@@ -184,11 +181,8 @@ async def test_options_change_auction_only_after_validation(
         ]
     )
     with (
-        patch(
-            "custom_components.grid_price.config_flow.async_fetch_delivery_days",
-            fetch,
-        ),
-        patch("custom_components.grid_price.async_setup_entry", return_value=True),
+        patch(FETCH, fetch),
+        patch(SETUP_ENTRY, return_value=True),
     ):
         result = await hass.config_entries.options.async_init(entry.entry_id)
         result = await hass.config_entries.options.async_configure(
@@ -229,9 +223,7 @@ async def test_options_wait_for_active_refresh(
     flow = await options.async_init(entry.entry_id)
     with (
         patch.object(upstream, "fetch_day", side_effect=slow_request),
-        patch(
-            "custom_components.grid_price.config_flow.async_fetch_delivery_days"
-        ) as fetch,
+        patch(FETCH) as fetch,
     ):
         refresh = hass.async_create_task(entry.runtime_data.coordinator.async_refresh())
         await asyncio.wait_for(started.wait(), timeout=5)
@@ -261,7 +253,7 @@ async def test_options_and_refresh_share_retry_after(
     flow = await options.async_init(entry.entry_id)
     selection = {CONF_AUCTION: "exaa"}
     with patch(
-        "custom_components.grid_price.config_flow.async_fetch_delivery_days",
+        FETCH,
         side_effect=[EntsoeRateLimitError(1200), ()],
     ) as fetch:
         await advance(hass, clock, timedelta(minutes=19))
