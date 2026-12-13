@@ -80,24 +80,27 @@ the old identity. The glossary needs no exclusion: its _Avoid_ entries use
 
 | Ticket | Verified commit | Checks |
 | --- | --- | --- |
-| T-01 | `99aa7c2` | `pytest -q` 155 passed; `ruff check` and `ruff format --check` clean; leftover-name check on owned paths shows only the manifest repository URLs owned by T-03. Tests later reworked by the maintainer in `386cf12` and restored to literal strings in `12ae789` (157 tests). [Report](reports/T-01.md) |
-| T-02 | `647275c` | Pillow: RGBA PNGs, 256×256 and 512×512, transparent corners, no fringe; `pytest -q` 155 passed; `ruff check` and `ruff format --check` clean. Maintainer selected proposal C. [Report](reports/T-02.md) |
-| T-03 | `e554f3d` | `gh repo view`: renamed, PRIVATE; `git fetch` succeeds from the new origin; leftover-name check prints nothing; `pytest -q` 155 passed; `ruff check` and `ruff format --check` clean. [Report](reports/T-03.md) |
-| Sensor fix | `7583e9b` | Not a planned ticket: drops the invalid `monetary` device class; new class-validation test; 156 tests. Approved by the maintainer. |
-| T-04 | `688a8cd` | No old-domain state, directory or log warning; live setup with the real token created the entry, and current price, price horizon and `get_prices` (96 intervals) returned data. [Report](reports/T-04.md) |
-| T-05 | `fc30aad` | Code and tests verified at `fc30aad` (157 tests; ruff clean; leftover-name check prints nothing); later commits change documents only. Demo browser steps (icon in the UI, card rendering) awaiting operator verification. [Code review](code-review.md), [demo](demo.md) |
+| T-01 | `99aa7c2` | `pytest -q` 155 passed; `ruff check` and `ruff format --check` clean; leftover-name check on owned paths shows only the manifest repository URLs owned by T-03. Tests later reworked by the maintainer in `386cf12` and restored to literal strings in `723aee4` (157 tests). [Report](reports/T-01.md) |
+| T-02 | `128aae7` | Pillow: RGBA PNGs, 256×256 and 512×512, transparent corners, no fringe; `pytest -q` 155 passed; `ruff check` and `ruff format --check` clean. Maintainer selected proposal C. [Report](reports/T-02.md) |
+| T-03 | `18bed3f` | `gh repo view`: renamed, PRIVATE; `git fetch` succeeds from the new origin; leftover-name check prints nothing; `pytest -q` 155 passed; `ruff check` and `ruff format --check` clean. [Report](reports/T-03.md) |
+| Sensor fix | `063c4d0` | Not a planned ticket: drops the invalid `monetary` device class; new class-validation test; 156 tests. Approved by the maintainer. |
+| T-04 | `20574fc` | No old-domain state, directory or log warning; live setup with the real token created the entry, and current price, price horizon and `get_prices` (96 intervals) returned data. [Report](reports/T-04.md) |
+| T-05 | `9e9c565` | Code and tests verified at `9e9c565` (157 tests; ruff clean; leftover-name check prints nothing); later commits change documents only. Demo browser steps (icon in the UI, card rendering) awaiting operator verification. [Code review](code-review.md), [demo](demo.md) |
 
 ## Approval record
 
 - 2026-12-13: stories approved as a whole set (`60d647c`).
 - 2026-12-13: ticket and verification plan (this file and T-01 to T-05)
   approved as a whole set; implementation not yet authorized to start.
-- 2026-12-13: the maintainer asked for `7583e9b` (drop the `monetary` device
+- 2026-12-13: the maintainer asked for `063c4d0` (drop the `monetary` device
   class from the price sensors, which Home Assistant rejects together with
   state class `measurement`). It changes a sensor attribute although the
   stories rule out behavior changes; accepted as a defect fix outside the
   ticket plan.
 - 2026-12-13: the maintainer decided that the config entry is titled
-  `European Electricity Prices` (US-01.1), fixed in `fc30aad`.
+  `European Electricity Prices` (US-01.1), fixed in `9e9c565`.
+- 2026-12-13: the unpushed T-02 commit message was reworded from `🎨 feat` to
+  `✨ feat` to match the documented gitmoji mapping; the rebase renamed the
+  commits after it, and the SHAs in this plan and the reports were updated.
 - 2026-12-13: the starting commit in this plan and the stories was corrected
   from `8dba42d5` (does not resolve) to `8dba42d`.

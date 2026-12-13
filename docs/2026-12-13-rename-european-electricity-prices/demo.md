@@ -130,7 +130,7 @@ rm -rf "$DEMO"
 
 ## Recorded run
 
-Tested revision `fc30aad` (code and tests; later commits only change documents),
+Tested revision `9e9c565` (code and tests; later commits only change documents),
 2026-12-13, by the main agent in the devcontainer with the real token (never
 printed).
 
