@@ -47,8 +47,9 @@ PRICE_DESCRIPTION = SensorEntityDescription(
     name="Current price",
     icon="mdi:currency-eur",
     native_unit_of_measurement=f"{DE_LU.currency}/kWh",
-    device_class=SensorDeviceClass.MONETARY,
 )
+# Not a monetary device class: Home Assistant allows that only with the "total"
+# state class and a plain currency unit, which cannot express a price per kWh.
 # Only the current price feeds long-term statistics.
 CURRENT_PRICE_DESCRIPTION = replace(
     PRICE_DESCRIPTION, state_class=SensorStateClass.MEASUREMENT

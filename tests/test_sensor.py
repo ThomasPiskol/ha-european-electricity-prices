@@ -410,3 +410,17 @@ async def test_only_the_current_price_has_long_term_statistics(
     assert hass.states.get(CURRENT).attributes["state_class"] == "measurement"
     for entity_id in (NEXT, MINIMUM, MAXIMUM, AVERAGE, HORIZON):
         assert "state_class" not in hass.states.get(entity_id).attributes
+
+
+async def test_price_sensors_pass_home_assistants_class_validation(
+    hass: HomeAssistant,
+    entry: MockConfigEntry,
+    upstream: FakeUpstream,  # noqa: ARG001
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """The price sensors combine device class, state class and unit validly."""
+    await setup_entry(hass, entry)
+
+    assert "impossible considering device class" not in caplog.text
+    assert "is not a valid unit" not in caplog.text
+    assert hass.states.get(CURRENT).attributes["unit_of_measurement"] == "EUR/kWh"
