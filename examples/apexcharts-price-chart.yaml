@@ -4,6 +4,7 @@ header:
   title: European Electricity Prices
   show_states: true
   colorize_states: true
+stacked: true
 graph_span: 48h
 span:
   start: day
@@ -13,7 +14,7 @@ now:
   label: Now
 apex_config:
   legend:
-    show: false
+    show: true
   plotOptions:
     bar:
       columnWidth: 100%
@@ -33,9 +34,31 @@ series:
       in_chart: false
       legend_value: false
   - entity: sensor.european_electricity_prices_price_horizon
-    name: Price
+    name: Day-ahead price
     type: column
     color: "#03a9f4"
+    float_precision: 2
+    unit: ct/kWh
+    show:
+      in_header: false
+      legend_value: false
+    data_generator: return (entity.attributes.prices || []).map((p) => [new Date(p.start).getTime(), p.day_ahead_price * 100]);
+  - entity: sensor.european_electricity_prices_price_horizon
+    name: All surcharges
+    type: column
+    color: "#ffb74d"
+    float_precision: 2
+    unit: ct/kWh
+    show:
+      in_header: false
+      legend_value: false
+    data_generator: return (entity.attributes.prices || []).map((p) => [new Date(p.start).getTime(), (p.price - p.day_ahead_price) * 100]);
+  - entity: sensor.european_electricity_prices_price_horizon
+    name: Dynamic tariff
+    type: line
+    curve: stepline
+    stroke_width: 2
+    color: "#212121"
     float_precision: 2
     unit: ct/kWh
     show:

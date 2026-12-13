@@ -341,14 +341,16 @@ Notes:
 ## Price chart with ApexCharts
 
 The [apexcharts-card](https://github.com/RomRider/apexcharts-card) draws a
-column chart of today's and tomorrow's price schedule from the `prices`
-attribute of the price horizon sensor. It shows the cached schedule, not a
-forecast.
+stacked column chart of today's and tomorrow's price schedule from the `prices`
+attribute of the price horizon sensor: the day-ahead price and all surcharges
+are stacked, and the dynamic tariff is drawn as a line on top. It shows the
+cached schedule, not a forecast.
 
 Prerequisites:
 
-- apexcharts-card **v2.x** installed through HACS (tested with v2.5.1). v3
-  pre-releases and other charting cards are not supported.
+- apexcharts-card **v2.3.0 or later** installed through HACS (rendered with
+  v3.0.0). Earlier versions stack line series incorrectly. Other charting cards
+  are not supported.
 - The `sensor.european_electricity_prices_price_horizon` and `sensor.european_electricity_prices_current_price`
   entities enabled, with the default entity IDs (see [Entities](#entities)).
 
@@ -365,6 +367,7 @@ header:
   title: European Electricity Prices
   show_states: true
   colorize_states: true
+stacked: true
 graph_span: 48h
 span:
   start: day
@@ -374,7 +377,7 @@ now:
   label: Now
 apex_config:
   legend:
-    show: false
+    show: true
   plotOptions:
     bar:
       columnWidth: 100%
@@ -394,9 +397,31 @@ series:
       in_chart: false
       legend_value: false
   - entity: sensor.european_electricity_prices_price_horizon
-    name: Price
+    name: Day-ahead price
     type: column
     color: "#03a9f4"
+    float_precision: 2
+    unit: ct/kWh
+    show:
+      in_header: false
+      legend_value: false
+    data_generator: return (entity.attributes.prices || []).map((p) => [new Date(p.start).getTime(), p.day_ahead_price * 100]);
+  - entity: sensor.european_electricity_prices_price_horizon
+    name: All surcharges
+    type: column
+    color: "#ffb74d"
+    float_precision: 2
+    unit: ct/kWh
+    show:
+      in_header: false
+      legend_value: false
+    data_generator: return (entity.attributes.prices || []).map((p) => [new Date(p.start).getTime(), (p.price - p.day_ahead_price) * 100]);
+  - entity: sensor.european_electricity_prices_price_horizon
+    name: Dynamic tariff
+    type: line
+    curve: stepline
+    stroke_width: 2
+    color: "#212121"
     float_precision: 2
     unit: ct/kWh
     show:
@@ -406,13 +431,45 @@ series:
 ```
 
 The chart starts at the beginning of today and spans 48 hours, marks the
-current time, shows the current price in the header, and draws negative prices
-in red, all in ct/kWh.
+current time, shows the current price (the dynamic tariff) in the header, and
+draws negative day-ahead prices in red, all in ct/kWh. The blue columns are the
+day-ahead prices, the orange columns the sum of all surcharges, and the black
+line the dynamic tariff, which is the top of the stack. With no surcharges the
+orange columns are zero and the line follows the blue columns.
+
+- **One column per surcharge.** To show each surcharge on its own, replace the
+  "All surcharges" series by one column series per surcharge, in the order they
+  are applied. Each reads its amount by name from the `surcharges` mapping of
+  the record:
+
+  ```js
+  p.surcharges["Name"] * 100
+  ```
+
+  The complete `data_generator` of such a series is
+  `return (entity.attributes.prices || []).map((p) => [new Date(p.start).getTime(), (p.surcharges["Name"] ?? 0) * 100]);`.
+  Use the surcharge's name exactly as you entered it, and escape quotes and
+  backslashes in it for JavaScript.
+- **Negative amounts.** A negative day-ahead price and a surcharge below zero
+  are drawn below the axis in red, and everything positive is stacked above
+  it, so the line is the net of the two.
+- **Axis height.** apexcharts-card sizes the Y axis for the sum of all three
+  series, which counts the dynamic tariff line on top of the columns it
+  already equals. The chart therefore has headroom above the line. On
+  apexcharts-card v3 you can tighten it by adding this to the card, and
+  `yaxis_id: price` to every series:
+
+  ```yaml
+  yaxis:
+    - id: price
+      decimals: 0
+      max: "[[[ return value / 2; ]]]"
+  ```
 
 - **EUR/kWh instead of ct/kWh.** The chart shows ct/kWh because the `prices`
   attribute and the sensors are in EUR/kWh and the card multiplies by 100. To
-  show EUR/kWh, remove `* 100` in the `data_generator`, delete the first
-  series' `transform:` line, set `unit: EUR/kWh` on both series and use
+  show EUR/kWh, remove `* 100` in each `data_generator`, delete the first
+  series' `transform:` line, set `unit: EUR/kWh` on all series and use
   `float_precision: 3`.
 - **Time zones.** The chart's day boundaries follow your **browser's** time
   zone, while delivery days are Berlin days. In another time zone the chart
