@@ -32,9 +32,88 @@
     "options": {
         "step": {
             "init": {
+                "description": "Choose what to change. Surcharges turn the day-ahead price into your dynamic tariff.",
+                "menu_options": {
+                    "auction": "Auction",
+                    "add_surcharge": "Add surcharge",
+                    "edit_surcharge": "Edit surcharge",
+                    "remove_surcharge": "Remove surcharge",
+                    "reorder_surcharges": "Reorder surcharges"
+                }
+            },
+            "auction": {
                 "description": "Select the day-ahead auction whose prices are shown. **Submitting makes a live request to ENTSO-E to check the choice. It takes around 20 seconds; please wait until it finishes.**",
                 "data": {
                     "auction": "Day-ahead auction"
+                }
+            },
+            "add_surcharge": {
+                "description": "Choose the kind of surcharge to add. It is applied after the existing surcharges.",
+                "data": {
+                    "kind": "Kind"
+                },
+                "data_description": {
+                    "kind": "A fixed amount adds ct/kWh. A percentage of the day-ahead price adds a share of the wholesale price. A percentage of the subtotal adds a share of the price so far, for example VAT."
+                }
+            },
+            "surcharge_fixed": {
+                "description": "A fixed amount in ct/kWh. It may be negative. It is added to the price so far.",
+                "data": {
+                    "name": "Name",
+                    "value": "Amount"
+                },
+                "data_description": {
+                    "name": "Shown in the price breakdown. Names must differ, ignoring case.",
+                    "value": "In ct/kWh. Decimals such as 2.05 are allowed."
+                }
+            },
+            "surcharge_percent_of_day_ahead": {
+                "description": "A percentage of the day-ahead price, added to the price so far. A negative day-ahead price gives a negative amount unless the absolute price is used.",
+                "data": {
+                    "name": "Name",
+                    "value": "Percentage",
+                    "absolute": "Use the absolute day-ahead price"
+                },
+                "data_description": {
+                    "name": "Shown in the price breakdown. Names must differ, ignoring case.",
+                    "value": "In %. Decimals are allowed, from -100 to 1000.",
+                    "absolute": "Apply the percentage to the day-ahead price without its sign, so a negative price adds a positive amount."
+                }
+            },
+            "surcharge_percent_of_subtotal": {
+                "description": "A percentage of the price so far, including all surcharges above it in the order. Use this for VAT, and place it last.",
+                "data": {
+                    "name": "Name",
+                    "value": "Percentage"
+                },
+                "data_description": {
+                    "name": "Shown in the price breakdown. Names must differ, ignoring case.",
+                    "value": "In %. Decimals are allowed, from -100 to 1000."
+                }
+            },
+            "edit_surcharge": {
+                "description": "Choose the surcharge to edit. Its kind cannot be changed; remove it and add a new one for that.",
+                "data": {
+                    "surcharge": "Surcharge"
+                }
+            },
+            "remove_surcharge": {
+                "description": "Choose the surcharges to remove.",
+                "data": {
+                    "surcharges": "Surcharges"
+                }
+            },
+            "confirm_remove": {
+                "description": "Remove these surcharges: {names}? Submit to confirm, or close this dialog to keep them."
+            },
+            "reorder_surcharges": {
+                "description": "Surcharges apply in order, each one to the price so far. Choose a surcharge and its new position.",
+                "data": {
+                    "surcharge": "Surcharge",
+                    "position": "Position"
+                },
+                "data_description": {
+                    "position": "1 is applied first."
                 }
             }
         },
@@ -43,7 +122,16 @@
             "connection": "ENTSO-E is temporarily unavailable. Please try again later.",
             "rate_limit": "ENTSO-E is temporarily rate limiting requests.",
             "invalid_data": "ENTSO-E returned unusable price data.",
-            "unknown": "ENTSO-E rejected the price request."
+            "unknown": "ENTSO-E rejected the price request.",
+            "empty_name": "Enter a name.",
+            "duplicate_name": "Another surcharge already has this name.",
+            "invalid_value": "Enter a finite number.",
+            "percentage_out_of_range": "A percentage must be between -100 % and 1000 %.",
+            "nothing_selected": "Select at least one surcharge.",
+            "invalid_surcharges": "The stored surcharges are invalid."
+        },
+        "abort": {
+            "too_many_surcharges": "There are already 20 surcharges, the maximum. Remove one before adding another."
         }
     },
     "selector": {
@@ -57,6 +145,13 @@
             "options": {
                 "today": "Today",
                 "tomorrow": "Tomorrow"
+            }
+        },
+        "surcharge_kind": {
+            "options": {
+                "fixed": "Fixed amount (ct/kWh)",
+                "percent_of_day_ahead": "Percentage of the day-ahead price",
+                "percent_of_subtotal": "Percentage of the subtotal (for example VAT)"
             }
         }
     },

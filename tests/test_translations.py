@@ -121,3 +121,20 @@ def test_price_breakdown_attributes_have_translated_names(language: str) -> None
 
     for attribute in ("auction", "day_ahead_price", "surcharges"):
         assert strings[f"{prefix}.{attribute}.name"].strip()
+
+
+@pytest.mark.parametrize("language", ["en", "de"])
+def test_every_surcharge_form_error_has_a_translated_message(language: str) -> None:
+    """Each validation outcome the options flow can show is worded."""
+    strings = _strings(TRANSLATIONS / f"{language}.json")
+
+    for key in (
+        "empty_name",
+        "duplicate_name",
+        "invalid_value",
+        "percentage_out_of_range",
+        "nothing_selected",
+        "invalid_surcharges",
+    ):
+        assert strings[f"options.error.{key}"].strip()
+    assert strings["options.abort.too_many_surcharges"].strip()

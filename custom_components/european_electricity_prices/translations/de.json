@@ -32,9 +32,88 @@
     "options": {
         "step": {
             "init": {
+                "description": "Wähle, was du ändern möchtest. Aufschläge machen aus dem Day-Ahead-Preis deinen dynamischen Tarif.",
+                "menu_options": {
+                    "auction": "Auktion",
+                    "add_surcharge": "Aufschlag hinzufügen",
+                    "edit_surcharge": "Aufschlag bearbeiten",
+                    "remove_surcharge": "Aufschlag entfernen",
+                    "reorder_surcharges": "Aufschläge neu anordnen"
+                }
+            },
+            "auction": {
                 "description": "Wähle die Day-Ahead-Auktion, deren Preise angezeigt werden. **Beim Absenden wird live bei ENTSO-E geprüft, ob die Auswahl gültig ist. Das dauert etwa 20 Sekunden; bitte warte, bis die Prüfung abgeschlossen ist.**",
                 "data": {
                     "auction": "Day-Ahead-Auktion"
+                }
+            },
+            "add_surcharge": {
+                "description": "Wähle die Art des Aufschlags, der hinzugefügt werden soll. Er wird nach den vorhandenen Aufschlägen angewendet.",
+                "data": {
+                    "kind": "Art"
+                },
+                "data_description": {
+                    "kind": "Ein fester Betrag addiert ct/kWh. Ein Prozentsatz des Day-Ahead-Preises addiert einen Anteil des Börsenpreises. Ein Prozentsatz der Zwischensumme addiert einen Anteil des bisherigen Preises, zum Beispiel die Umsatzsteuer."
+                }
+            },
+            "surcharge_fixed": {
+                "description": "Ein fester Betrag in ct/kWh. Er darf negativ sein. Er wird zum bisherigen Preis addiert.",
+                "data": {
+                    "name": "Name",
+                    "value": "Betrag"
+                },
+                "data_description": {
+                    "name": "Wird in der Preisaufschlüsselung angezeigt. Namen müssen sich unterscheiden, ohne Beachtung der Groß- und Kleinschreibung.",
+                    "value": "In ct/kWh. Dezimalzahlen wie 2,05 sind erlaubt."
+                }
+            },
+            "surcharge_percent_of_day_ahead": {
+                "description": "Ein Prozentsatz des Day-Ahead-Preises, addiert zum bisherigen Preis. Ein negativer Day-Ahead-Preis ergibt einen negativen Betrag, außer du verwendest den Absolutwert.",
+                "data": {
+                    "name": "Name",
+                    "value": "Prozentsatz",
+                    "absolute": "Absoluten Day-Ahead-Preis verwenden"
+                },
+                "data_description": {
+                    "name": "Wird in der Preisaufschlüsselung angezeigt. Namen müssen sich unterscheiden, ohne Beachtung der Groß- und Kleinschreibung.",
+                    "value": "In %. Dezimalzahlen sind erlaubt, von -100 bis 1000.",
+                    "absolute": "Wendet den Prozentsatz auf den Day-Ahead-Preis ohne Vorzeichen an, sodass ein negativer Preis einen positiven Betrag ergibt."
+                }
+            },
+            "surcharge_percent_of_subtotal": {
+                "description": "Ein Prozentsatz des bisherigen Preises, einschließlich aller Aufschläge davor. Verwende das für die Umsatzsteuer und setze sie ans Ende.",
+                "data": {
+                    "name": "Name",
+                    "value": "Prozentsatz"
+                },
+                "data_description": {
+                    "name": "Wird in der Preisaufschlüsselung angezeigt. Namen müssen sich unterscheiden, ohne Beachtung der Groß- und Kleinschreibung.",
+                    "value": "In %. Dezimalzahlen sind erlaubt, von -100 bis 1000."
+                }
+            },
+            "edit_surcharge": {
+                "description": "Wähle den Aufschlag, der bearbeitet werden soll. Seine Art lässt sich nicht ändern; entferne ihn dafür und lege einen neuen an.",
+                "data": {
+                    "surcharge": "Aufschlag"
+                }
+            },
+            "remove_surcharge": {
+                "description": "Wähle die Aufschläge, die entfernt werden sollen.",
+                "data": {
+                    "surcharges": "Aufschläge"
+                }
+            },
+            "confirm_remove": {
+                "description": "Diese Aufschläge entfernen: {names}? Sende das Formular zum Bestätigen ab oder schließe den Dialog, um sie zu behalten."
+            },
+            "reorder_surcharges": {
+                "description": "Aufschläge werden der Reihe nach angewendet, jeder auf den bisherigen Preis. Wähle einen Aufschlag und seine neue Position.",
+                "data": {
+                    "surcharge": "Aufschlag",
+                    "position": "Position"
+                },
+                "data_description": {
+                    "position": "1 wird zuerst angewendet."
                 }
             }
         },
@@ -43,7 +122,16 @@
             "connection": "ENTSO-E ist vorübergehend nicht erreichbar. Bitte versuche es später erneut.",
             "rate_limit": "ENTSO-E begrenzt vorübergehend die Anzahl der Anfragen.",
             "invalid_data": "ENTSO-E hat unbrauchbare Preisdaten geliefert.",
-            "unknown": "ENTSO-E hat die Preisanfrage abgelehnt."
+            "unknown": "ENTSO-E hat die Preisanfrage abgelehnt.",
+            "empty_name": "Gib einen Namen ein.",
+            "duplicate_name": "Ein anderer Aufschlag hat bereits diesen Namen.",
+            "invalid_value": "Gib eine endliche Zahl ein.",
+            "percentage_out_of_range": "Ein Prozentsatz muss zwischen -100 % und 1000 % liegen.",
+            "nothing_selected": "Wähle mindestens einen Aufschlag aus.",
+            "invalid_surcharges": "Die gespeicherten Aufschläge sind ungültig."
+        },
+        "abort": {
+            "too_many_surcharges": "Es gibt bereits 20 Aufschläge, das Maximum. Entferne einen, bevor du einen weiteren hinzufügst."
         }
     },
     "selector": {
@@ -57,6 +145,13 @@
             "options": {
                 "today": "Heute",
                 "tomorrow": "Morgen"
+            }
+        },
+        "surcharge_kind": {
+            "options": {
+                "fixed": "Fester Betrag (ct/kWh)",
+                "percent_of_day_ahead": "Prozentsatz des Day-Ahead-Preises",
+                "percent_of_subtotal": "Prozentsatz der Zwischensumme (zum Beispiel Umsatzsteuer)"
             }
         }
     },
