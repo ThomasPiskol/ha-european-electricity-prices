@@ -4,7 +4,7 @@ Status: open
 Epic: `dynamic-tariff`; plan, dependency graph and integration record in [tickets.md](../tickets.md).
 
 **Stories:** US-08.
-**Prerequisites:** T-03, T-04, T-05, T-07, T-08.
+**Prerequisites:** T-03, T-04, T-05, T-07, T-08, T-10.
 **Outcome:** The README explains surcharges and the dynamic tariff, and
 describes every changed entity, attribute and action accurately.
 **Kind:** documentation.
@@ -29,6 +29,9 @@ describes every changed entity, attribute and action accurately.
 5. The Energy dashboard guidance says the current price sensor includes the
    surcharges.
 6. The README links ADR 0007.
+7. The README says that entity IDs follow the system language when the
+   entities are first created, shows the English entity IDs and links
+   ADR 0008.
 
 ## Verification
 

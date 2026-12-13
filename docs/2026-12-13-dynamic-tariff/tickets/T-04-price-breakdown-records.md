@@ -32,6 +32,8 @@ price breakdown.
    `day_ahead_price`.
 5. The `get_prices` description in `services.yaml` and both translations
    describe the new fields.
+6. The new `day_ahead_price` and `surcharges` attributes have translated
+   names in both translation files, under `state_attributes`.
 
 ## TDD behaviors and concrete evidence
 

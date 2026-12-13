@@ -4,7 +4,7 @@ Status: open
 Epic: `dynamic-tariff`; plan, dependency graph and integration record in [tickets.md](../tickets.md).
 
 **Stories:** US-02.
-**Prerequisites:** T-01.
+**Prerequisites:** T-01, T-10.
 **Outcome:** The current, next and daily statistic price sensors report the
 dynamic tariff from the entry's configured surcharges.
 **Kind:** code.

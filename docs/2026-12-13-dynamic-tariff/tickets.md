@@ -23,7 +23,11 @@ flowchart TB
     T07["T-07 Stacked example card"]
     T08["T-08 Generated chart card action"]
     T09["T-09 Operator documentation"]
+    T10["T-10 Translate entity names"]
     T01 --> T03
+    T02 --> T10
+    T10 --> T03
+    T10 --> T09
     T03 --> T04
     T01 --> T05
     T02 --> T05
@@ -49,6 +53,8 @@ flowchart TB
 - [T-07 - Stack the breakdown in the example card](tickets/T-07-stacked-example-card.md)
 - [T-08 - Generate a detailed chart card](tickets/T-08-generated-chart-card.md)
 - [T-09 - Document surcharges and the dynamic tariff](tickets/T-09-operator-documentation.md)
+- [T-10 - Translate entity names](tickets/T-10-translate-entity-names.md),
+  implemented after T-02 and before T-03
 
 The final whole-epic review (`code-review.md`) and demo (`demo.md`) follow the
 epic workflow after T-09 and are not tickets.
@@ -117,6 +123,8 @@ These pairs touch the same files but neither needs the other's behavior.
 Serialize their implementation and commits in ticket order.
 
 - T-03 and T-04: `sensor.py`, `price_stats.py`.
+- T-10, T-03 and T-04: `sensor.py`, the translations and the sensor tests.
+  T-10 is a prerequisite of T-03, so the order is fixed.
 - T-04 and T-08: `services.py`, `services.yaml`.
 - T-05 and T-06: `config_flow.py`.
 - T-05, T-06 and T-08: `translations/en.json`, `translations/de.json`.
@@ -135,6 +143,7 @@ Serialize their implementation and commits in ticket order.
 | T-07 | open | |
 | T-08 | open | |
 | T-09 | open | |
+| T-10 | open | |
 
 ## Notes
 
@@ -156,3 +165,7 @@ Serialize their implementation and commits in ticket order.
 - 2026-12-13: the operator approved the whole ticket and verification plan
   (`tickets.md`, T-01 to T-09 and test seams S1 to S6) and asked to commit it
   without starting implementation.
+- 2026-12-13, revision (approved): T-10 added after the T-02 report
+  found hardcoded English entity names. T-10 depends on T-02; T-03 and T-09
+  depend on T-10. T-04 gains AC6 and T-09 gains AC7. See
+  [ADR 0008](../adr/0008-entity-ids-follow-system-language.md).

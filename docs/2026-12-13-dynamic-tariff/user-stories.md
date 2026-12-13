@@ -129,7 +129,8 @@ Acceptance criteria:
 4. After the surcharges change, all cached intervals, including earlier
    intervals of today, are recalculated on reload. Recorded history is not
    changed.
-5. Entity IDs, names, units and the availability rules are unchanged.
+5. Existing entity IDs, English names, units and the availability rules are
+   unchanged.
 
 Suggested evidence:
 - sensor tests with a frozen clock and known-good worked examples, covering
@@ -253,6 +254,9 @@ Acceptance criteria:
    placeholders.
 3. The German texts use the domain terms consistently, for example Aufschlag,
    Day-Ahead-Preis and dynamischer Tarif. The ticket records the term choices.
+4. Entity names are translated. English names stay as they are today. New
+   installations follow Home Assistant's entity ID language rules, and
+   existing entity IDs are unchanged (ADR 0008).
 
 Suggested evidence: the key-parity test, and review of the German text.
 
@@ -277,6 +281,8 @@ Acceptance criteria:
    attribute and action descriptions match US-02, US-03 and US-06.
 4. The Energy dashboard guidance says the current price sensor now includes
    surcharges.
+5. The README says that entity IDs follow the system language when the
+   entities are first created, and shows the English entity IDs.
 
 Suggested evidence: README review against these criteria, and the
 example-card sync test.
@@ -296,6 +302,8 @@ example-card sync test.
 ## Approval record
 
 - **2026-12-13:** the operator approved the whole story set.
+- **2026-12-13, revision:** the operator approved translating entity names
+  (new criteria US-07 AC4 and US-08 AC5, reworded US-02 AC5, ADR 0008).
 - **apexcharts-card version** (open question resolved as proposed): the README
   states v2.3.0 or later, because earlier versions stack line series
   incorrectly. The demo runs on v3.0.0, the current HACS release.
