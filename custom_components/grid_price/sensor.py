@@ -10,6 +10,7 @@ from homeassistant.components.sensor import (
     SensorDeviceClass,
     SensorEntity,
     SensorEntityDescription,
+    SensorStateClass,
 )
 from homeassistant.const import EntityCategory
 from homeassistant.util import dt as dt_util
@@ -17,7 +18,14 @@ from homeassistant.util import dt as dt_util
 from .data import entry_auction
 from .entity import GridPriceEntity, GridPriceScheduleEntity
 from .price_models import DE_LU
-from .price_stats import current_interval, next_interval, today_statistics
+from .price_stats import (
+    chart_intervals,
+    current_interval,
+    interval_data,
+    next_interval,
+    price_horizon,
+    today_statistics,
+)
 from .refresh import RefreshStatus
 
 if TYPE_CHECKING:
@@ -41,6 +49,10 @@ PRICE_DESCRIPTION = SensorEntityDescription(
     native_unit_of_measurement=f"{DE_LU.currency}/kWh",
     device_class=SensorDeviceClass.MONETARY,
 )
+# Only the current price feeds long-term statistics.
+CURRENT_PRICE_DESCRIPTION = replace(
+    PRICE_DESCRIPTION, state_class=SensorStateClass.MEASUREMENT
+)
 NEXT_PRICE_DESCRIPTION = replace(PRICE_DESCRIPTION, key="next_price", name="Next price")
 DAILY_STATISTICS: tuple[
     tuple[SensorEntityDescription, Callable[[DailyStatistics], Decimal]], ...
@@ -54,6 +66,12 @@ DAILY_STATISTICS: tuple[
         ("maximum", "Maximum price today", attrgetter("maximum")),
         ("average", "Average price today", attrgetter("average")),
     )
+)
+PRICE_HORIZON_DESCRIPTION = SensorEntityDescription(
+    key="price_horizon",
+    name="Price horizon",
+    icon="mdi:calendar-end",
+    device_class=SensorDeviceClass.TIMESTAMP,
 )
 REFRESH_STATUS_DESCRIPTION = SensorEntityDescription(
     key="refresh_status",
@@ -80,12 +98,13 @@ async def async_setup_entry(
     coordinator = entry.runtime_data.coordinator
     async_add_entities(
         [
-            GridPriceSensor(coordinator, PRICE_DESCRIPTION),
+            GridPriceSensor(coordinator, CURRENT_PRICE_DESCRIPTION),
             NextPriceSensor(coordinator, NEXT_PRICE_DESCRIPTION),
             *(
                 DailyStatisticSensor(coordinator, description, statistic)
                 for description, statistic in DAILY_STATISTICS
             ),
+            PriceHorizonSensor(coordinator, PRICE_HORIZON_DESCRIPTION),
             RefreshStatusSensor(coordinator, REFRESH_STATUS_DESCRIPTION),
             LastSuccessfulRefreshSensor(coordinator, LAST_REFRESH_DESCRIPTION),
         ]
@@ -153,6 +172,30 @@ class DailyStatisticSensor(GridPriceScheduleEntity, SensorEntity):
         """Return the statistic, or unavailable without a complete day."""
         statistics = today_statistics(self.coordinator.data or (), dt_util.utcnow())
         return None if statistics is None else float(self._statistic(statistics))
+
+
+class PriceHorizonSensor(GridPriceScheduleEntity, SensorEntity):
+    """Where known prices run out, with the price schedule for charts."""
+
+    # About 17 KB for two days of quarter-hours exceeds the recorder's limit.
+    _unrecorded_attributes = frozenset({"prices"})
+
+    @property
+    def native_value(self) -> datetime | None:
+        """Return the end of the uninterrupted coverage, or unknown."""
+        return price_horizon(self.coordinator.data or (), dt_util.utcnow())
+
+    @property
+    def extra_state_attributes(self) -> dict[str, list[dict[str, str | float]]]:
+        """Return today's and tomorrow's cached intervals as the action does."""
+        return {
+            "prices": [
+                interval_data(interval)
+                for interval in chart_intervals(
+                    self.coordinator.data or (), dt_util.utcnow()
+                )
+            ]
+        }
 
 
 class RefreshStatusSensor(GridPriceEntity, SensorEntity):

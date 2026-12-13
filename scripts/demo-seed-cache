@@ -1,0 +1,102 @@
+#!/usr/bin/env python3
+# ruff: noqa: T201
+"""
+Operator-run helper that writes synthetic prices into a disposable instance.
+
+Stop Home Assistant first, run this, then start it with the offline flag set so
+the seeded cache is used instead of ENTSO-E (see the demo). The synthetic data
+never leaves the disposable instance; it is not market data.
+
+Scenarios: negative (two complete days with negative midday prices) and gap
+(today has a hole in the morning, tomorrow is complete).
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import sys
+from datetime import UTC, date, datetime, time, timedelta
+from math import cos, pi
+from pathlib import Path
+from zoneinfo import ZoneInfo
+
+BERLIN = ZoneInfo("Europe/Berlin")
+EIC = "10Y1001A1001A82H"
+QUARTER = timedelta(minutes=15)
+CONFIG = Path(os.environ.get("GP_DEMO_DIR", "/tmp/grid-price-demo")) / "config"  # noqa: S108
+
+
+def _bounds(day: date) -> tuple[datetime, datetime]:
+    return (
+        datetime.combine(day, time.min, BERLIN).astimezone(UTC),
+        datetime.combine(day + timedelta(days=1), time.min, BERLIN).astimezone(UTC),
+    )
+
+
+def _price(slot: int, *, negative: bool) -> str:
+    """Return a smooth daily curve in EUR/kWh, dipping below zero at midday."""
+    middle, swing = (0.05, 0.12) if negative else (0.12, 0.04)
+    return f"{middle - swing * cos(2 * pi * (slot / 4 - 13) / 24):.5f}"
+
+
+def _schedule(day: date, *, negative: bool = False, hole: range = range(0)) -> dict:
+    start, end = _bounds(day)
+    intervals = []
+    slots = int((end - start) / QUARTER)
+    for slot in range(slots):
+        if slot in hole:
+            continue
+        begin = start + slot * QUARTER
+        intervals.append(
+            [
+                begin.isoformat(),
+                (begin + QUARTER).isoformat(),
+                _price(slot, negative=negative),
+            ]
+        )
+    return {
+        "zone": EIC,
+        "delivery_date": day.isoformat(),
+        "currency": "EUR",
+        "unit": "kWh",
+        "status": "partial" if hole else "complete",
+        "intervals": intervals,
+    }
+
+
+def _scenario(name: str, today: date) -> list[dict]:
+    tomorrow = today + timedelta(days=1)
+    if name == "negative":
+        return [_schedule(today, negative=True), _schedule(tomorrow, negative=True)]
+    if name == "gap":
+        # 08:00-11:00 Berlin time is missing today.
+        return [_schedule(today, hole=range(32, 44)), _schedule(tomorrow)]
+    sys.exit("usage: demo-seed-cache {negative|gap}")
+
+
+def main() -> None:
+    """Replace the cached schedules of the demo instance's Grid Price entry."""
+    name = sys.argv[1] if len(sys.argv) > 1 else ""
+    entries = json.loads((CONFIG / ".storage" / "core.config_entries").read_text())
+    entry_id = next(
+        e["entry_id"] for e in entries["data"]["entries"] if e["domain"] == "grid_price"
+    )
+    now = datetime.now(UTC)
+    key = f"grid_price.{entry_id}"
+    document = {
+        "version": 1,
+        "minor_version": 1,
+        "key": key,
+        "data": {
+            "auction": "sdac",
+            "last_successful_refresh": now.isoformat(),
+            "schedules": _scenario(name, now.astimezone(BERLIN).date()),
+        },
+    }
+    (CONFIG / ".storage" / key).write_text(json.dumps(document))
+    print(f"seeded {name}")
+
+
+if __name__ == "__main__":
+    main()

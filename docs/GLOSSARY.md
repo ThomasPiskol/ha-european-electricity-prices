@@ -36,7 +36,13 @@ _Avoid_: Hourly price, slot number
 **Price schedule**:
 An ordered collection of price intervals for a delivery day. A complete schedule
 covers that entire day without gaps or conflicting overlaps.
-_Avoid_: Price array, 24 prices
+_Avoid_: Price array, 24 prices, price forecast
+
+**Price horizon**:
+The end of the uninterrupted run of price intervals that starts with the current
+price's interval. A later interval after a gap does not extend it. There is no
+price horizon when no interval contains the present instant.
+_Avoid_: Last price, known-until time, forecast horizon
 
 **Current price**:
 The price of the interval containing the present instant. A previously fetched

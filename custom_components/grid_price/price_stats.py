@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import UTC, datetime, time, timedelta
+from operator import attrgetter
 from typing import TYPE_CHECKING
 
 from .price_models import DE_LU, ScheduleStatus
@@ -57,6 +58,43 @@ def _delivery_day(
 ) -> PriceSchedule | None:
     day = now.astimezone(DE_LU.timezone).date() + timedelta(days=offset)
     return next((s for s in schedules if s.delivery_date == day), None)
+
+
+def price_horizon(
+    schedules: tuple[PriceSchedule, ...], now: datetime
+) -> datetime | None:
+    """Return where the uninterrupted coverage that includes the instant ends."""
+    current = current_interval(schedules, now)
+    if current is None:
+        return None
+    starts = {i.start: i for s in schedules for i in s.intervals}
+    while (following := starts.get(current.end)) is not None:
+        current = following
+    return current.end
+
+
+def interval_data(interval: PriceInterval) -> dict[str, str | float]:
+    """Describe an interval in the vocabulary of the get_prices action."""
+    return {
+        "start": interval.start.astimezone(UTC).isoformat(),
+        "end": interval.end.astimezone(UTC).isoformat(),
+        "price": float(interval.price),
+    }
+
+
+def chart_intervals(
+    schedules: tuple[PriceSchedule, ...], now: datetime
+) -> list[PriceInterval]:
+    """Return every cached interval of today's and tomorrow's delivery days."""
+    return sorted(
+        (
+            interval
+            for offset in (0, 1)
+            if (schedule := _delivery_day(schedules, now, offset)) is not None
+            for interval in schedule.intervals
+        ),
+        key=attrgetter("start"),
+    )
 
 
 def today_statistics(

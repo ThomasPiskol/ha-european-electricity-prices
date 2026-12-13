@@ -15,6 +15,11 @@
       "enabled": false
     },
     {
+      "description": "The frontend version is the one the pinned Home Assistant requires, so it moves together with homeassistant",
+      "matchPackageNames": ["home-assistant-frontend"],
+      "enabled": false
+    },
+    {
       "description": "pytest-homeassistant-custom-component requires one exact Home Assistant version, so it moves together with homeassistant",
       "matchPackageNames": ["pytest-homeassistant-custom-component"],
       "enabled": false

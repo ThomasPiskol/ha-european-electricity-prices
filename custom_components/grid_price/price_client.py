@@ -237,7 +237,7 @@ def _decode_schedule(  # noqa: PLR0913, PLR0917 -- Decoding needs the full reque
         reasons = document.findall("{*}Reason")
         if not reasons or not all(
             _text(reason, "code") == "999"
-            and _text(reason, "text").casefold() == "no matching data found"
+            and _text(reason, "text").casefold().startswith("no matching data found")
             for reason in reasons
         ):
             msg = "ENTSO-E rejected the price request"

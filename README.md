@@ -5,8 +5,9 @@ that shows **wholesale day-ahead electricity prices for the Germany/Luxembourg
 (DE-LU) bidding zone**, fetched from the
 [ENTSO-E Transparency Platform](https://transparency.entsoe.eu/) with your own
 API token. It provides current, next and daily-statistic price sensors, a
-"tomorrow's prices are known" sensor, refresh-health sensors and an action that
-returns a full price schedule to your automations.
+"tomorrow's prices are known" sensor, refresh-health sensors, a price schedule
+for charts and an action that returns a full price schedule to your
+automations.
 
 Grid Price never controls devices. It is an independent project and is **not**
 affiliated with, sponsored by or endorsed by ENTSO-E, its members, the owners
@@ -34,6 +35,8 @@ of the price data or Home Assistant.
 - [How prices are interpreted](#how-prices-are-interpreted)
 - [Refresh, cache and offline restarts](#refresh-cache-and-offline-restarts)
 - [Automation example](#automation-example)
+- [Price chart with ApexCharts](#price-chart-with-apexcharts)
+- [Long-term statistics](#long-term-statistics)
 - [Troubleshooting](#troubleshooting)
 - [Data source, attribution and your responsibilities](#data-source-attribution-and-your-responsibilities)
 - [Project documents](#project-documents)
@@ -129,11 +132,12 @@ already taken.
 
 | Entity ID | Meaning | Unit/state |
 | --- | --- | --- |
-| `sensor.grid_price_current_price` | Price of the interval containing the present instant. Has an `auction` attribute (`sdac` or `exaa`). | EUR/kWh |
+| `sensor.grid_price_current_price` | Price of the interval containing the present instant. Has an `auction` attribute (`sdac` or `exaa`). Home Assistant keeps [long-term statistics](#long-term-statistics) for it. | EUR/kWh |
 | `sensor.grid_price_next_price` | Price of the interval that starts exactly where the current one ends, including the first interval of tomorrow when known. | EUR/kWh |
 | `sensor.grid_price_minimum_price_today` | Lowest price of today's delivery day. | EUR/kWh |
 | `sensor.grid_price_maximum_price_today` | Highest price of today's delivery day. | EUR/kWh |
 | `sensor.grid_price_average_price_today` | Average of today's delivery day, **weighted by interval duration**. | EUR/kWh |
+| `sensor.grid_price_price_horizon` | The **price horizon**: where known prices run out, that is the end of the uninterrupted run of intervals that starts with the current one. A later interval after a gap does not extend it. Unknown, but still available, while no interval covers the present instant. Its `prices` attribute lists the cached price schedule of today's Berlin delivery day, including past intervals, followed by tomorrow's when known, as `start`, `end` (UTC ISO 8601, start inclusive, end exclusive) and `price` (EUR/kWh) entries sorted by `start`, like the [action](#the-grid_priceget_prices-action) returns them. Missing intervals are absent, never `0`; the list is empty when nothing is cached. The attribute is **not recorded** in history. Used by the [price chart](#price-chart-with-apexcharts). | timestamp |
 | `binary_sensor.grid_price_tomorrow_data_available` | On only when a **complete** schedule for tomorrow's delivery day is known. | on/off |
 | `sensor.grid_price_refresh_status` (diagnostic) | Health of the latest refresh: `ok`, `pending` or `error`. Attribute `error_category` is empty unless there is a failure. | enum |
 | `sensor.grid_price_last_successful_refresh` (diagnostic) | Time of the latest refresh in which every requested day succeeded. | timestamp |
@@ -144,8 +148,8 @@ Availability rules:
   An unavailable price is never shown as `0`.
 - The three daily statistics are unavailable unless today's schedule is
   complete. Partial days produce no statistics.
-- The two refresh-health entities are always available so that you can see why
-  prices are unavailable.
+- The two refresh-health entities and the price horizon are always available so
+  that you can see why prices are unavailable.
 - Price sensors advance at interval boundaries and at Berlin midnight from the
   cached schedule; this does not contact ENTSO-E.
 
@@ -326,6 +330,102 @@ Notes:
   `tomorrow.refresh_status == 'ok'` to the condition.
 - Interval timestamps are UTC; convert them (as above) for local display, and
   remember that Berlin "tomorrow" is not necessarily your local tomorrow.
+
+## Price chart with ApexCharts
+
+The [apexcharts-card](https://github.com/RomRider/apexcharts-card) draws a
+column chart of today's and tomorrow's price schedule from the `prices`
+attribute of the price horizon sensor. It shows the cached schedule, not a
+forecast.
+
+Prerequisites:
+
+- apexcharts-card **v2.x** installed through HACS (tested with v2.5.1). v3
+  pre-releases and other charting cards are not supported.
+- The `sensor.grid_price_price_horizon` and `sensor.grid_price_current_price`
+  entities enabled, with the default entity IDs (see [Entities](#entities)).
+
+To add it, edit a dashboard, add a **Manual** card and paste the YAML below.
+It is also available as
+[`examples/apexcharts-price-chart.yaml`](examples/apexcharts-price-chart.yaml).
+If your entity IDs differ, replace `sensor.grid_price_current_price` and
+`sensor.grid_price_price_horizon` in the `entity:` lines.
+
+```yaml
+type: custom:apexcharts-card
+header:
+  show: true
+  title: Grid Price
+  show_states: true
+  colorize_states: true
+graph_span: 48h
+span:
+  start: day
+update_interval: 5min
+now:
+  show: true
+  label: Now
+apex_config:
+  legend:
+    show: false
+  plotOptions:
+    bar:
+      columnWidth: 100%
+      colors:
+        ranges:
+          - from: -100000
+            to: -0.000001
+            color: "#e53935"
+series:
+  - entity: sensor.grid_price_current_price
+    name: Current price
+    type: line
+    float_precision: 2
+    unit: ct/kWh
+    transform: return x * 100;
+    show:
+      in_chart: false
+      legend_value: false
+  - entity: sensor.grid_price_price_horizon
+    name: Price
+    type: column
+    color: "#03a9f4"
+    float_precision: 2
+    unit: ct/kWh
+    show:
+      in_header: false
+      legend_value: false
+    data_generator: return (entity.attributes.prices || []).map((p) => [new Date(p.start).getTime(), p.price * 100]);
+```
+
+The chart starts at the beginning of today and spans 48 hours, marks the
+current time, shows the current price in the header, and draws negative prices
+in red, all in ct/kWh.
+
+- **EUR/kWh instead of ct/kWh.** The chart shows ct/kWh because the `prices`
+  attribute and the sensors are in EUR/kWh and the card multiplies by 100. To
+  show EUR/kWh, remove `* 100` in the `data_generator`, delete the first
+  series' `transform:` line, set `unit: EUR/kWh` on both series and use
+  `float_precision: 3`.
+- **Time zones.** The chart's day boundaries follow your **browser's** time
+  zone, while delivery days are Berlin days. In another time zone the chart
+  does not start at a delivery day's start.
+- **Gaps.** Intervals that are not cached appear as missing columns, never as
+  zero. With no cached prices at all the card shows apexcharts-card's
+  "Loading..." placeholder.
+
+## Long-term statistics
+
+The recorder keeps the 15-minute detail of `sensor.grid_price_current_price`
+only for its purge window (10 days by default). Because that sensor has the state
+class `measurement`, Home Assistant also compiles **long-term statistics**
+for it: the hourly mean, minimum and maximum, which are kept indefinitely. The
+other price sensors have no state class and therefore no long-term statistics.
+
+To compare past prices with your consumption beyond the purge window, use the
+[statistics graph card](https://www.home-assistant.io/dashboards/statistics-graph/)
+with this sensor, or pick it as the **entity with current price** in the
+[Energy dashboard](https://www.home-assistant.io/docs/energy/electricity-grid/).
 
 ## Troubleshooting
 
