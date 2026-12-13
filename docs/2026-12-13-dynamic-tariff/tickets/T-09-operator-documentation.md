@@ -1,6 +1,6 @@
 # T-09 - Document surcharges and the dynamic tariff
 
-Status: open
+Status: resolved
 Epic: `dynamic-tariff`; plan, dependency graph and integration record in [tickets.md](../tickets.md).
 
 **Stories:** US-08.
