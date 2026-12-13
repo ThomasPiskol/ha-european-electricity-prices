@@ -85,7 +85,7 @@ the old identity. The glossary needs no exclusion: its _Avoid_ entries use
 | T-03 | `18bed3f` | `gh repo view`: renamed, PRIVATE; `git fetch` succeeds from the new origin; leftover-name check prints nothing; `pytest -q` 155 passed; `ruff check` and `ruff format --check` clean. [Report](reports/T-03.md) |
 | Sensor fix | `063c4d0` | Not a planned ticket: drops the invalid `monetary` device class; new class-validation test; 156 tests. Approved by the maintainer. |
 | T-04 | `20574fc` | No old-domain state, directory or log warning; live setup with the real token created the entry, and current price, price horizon and `get_prices` (96 intervals) returned data. [Report](reports/T-04.md) |
-| T-05 | `9e9c565` | Code and tests verified at `9e9c565` (157 tests; ruff clean; leftover-name check prints nothing); later commits change documents only. Demo browser step for the icon in the UI awaiting operator verification; the card rendering was confirmed from the maintainer's screenshots. Ticket stays `claimed`. [Report](reports/T-05.md), [code review](code-review.md), [demo](demo.md) |
+| T-05 | `9e9c565` | Code and tests verified at `9e9c565` (157 tests; ruff clean; leftover-name check prints nothing); later commits change documents only. Browser checks confirmed by the maintainer's screenshots: the card rendering and the new icon in Settings > Devices & services. Ticket `resolved`. [Report](reports/T-05.md), [code review](code-review.md), [demo](demo.md) |
 
 ## Approval record
 

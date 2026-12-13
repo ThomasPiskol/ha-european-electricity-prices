@@ -1,6 +1,6 @@
 # T-05 - Epic review and demo
 
-Status: claimed
+Status: resolved
 Epic: `rename-european-electricity-prices`; plan, dependency graph and
 integration record in [tickets.md](../tickets.md).
 
@@ -26,6 +26,7 @@ standards and demonstrated from a clean start.
 ## Comments
 
 - 2026-12-13: review and demo are done ([report](../reports/T-05.md)). The
-  ticket stays `claimed` until the maintainer confirms the remaining browser
-  check: the new icon in Settings > Devices & services. The card rendering was
-  confirmed from the maintainer's screenshots.
+  card rendering was confirmed from the maintainer's screenshots.
+- 2026-12-13: the maintainer's screenshot of Settings > Devices & services
+  shows the new icon on the **European Electricity Prices** integration card,
+  which was the last open browser check. The ticket is `resolved`.
