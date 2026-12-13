@@ -1,0 +1,42 @@
+type: custom:apexcharts-card
+header:
+  show: true
+  title: Grid Price
+  show_states: true
+  colorize_states: true
+graph_span: 48h
+span:
+  start: day
+update_interval: 5min
+now:
+  show: true
+  label: Now
+apex_config:
+  legend:
+    show: false
+  plotOptions:
+    bar:
+      columnWidth: 100%
+      colors:
+        ranges:
+          - from: -1000
+            to: -0.0000001
+            color: "#e53935"
+series:
+  - entity: sensor.grid_price_current_price
+    name: Current price
+    type: line
+    float_precision: 3
+    show:
+      in_chart: false
+      legend_value: false
+  - entity: sensor.grid_price_price_horizon
+    name: Price
+    type: column
+    color: "#03a9f4"
+    float_precision: 3
+    unit: EUR/kWh
+    show:
+      in_header: false
+      legend_value: false
+    data_generator: return (entity.attributes.prices || []).map((p) => [new Date(p.start).getTime(), p.price]);
