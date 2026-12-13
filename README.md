@@ -368,7 +368,7 @@ and German entity IDs work. The card is plain text: **generate it again after
 you change your surcharges**. Surcharge names with quotes, backslashes, colons
 or other special characters are written safely. The action fails with an error
 when the entry is unknown or not loaded, or when its price sensors cannot be
-found. It needs apexcharts-card v2.3.0 or later.
+found. It needs apexcharts-card v3.0.0 or later.
 
 ## How prices are interpreted
 
@@ -526,9 +526,8 @@ cached schedule, not a forecast.
 
 Prerequisites:
 
-- apexcharts-card **v2.3.0 or later** installed through HACS (rendered with
-  v3.0.0). Earlier versions stack line series incorrectly. Other charting cards
-  are not supported.
+- apexcharts-card **v3.0.0 or later** installed through HACS (rendered with
+  v3.0.0). Other charting cards are not supported.
 - The `sensor.european_electricity_prices_price_horizon` and `sensor.european_electricity_prices_current_price`
   entities enabled, with the default entity IDs (see [Entities](#entities)).
 
@@ -635,8 +634,8 @@ orange columns are zero and the line follows the blue columns.
   it, so the line is the net of the two.
 - **Axis height.** apexcharts-card sizes the Y axis for the sum of all three
   series, which counts the dynamic tariff line on top of the columns it
-  already equals. The chart therefore has headroom above the line. On
-  apexcharts-card v3 you can tighten it by adding this to the card, and
+  already equals. The chart therefore has headroom above the line. You can
+  tighten it by adding this to the card, and
   `yaxis_id: price` to every series:
 
   ```yaml

@@ -169,3 +169,7 @@ Serialize their implementation and commits in ticket order.
   found hardcoded English entity names. T-10 depends on T-02; T-03 and T-09
   depend on T-10. T-04 gains AC6 and T-09 gains AC7. See
   [ADR 0008](../adr/0008-entity-ids-follow-system-language.md).
+- 2026-12-13, revision (operator instruction): the minimum apexcharts-card
+  version is v3.0.0, not v2.3.0, now that v3.0.0 is released. Affects the
+  README prerequisite and notes (T-07 AC4, US-05 AC3); the example card
+  itself is unchanged.

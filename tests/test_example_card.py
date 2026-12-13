@@ -73,8 +73,8 @@ def test_example_series_read_the_documented_record_fields() -> None:
 
 
 def test_readme_states_the_card_version_and_shows_the_per_surcharge_pattern() -> None:
-    """Stacking needs apexcharts-card 2.3.0 or later; names pick single surcharges."""
+    """Stacking needs apexcharts-card 3.0.0 or later; names pick single surcharges."""
     readme = (ROOT / "README.md").read_text(encoding="utf-8")
 
-    assert "apexcharts-card **v2.3.0 or later**" in readme
+    assert "apexcharts-card **v3.0.0 or later**" in readme
     assert 'p.surcharges["Name"] * 100' in readme

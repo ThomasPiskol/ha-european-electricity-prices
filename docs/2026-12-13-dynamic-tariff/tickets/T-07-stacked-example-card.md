@@ -25,9 +25,10 @@ and all surcharges stacked, with the dynamic tariff line on top.
    card, for example with a separate Y axis.
 3. With no surcharges, the card renders a zero "All surcharges" column and a
    line that matches the day-ahead price columns.
-4. The README embeds the same YAML and states that apexcharts-card v2.3.0 or
-   later is required. It also shows the pattern for one column per named
-   surcharge:
+4. The README embeds the same YAML and states that apexcharts-card v3.0.0 or
+   later is required (revised from v2.3.0 on 2026-12-13, see the approval
+   record in [tickets.md](../tickets.md)). It also shows the pattern for one
+   column per named surcharge:
 
    ```js
    p.surcharges["Name"] * 100

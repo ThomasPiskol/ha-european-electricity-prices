@@ -307,3 +307,5 @@ example-card sync test.
 - **apexcharts-card version** (open question resolved as proposed): the README
   states v2.3.0 or later, because earlier versions stack line series
   incorrectly. The demo runs on v3.0.0, the current HACS release.
+  **Revised on 2026-12-13 by the operator:** v3.0.0 is the minimum, now that it
+  is released. The demo runs on v3.0.0.

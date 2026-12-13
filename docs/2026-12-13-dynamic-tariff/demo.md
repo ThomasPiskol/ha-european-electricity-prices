@@ -54,25 +54,50 @@ step 0:
 
 ```python
 import json, urllib.request
+
 base = "http://localhost:8123"
 tok = json.load(open("/tmp/eep-demo/auth.json"))["token"]
+
+
 def call(method, path, body=None):
-    req = urllib.request.Request(base + path, method=method,
+    req = urllib.request.Request(
+        base + path,
+        method=method,
         data=json.dumps(body).encode() if body is not None else None,
-        headers={"Authorization": f"Bearer {tok}", "Content-Type": "application/json"})
+        headers={"Authorization": f"Bearer {tok}", "Content-Type": "application/json"},
+    )
     with urllib.request.urlopen(req, timeout=120) as r:
         return json.loads(r.read() or b"{}")
-entry = [e for e in call("GET", "/api/config/config_entries/entry")
-         if e["domain"] == "european_electricity_prices"][0]["entry_id"]
+
+
+entry = [
+    e
+    for e in call("GET", "/api/config/config_entries/entry")
+    if e["domain"] == "european_electricity_prices"
+][0]["entry_id"]
+
+
 def flow(step, *answers):
     f = call("POST", "/api/config/config_entries/options/flow", {"handler": entry})
-    f = call("POST", f"/api/config/config_entries/options/flow/{f['flow_id']}", {"next_step_id": step})
+    f = call(
+        "POST",
+        f"/api/config/config_entries/options/flow/{f['flow_id']}",
+        {"next_step_id": step},
+    )
     for answer in answers:
-        f = call("POST", f"/api/config/config_entries/options/flow/{f['flow_id']}", answer)
+        f = call(
+            "POST", f"/api/config/config_entries/options/flow/{f['flow_id']}", answer
+        )
     return f
+
+
 def current():
     s = call("GET", "/api/states/sensor.european_electricity_prices_current_price")
-    return s["state"], s["attributes"].get("day_ahead_price"), s["attributes"].get("surcharges")
+    return (
+        s["state"],
+        s["attributes"].get("day_ahead_price"),
+        s["attributes"].get("surcharges"),
+    )
 ```
 
 Use it as `cd $DEMO && python - <<'EOF'` followed by `from flow import *`.
@@ -346,10 +371,47 @@ it.
 ## Recorded run
 
 Tested on revision `284cab9`, in the devcontainer, with the integrated browser
-and the operator's live ENTSO-E token (never printed). Screenshots were taken
-with the session's browser tool and are not stored in the repository; the
-results below come from the page's accessibility snapshots and from the
-commands' output.
+and the operator's live ENTSO-E token (never printed). Screenshots are stored
+in [screenshots/](screenshots/) and listed below. The values in the table were
+also read from the page's accessibility snapshots and from the commands'
+output. The screenshots were taken in a second run of the same steps on the
+same code (only documentation and the README's minimum apexcharts-card version
+changed in between): the numbers in them differ from the first run because the
+day-ahead prices move every 15 minutes and the second run was a fresh
+installation.
+
+### Screenshots
+
+How they were captured: the browser tool runs on the machine that shows
+Home Assistant, not in the workspace, and can only reach the forwarded port
+8123. A small reverse proxy on 8123 forwarded everything (including
+websockets) to Home Assistant on port 8125 and accepted `POST /__shot/<name>`
+with a base64 PNG from the page, which the screenshot script produced with
+`page.screenshot()`. The proxy and the helper were demo-only files in `/tmp`
+and are deleted.
+
+| Step | Screenshot | Shows |
+|---|---|---|
+| 2 | [01](screenshots/01-options-menu-without-surcharges.png) | Menu with only Auction and Add surcharge |
+| 2 | [02](screenshots/02-add-fixed-surcharge-with-preview.png) | Fixed amount form, unit `ct/kWh`, preview "Current price 0.28349 EUR/kWh" |
+| 2 | [03](screenshots/03-duplicate-name-error.png) | "Another surcharge already has this name." |
+| 2 | [04](screenshots/04-options-menu-with-surcharges.png) | All five menu entries |
+| 2 | [05](screenshots/05-add-surcharge-kind.png) | Kind selector with its description |
+| 2 | [06](screenshots/06-percentage-out-of-range-error.png) | 1001 % rejected on the field, no preview |
+| 2 | [07](screenshots/07-vat-preview.png) | VAT 19 % with the preview |
+| 5 | [08](screenshots/08-example-card-with-surcharges.png) | Example card with three surcharges, header 36.17 ct/kWh |
+| 6 | [09](screenshots/09-generated-card-one-column-per-surcharge.png) | Generated card, one column per surcharge, including `Netz "Nord": 12\` |
+| 7 | [10](screenshots/10-example-card-negative-prices-with-surcharges.png) | Outage, negative day-ahead prices (red), surcharges stacked above |
+| 7 | [11](screenshots/11-example-card-negative-prices-no-surcharges.png) | The same prices without surcharges: the line follows the columns |
+| 9 | [12](screenshots/12-german-options-menu.png), [13](screenshots/13-german-add-surcharge-kinds.png), [14](screenshots/14-german-add-surcharge-with-preview.png) | German menu, kinds and form; preview "Aktueller Preis 0,29962 EUR/kWh" |
+
+One capture (shot 10) had to be redone. The first version showed the header
+with the surcharges (37.19 ct/kWh) but a chart without the orange column. The
+`prices` attribute read through the API was correct, including after another
+restart, and a fresh page load after the restart drew the correct chart, so
+this was a stale chart in the browser (apexcharts-card caches data in the
+browser), not a wrong attribute. It is the same effect as the stale header
+noted below.
 
 | Step | Result |
 |---|---|
@@ -385,5 +447,5 @@ Observations:
 - Whether Home Assistant offers **Configure** for an entry that failed to set
   up (step 8 used the same API as the dialog).
 - Native-speaker review of the German texts.
-- Rendering of the cards with apexcharts-card v2.3.0 (the stated minimum); the
-  demo used v3.0.0.
+- The proxy setup used for the screenshots is not part of the guide's
+  commands; the guide itself needs none.
