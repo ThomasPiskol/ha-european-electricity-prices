@@ -1,7 +1,9 @@
 """Verify European Electricity Prices configuration through the flow seam."""
 
 import asyncio
+import json
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 from typing import TYPE_CHECKING
 from unittest.mock import AsyncMock, patch
 
@@ -39,6 +41,16 @@ FETCH = f"{PACKAGE}.config_flow.async_fetch_delivery_days"
 SETUP_ENTRY = f"{PACKAGE}.async_setup_entry"
 
 pytestmark = pytest.mark.usefixtures("enable_custom_integrations")
+
+
+def test_domain_is_the_published_identity() -> None:
+    """Storage keys, entity IDs and the action all derive from this value."""
+    manifest = (
+        Path(__file__).parent.parent / PACKAGE.replace(".", "/") / "manifest.json"
+    )
+
+    assert DOMAIN == "european_electricity_prices"
+    assert json.loads(manifest.read_text(encoding="utf-8"))["domain"] == DOMAIN
 
 
 @pytest.mark.parametrize(

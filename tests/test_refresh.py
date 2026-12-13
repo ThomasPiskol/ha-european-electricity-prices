@@ -11,7 +11,7 @@ from homeassistant.config_entries import SOURCE_REAUTH, ConfigEntryState
 from homeassistant.const import STATE_UNAVAILABLE
 from homeassistant.util import dt as dt_util
 
-from custom_components.european_electricity_prices.const import CONF_AUCTION, DOMAIN
+from custom_components.european_electricity_prices.const import CONF_AUCTION
 from custom_components.european_electricity_prices.price_client import (
     EntsoeAmbiguousDataError,
     EntsoeAuthenticationError,
@@ -49,6 +49,7 @@ if TYPE_CHECKING:
 MINUTE = timedelta(minutes=1)
 DAY_AFTER = date(2026, 12, 9)
 JITTER = "custom_components.european_electricity_prices.refresh.random.uniform"
+HANDLER = "european_electricity_prices"
 NO_JITTER = patch(JITTER, return_value=0)
 
 
@@ -385,14 +386,14 @@ async def test_authentication_failure_starts_reauth_and_stops_requests(
     assert upstream.calls == [TOMORROW]
     assert health(hass) == ("error", "authentication")
     assert price(hass) == 0.10
-    flows = hass.config_entries.flow.async_progress_by_handler(DOMAIN)
+    flows = hass.config_entries.flow.async_progress_by_handler(HANDLER)
     assert [flow["context"]["source"] for flow in flows] == [SOURCE_REAUTH]
 
     await advance(hass, clock, timedelta(hours=5))
     await entry.runtime_data.coordinator.async_request_refresh()
     await hass.async_block_till_done()
     assert upstream.calls == [TOMORROW]
-    assert len(hass.config_entries.flow.async_progress_by_handler(DOMAIN)) == 1
+    assert len(hass.config_entries.flow.async_progress_by_handler(HANDLER)) == 1
 
 
 async def test_authentication_failure_without_coverage_fails_setup_into_reauth(
@@ -405,7 +406,7 @@ async def test_authentication_failure_without_coverage_fails_setup_into_reauth(
 
     assert await setup_entry(hass, entry) is ConfigEntryState.SETUP_ERROR
     assert upstream.calls == [TODAY]
-    flows = hass.config_entries.flow.async_progress_by_handler(DOMAIN)
+    flows = hass.config_entries.flow.async_progress_by_handler(HANDLER)
     assert [flow["context"]["source"] for flow in flows] == [SOURCE_REAUTH]
 
 
