@@ -138,8 +138,12 @@ CONF_DATAPOINTS: ObjectSelector(
         multiple=True,
         translation_key=CONF_DATAPOINTS,
         fields={
-            CONF_UNCOMPENSATED_VALUE: ObjectSelectorField(required=True, selector=NumberSelector(...)),
-            CONF_COMPENSATED_VALUE: ObjectSelectorField(required=True, selector=NumberSelector(...)),
+            CONF_UNCOMPENSATED_VALUE: ObjectSelectorField(
+                required=True, selector=NumberSelector(...)
+            ),
+            CONF_COMPENSATED_VALUE: ObjectSelectorField(
+                required=True, selector=NumberSelector(...)
+            ),
         },
     )
 )
@@ -148,20 +152,44 @@ CONF_DATAPOINTS: ObjectSelector(
 A sketch for this integration (not tested):
 
 ```python
-PRICE_LINES_SELECTOR = ObjectSelector(ObjectSelectorConfig(
-    multiple=True, label_field="name", description_field="kind",
-    translation_key="price_lines",
-    fields={
-        "name":  ObjectSelectorField(required=True, selector=TextSelector()),
-        "kind":  ObjectSelectorField(required=True, selector=SelectSelector(SelectSelectorConfig(
-                    options=["per_kwh", "percent_of_price", "time_of_use", "percent_of_subtotal"],
-                    translation_key="price_line_kind"))),
-        "value": ObjectSelectorField(required=True, selector=NumberSelector(NumberSelectorConfig(
-                    mode=NumberSelectorMode.BOX, step="any"))),
-        "unit":  ObjectSelectorField(selector=SelectSelector(SelectSelectorConfig(
-                    options=["ct_per_kwh", "eur_per_kwh", "percent"]))),
-    },
-))
+PRICE_LINES_SELECTOR = ObjectSelector(
+    ObjectSelectorConfig(
+        multiple=True,
+        label_field="name",
+        description_field="kind",
+        translation_key="price_lines",
+        fields={
+            "name": ObjectSelectorField(required=True, selector=TextSelector()),
+            "kind": ObjectSelectorField(
+                required=True,
+                selector=SelectSelector(
+                    SelectSelectorConfig(
+                        options=[
+                            "per_kwh",
+                            "percent_of_price",
+                            "time_of_use",
+                            "percent_of_subtotal",
+                        ],
+                        translation_key="price_line_kind",
+                    )
+                ),
+            ),
+            "value": ObjectSelectorField(
+                required=True,
+                selector=NumberSelector(
+                    NumberSelectorConfig(mode=NumberSelectorMode.BOX, step="any")
+                ),
+            ),
+            "unit": ObjectSelectorField(
+                selector=SelectSelector(
+                    SelectSelectorConfig(
+                        options=["ct_per_kwh", "eur_per_kwh", "percent"]
+                    )
+                )
+            ),
+        },
+    )
+)
 ```
 
 **Time-of-use rules.** A flat object field cannot hold a nested list of rules. There are two ways around this:
