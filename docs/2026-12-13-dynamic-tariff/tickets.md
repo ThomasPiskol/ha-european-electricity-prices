@@ -143,7 +143,7 @@ Serialize their implementation and commits in ticket order.
 | T-07 | open | |
 | T-08 | open | |
 | T-09 | open | |
-| T-10 | open | |
+| T-10 | resolved | `c4eccb9` |
 
 ## Notes
 

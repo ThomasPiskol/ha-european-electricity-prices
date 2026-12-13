@@ -1,6 +1,6 @@
 # T-10 - Translate entity names
 
-Status: open
+Status: resolved
 Epic: `dynamic-tariff`; plan, dependency graph and integration record in [tickets.md](../tickets.md).
 
 **Stories:** US-07, US-02 (AC5).
