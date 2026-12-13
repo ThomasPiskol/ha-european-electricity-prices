@@ -8,11 +8,13 @@ from operator import attrgetter
 from typing import TYPE_CHECKING
 
 from .price_models import DE_LU, ScheduleStatus
+from .tariff import price_breakdown
 
 if TYPE_CHECKING:
     from decimal import Decimal
 
     from .price_models import PriceInterval, PriceSchedule
+    from .tariff import Surcharge
 
 
 @dataclass(frozen=True, slots=True)
@@ -98,22 +100,27 @@ def chart_intervals(
 
 
 def today_statistics(
-    schedules: tuple[PriceSchedule, ...], now: datetime
+    schedules: tuple[PriceSchedule, ...],
+    now: datetime,
+    surcharges: tuple[Surcharge, ...] = (),
 ) -> DailyStatistics | None:
-    """Summarize today's delivery day, or None unless it is complete."""
+    """Summarize today's dynamic tariff, or None unless the day is complete."""
     schedule = _delivery_day(schedules, now, 0)
     if schedule is None or schedule.status is not ScheduleStatus.COMPLETE:
         return None
-    total = sum(
+    tariffs = [
         (
-            interval.price
-            * ((interval.end - interval.start) // timedelta(microseconds=1))
-            for interval in schedule.intervals
-        ),
+            interval.end - interval.start,
+            price_breakdown(interval.price, surcharges).dynamic_tariff,
+        )
+        for interval in schedule.intervals
+    ]
+    total = sum(
+        (tariff * (length // timedelta(microseconds=1)) for length, tariff in tariffs),
         start=0,
     )
     duration = (schedule.end - schedule.start) // timedelta(microseconds=1)
-    prices = [interval.price for interval in schedule.intervals]
+    prices = [tariff for _, tariff in tariffs]
     return DailyStatistics(min(prices), max(prices), total / duration)
 
 

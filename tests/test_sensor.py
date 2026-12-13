@@ -1,5 +1,6 @@
 """Verify current-price interval behavior."""
 
+import copy
 from datetime import UTC, date, datetime, time, timedelta
 from decimal import Decimal
 from types import SimpleNamespace
@@ -27,6 +28,7 @@ from custom_components.european_electricity_prices.sensor import (
 )
 
 from .conftest import (
+    START,
     TODAY,
     TOMORROW,
     advance,
@@ -97,6 +99,8 @@ MINIMUM = "sensor.european_electricity_prices_minimum_price_today"
 MAXIMUM = "sensor.european_electricity_prices_maximum_price_today"
 AVERAGE = "sensor.european_electricity_prices_average_price_today"
 GERMAN_CURRENT = "sensor.european_electricity_prices_aktueller_preis"
+REFRESH_STATUS = "sensor.european_electricity_prices_refresh_status"
+LAST_REFRESH = "sensor.european_electricity_prices_last_successful_refresh"
 SCALARS = (NEXT, MINIMUM, MAXIMUM, AVERAGE)
 
 
@@ -467,3 +471,145 @@ async def test_registered_entity_keeps_its_entity_id_in_a_german_system(
     assert hass.states.get(CURRENT).name == (
         "European Electricity Prices Aktueller Preis"
     )
+
+
+NETWORK = {"name": "Network", "kind": "fixed", "value": "0.12", "absolute": False}
+STROMSTEUER = {
+    "name": "Stromsteuer",
+    "kind": "fixed",
+    "value": "0.0205",
+    "absolute": False,
+}
+VAT = {
+    "name": "VAT",
+    "kind": "percent_of_subtotal",
+    "value": "0.19",
+    "absolute": False,
+}
+
+
+async def test_current_and_next_price_report_the_dynamic_tariff(
+    hass: HomeAssistant,
+    entry: MockConfigEntry,
+    upstream: FakeUpstream,
+) -> None:
+    """0.0841 EUR/kWh plus 12 ct, 2.05 ct and 19 % VAT is 0.267274 EUR/kWh."""
+    upstream.responses[TODAY] = day_schedule(TODAY, "0.0841")
+    hass.config_entries.async_update_entry(
+        entry, options={"surcharges": [NETWORK, STROMSTEUER, VAT]}
+    )
+    await setup_entry(hass, entry)
+
+    assert value(hass, CURRENT) == 0.267274
+    assert value(hass, NEXT) == 0.267274
+
+
+async def test_daily_statistics_are_taken_over_the_dynamic_tariffs(
+    hass: HomeAssistant,
+    entry: MockConfigEntry,
+    upstream: FakeUpstream,
+) -> None:
+    """
+    A percentage of the absolute price reverses the order of cheap hours.
+
+    Day-ahead prices for 8 h each: -0.10, -0.02 and 0.05. Surcharge: +150 % of
+    the absolute day-ahead price, giving 0.05, 0.01 and 0.125. The minimum
+    comes from the interval that was not the cheapest day-ahead, and the mean
+    is (0.05 + 0.01 + 0.125) / 3 = 0.0616666...
+    """
+    eight = timedelta(hours=8)
+    upstream.responses[TODAY] = schedule_of(
+        TODAY, (eight, "-0.10"), (eight, "-0.02"), (eight, "0.05")
+    )
+    hass.config_entries.async_update_entry(
+        entry,
+        options={
+            "surcharges": [
+                {
+                    "name": "Margin",
+                    "kind": "percent_of_day_ahead",
+                    "value": "1.5",
+                    "absolute": True,
+                }
+            ]
+        },
+    )
+    await setup_entry(hass, entry)
+
+    assert value(hass, MINIMUM) == 0.01
+    assert value(hass, MAXIMUM) == 0.125
+    assert value(hass, AVERAGE) == 0.061667
+
+
+async def test_negative_day_ahead_price_gets_a_negative_vat_amount(
+    hass: HomeAssistant,
+    entry: MockConfigEntry,
+    upstream: FakeUpstream,
+) -> None:
+    """-0.05 EUR/kWh with 19 % VAT is -0.0595: nothing is clamped."""
+    upstream.responses[TODAY] = day_schedule(TODAY, "-0.05")
+    hass.config_entries.async_update_entry(entry, options={"surcharges": [VAT]})
+    await setup_entry(hass, entry)
+
+    assert value(hass, CURRENT) == -0.0595
+    assert value(hass, MINIMUM) == -0.0595
+
+
+@pytest.mark.parametrize(
+    ("day_ahead", "expected"),
+    [
+        # 0.01234 * 1.19 = 0.0146846; the seventh decimal rounds the sixth up.
+        ("0.01234", 0.014685),
+        # 0.00001 * 1.05 = 0.0000105, an exact tie, which rounds up.
+        ("0.00001", 0.000011),
+        # The same tie below zero rounds away from zero.
+        ("-0.00001", -0.000011),
+    ],
+)
+async def test_reported_prices_are_rounded_to_six_decimal_places(
+    hass: HomeAssistant,
+    entry: MockConfigEntry,
+    upstream: FakeUpstream,
+    day_ahead: str,
+    expected: float,
+) -> None:
+    """Every reported tariff has at most six decimal places."""
+    upstream.responses[TODAY] = day_schedule(TODAY, day_ahead)
+    percent = {**VAT, "value": "0.05"} if day_ahead != "0.01234" else VAT
+    hass.config_entries.async_update_entry(entry, options={"surcharges": [percent]})
+    await setup_entry(hass, entry)
+
+    for entity_id in (CURRENT, NEXT, MINIMUM, MAXIMUM, AVERAGE):
+        assert value(hass, entity_id) == expected
+
+
+async def test_changed_surcharges_recalculate_every_cached_interval_offline(
+    hass: HomeAssistant,
+    hass_storage: dict[str, Any],
+    entry: MockConfigEntry,
+    upstream: FakeUpstream,
+) -> None:
+    """A reload reprices earlier intervals too and never asks ENTSO-E."""
+    upstream.responses[TODAY] = schedule_of(
+        TODAY, (timedelta(hours=6), "0.05"), (timedelta(hours=18), "0.10")
+    )
+    await setup_entry(hass, entry)
+    assert value(hass, MINIMUM) == 0.05
+    cache_key = f"european_electricity_prices.{entry.entry_id}"
+    cached = copy.deepcopy(hass_storage[cache_key]["data"]["schedules"])
+    upstream.calls.clear()
+
+    hass.config_entries.async_update_entry(
+        entry,
+        options={"surcharges": [{"name": "Fee", "kind": "fixed", "value": "0.07"}]},
+    )
+    await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done()
+
+    assert value(hass, CURRENT) == 0.17
+    assert value(hass, MINIMUM) == 0.12
+    assert value(hass, MAXIMUM) == 0.17
+    assert upstream.calls == []
+    assert hass_storage[cache_key]["data"]["schedules"] == cached
+    assert hass.states.get(REFRESH_STATUS).state == "ok"
+    assert hass.states.get(LAST_REFRESH).state == START.isoformat()

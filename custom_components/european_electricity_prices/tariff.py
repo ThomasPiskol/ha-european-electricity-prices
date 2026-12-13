@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from dataclasses import dataclass
-from decimal import Context, Decimal, InvalidOperation
+from decimal import ROUND_HALF_UP, Context, Decimal, InvalidOperation
 from enum import StrEnum
 from typing import TYPE_CHECKING, Any
 
@@ -18,6 +18,7 @@ MAX_SURCHARGES = 20
 MIN_PERCENTAGE = Decimal(-1)
 MAX_PERCENTAGE = Decimal(10)
 _PERCENT_SCALE = -2
+_REPORTED_PLACES = Decimal("0.000001")
 
 
 class SurchargeKind(StrEnum):
@@ -88,6 +89,13 @@ def price_breakdown(
         amounts.append(amount)
         subtotal = _EXACT.add(subtotal, amount)
     return PriceBreakdown(day_ahead_price, tuple(amounts), subtotal)
+
+
+def reported_price(amount: Decimal) -> float:
+    """Round an exact EUR/kWh amount to 6 decimal places for reporting."""
+    return float(
+        amount.quantize(_REPORTED_PLACES, rounding=ROUND_HALF_UP, context=_EXACT)
+    )
 
 
 def stored_value(entered: Decimal | float | str) -> Decimal:
