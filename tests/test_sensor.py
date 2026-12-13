@@ -96,6 +96,7 @@ NEXT = "sensor.european_electricity_prices_next_price"
 MINIMUM = "sensor.european_electricity_prices_minimum_price_today"
 MAXIMUM = "sensor.european_electricity_prices_maximum_price_today"
 AVERAGE = "sensor.european_electricity_prices_average_price_today"
+GERMAN_CURRENT = "sensor.european_electricity_prices_aktueller_preis"
 SCALARS = (NEXT, MINIMUM, MAXIMUM, AVERAGE)
 
 
@@ -426,3 +427,43 @@ async def test_price_sensors_pass_home_assistants_class_validation(
     assert current["state_class"] == "measurement"
     assert current["unit_of_measurement"] == "EUR/kWh"
     assert "impossible considering device class" not in caplog.text
+
+
+async def test_german_system_names_new_entities_in_german(
+    hass: HomeAssistant,
+    entry: MockConfigEntry,
+    upstream: FakeUpstream,  # noqa: ARG001
+) -> None:
+    """A new entry on a German system gets German names and entity IDs."""
+    hass.config.language = "de"
+    await setup_entry(hass, entry)
+
+    registry = er.async_get(hass)
+    entity_id = registry.async_get_entity_id(
+        "sensor", DOMAIN, f"{entry.entry_id}-{entry.unique_id}-current_price"
+    )
+    assert entity_id == GERMAN_CURRENT
+    state = hass.states.get(entity_id)
+    assert state.name == "European Electricity Prices Aktueller Preis"
+    assert registry.async_get(entity_id).device_id is not None
+
+
+async def test_registered_entity_keeps_its_entity_id_in_a_german_system(
+    hass: HomeAssistant,
+    entry: MockConfigEntry,
+    upstream: FakeUpstream,  # noqa: ARG001
+) -> None:
+    """Entities registered in English keep their ID after the language changes."""
+    await setup_entry(hass, entry)
+    assert hass.states.get(CURRENT) is not None
+
+    hass.config.language = "de"
+    await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done()
+
+    registry = er.async_get(hass)
+    assert registry.async_get(CURRENT).unique_id.endswith("-current_price")
+    assert registry.async_get(GERMAN_CURRENT) is None
+    assert hass.states.get(CURRENT).name == (
+        "European Electricity Prices Aktueller Preis"
+    )

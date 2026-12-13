@@ -44,7 +44,7 @@ if TYPE_CHECKING:
 
 PRICE_DESCRIPTION = SensorEntityDescription(
     key="current_price",
-    name="Current price",
+    translation_key="current_price",
     icon="mdi:currency-eur",
     native_unit_of_measurement=f"{DE_LU.currency}/kWh",
 )
@@ -54,29 +54,34 @@ PRICE_DESCRIPTION = SensorEntityDescription(
 CURRENT_PRICE_DESCRIPTION = replace(
     PRICE_DESCRIPTION, state_class=SensorStateClass.MEASUREMENT
 )
-NEXT_PRICE_DESCRIPTION = replace(PRICE_DESCRIPTION, key="next_price", name="Next price")
+NEXT_PRICE_DESCRIPTION = replace(
+    PRICE_DESCRIPTION, key="next_price", translation_key="next_price"
+)
 DAILY_STATISTICS: tuple[
     tuple[SensorEntityDescription, Callable[[DailyStatistics], Decimal]], ...
 ] = tuple(
     (
-        replace(PRICE_DESCRIPTION, key=f"today_{name}_price", name=title),
+        replace(
+            PRICE_DESCRIPTION,
+            key=f"today_{name}_price",
+            translation_key=f"today_{name}_price",
+        ),
         statistic,
     )
-    for name, title, statistic in (
-        ("minimum", "Minimum price today", attrgetter("minimum")),
-        ("maximum", "Maximum price today", attrgetter("maximum")),
-        ("average", "Average price today", attrgetter("average")),
+    for name, statistic in (
+        ("minimum", attrgetter("minimum")),
+        ("maximum", attrgetter("maximum")),
+        ("average", attrgetter("average")),
     )
 )
 PRICE_HORIZON_DESCRIPTION = SensorEntityDescription(
     key="price_horizon",
-    name="Price horizon",
+    translation_key="price_horizon",
     icon="mdi:calendar-end",
     device_class=SensorDeviceClass.TIMESTAMP,
 )
 REFRESH_STATUS_DESCRIPTION = SensorEntityDescription(
     key="refresh_status",
-    name="Refresh status",
     translation_key="refresh_status",
     device_class=SensorDeviceClass.ENUM,
     options=[status.value for status in RefreshStatus],
@@ -84,7 +89,7 @@ REFRESH_STATUS_DESCRIPTION = SensorEntityDescription(
 )
 LAST_REFRESH_DESCRIPTION = SensorEntityDescription(
     key="last_successful_refresh",
-    name="Last successful refresh",
+    translation_key="last_successful_refresh",
     device_class=SensorDeviceClass.TIMESTAMP,
     entity_category=EntityCategory.DIAGNOSTIC,
 )

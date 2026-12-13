@@ -3,8 +3,12 @@
 import json
 import re
 from pathlib import Path
+from typing import Any
 
 import pytest
+from homeassistant.helpers.typing import UNDEFINED
+
+from custom_components.european_electricity_prices import binary_sensor, sensor
 
 TRANSLATIONS = (
     Path(__file__).parents[1]
@@ -60,3 +64,50 @@ def test_german_keeps_the_placeholders_of_every_string() -> None:
 def test_no_translation_text_is_empty(path: Path) -> None:
     """An empty string would show nothing instead of falling back to English."""
     assert [key for key, text in _strings(path).items() if not text.strip()] == []
+
+
+def _is_entity_description(item: object) -> bool:
+    """Match by name: Home Assistant's frozen-dataclass shim defeats isinstance."""
+    return any(cls.__name__ == "EntityDescription" for cls in type(item).__mro__)
+
+
+def _entity_descriptions() -> list[tuple[str, Any]]:
+    """Collect every platform's module-level entity descriptions."""
+    found = []
+    for platform, module in (("sensor", sensor), ("binary_sensor", binary_sensor)):
+        for value in vars(module).values():
+            for candidate in value if isinstance(value, tuple) else (value,):
+                item = candidate[0] if isinstance(candidate, tuple) else candidate
+                if _is_entity_description(item):
+                    found.append((platform, item))
+    return found
+
+
+def test_every_entity_description_is_found() -> None:
+    """The check below would pass vacuously if it collected nothing."""
+    assert {description.key for _, description in _entity_descriptions()} == {
+        "current_price",
+        "next_price",
+        "today_minimum_price",
+        "today_maximum_price",
+        "today_average_price",
+        "price_horizon",
+        "refresh_status",
+        "last_successful_refresh",
+        "tomorrow_data_available",
+    }
+
+
+def test_entity_names_come_from_the_translations() -> None:
+    """A hardcoded name would stay English; a missing translation has no name."""
+    english = _strings(TRANSLATIONS / "en.json")
+
+    hardcoded = [d.key for _, d in _entity_descriptions() if d.name is not UNDEFINED]
+    unnamed = [
+        d.key
+        for platform, d in _entity_descriptions()
+        if f"entity.{platform}.{d.translation_key}.name" not in english
+    ]
+
+    assert hardcoded == []
+    assert unnamed == []

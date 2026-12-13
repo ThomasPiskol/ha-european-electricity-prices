@@ -91,7 +91,40 @@
         }
     },
     "entity": {
+        "binary_sensor": {
+            "tomorrow_data_available": {
+                "name": "Tomorrow data available"
+            }
+        },
         "sensor": {
+            "current_price": {
+                "name": "Current price",
+                "state_attributes": {
+                    "auction": {
+                        "name": "Auction"
+                    }
+                }
+            },
+            "next_price": {
+                "name": "Next price"
+            },
+            "today_minimum_price": {
+                "name": "Minimum price today"
+            },
+            "today_maximum_price": {
+                "name": "Maximum price today"
+            },
+            "today_average_price": {
+                "name": "Average price today"
+            },
+            "price_horizon": {
+                "name": "Price horizon",
+                "state_attributes": {
+                    "prices": {
+                        "name": "Prices"
+                    }
+                }
+            },
             "refresh_status": {
                 "name": "Refresh status",
                 "state": {
@@ -114,6 +147,9 @@
                         }
                     }
                 }
+            },
+            "last_successful_refresh": {
+                "name": "Last successful refresh"
             }
         }
     }

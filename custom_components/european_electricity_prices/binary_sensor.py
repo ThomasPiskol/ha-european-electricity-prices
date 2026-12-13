@@ -21,7 +21,7 @@ if TYPE_CHECKING:
 
 TOMORROW_DESCRIPTION = BinarySensorEntityDescription(
     key="tomorrow_data_available",
-    name="Tomorrow data available",
+    translation_key="tomorrow_data_available",
     icon="mdi:calendar-clock",
 )
 

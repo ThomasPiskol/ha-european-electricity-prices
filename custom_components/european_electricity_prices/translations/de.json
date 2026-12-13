@@ -91,7 +91,40 @@
         }
     },
     "entity": {
+        "binary_sensor": {
+            "tomorrow_data_available": {
+                "name": "Daten für morgen verfügbar"
+            }
+        },
         "sensor": {
+            "current_price": {
+                "name": "Aktueller Preis",
+                "state_attributes": {
+                    "auction": {
+                        "name": "Auktion"
+                    }
+                }
+            },
+            "next_price": {
+                "name": "Nächster Preis"
+            },
+            "today_minimum_price": {
+                "name": "Tiefstpreis heute"
+            },
+            "today_maximum_price": {
+                "name": "Höchstpreis heute"
+            },
+            "today_average_price": {
+                "name": "Durchschnittspreis heute"
+            },
+            "price_horizon": {
+                "name": "Preishorizont",
+                "state_attributes": {
+                    "prices": {
+                        "name": "Preise"
+                    }
+                }
+            },
             "refresh_status": {
                 "name": "Aktualisierungsstatus",
                 "state": {
@@ -114,6 +147,9 @@
                         }
                     }
                 }
+            },
+            "last_successful_refresh": {
+                "name": "Letzte erfolgreiche Aktualisierung"
             }
         }
     }
