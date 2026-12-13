@@ -130,6 +130,13 @@ All entities share one device and carry the attribution
 generates from the names; they can differ if you rename entities or if IDs are
 already taken.
 
+Prices are in **EUR/kWh**, not ct/kWh. Home Assistant's Energy dashboard
+assumes a price entity's state is in your currency per kWh and does not check
+the currency part of the unit. A ct/kWh sensor would be accepted silently and
+make every cost 100 times too high. The [price chart](#price-chart-with-apexcharts)
+example converts to ct/kWh for display. See the
+[decision record](docs/adr/0006-price-entities-in-eur-per-kwh.md).
+
 | Entity ID | Meaning | Unit/state |
 | --- | --- | --- |
 | `sensor.european_electricity_prices_current_price` | Price of the interval containing the present instant. Has an `auction` attribute (`sdac` or `exaa`). Home Assistant keeps [long-term statistics](#long-term-statistics) for it. | EUR/kWh |
@@ -510,6 +517,7 @@ By creating an ENTSO-E account and token, you accept those terms yourself.
 - [Epic plan, tickets and integration record](docs/2026-12-06-entsoe-day-ahead-prices/tickets.md)
 - [Approved user stories](docs/2026-12-06-entsoe-day-ahead-prices/user-stories.md)
 - [Upstream research and evidence](docs/2026-12-06-entsoe-day-ahead-prices/research.md)
+- [Price unit research (EUR/kWh vs ct/kWh)](docs/2026-12-13-price-unit-research/research.md)
 - [Glossary](docs/GLOSSARY.md) and [decision records](docs/adr/)
 - [Contributing and development setup](CONTRIBUTING.md)
 
