@@ -1,6 +1,6 @@
 # T-01 - Calculate the dynamic tariff from ordered surcharges
 
-Status: open
+Status: resolved
 Epic: `dynamic-tariff`; plan, dependency graph and integration record in [tickets.md](../tickets.md).
 
 **Stories:** US-02 (calculation), US-01 AC6 (validation rules), shared

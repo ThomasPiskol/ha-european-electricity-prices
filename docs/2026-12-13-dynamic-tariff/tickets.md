@@ -1,6 +1,6 @@
 # Dynamic tariff tickets
 
-Status: **Approved as a whole on 2026-12-13; implementation not yet started.**
+Status: **Approved as a whole on 2026-12-13; implementation in progress.**
 Epic ID: `dynamic-tariff`.
 Integration branch: `epic/dynamic-tariff`, starting commit
 `9430a14e275139a2b47166599d0cf456ea27e7c7`.
@@ -126,7 +126,7 @@ Serialize their implementation and commits in ticket order.
 
 | Ticket | Status | Verified integration commit |
 | --- | --- | --- |
-| T-01 | open | |
+| T-01 | resolved | `7389e82` |
 | T-02 | open | |
 | T-03 | open | |
 | T-04 | open | |
