@@ -373,14 +373,16 @@ apex_config:
       columnWidth: 100%
       colors:
         ranges:
-          - from: -1000
-            to: -0.0000001
+          - from: -100000
+            to: -0.000001
             color: "#e53935"
 series:
   - entity: sensor.grid_price_current_price
     name: Current price
     type: line
-    float_precision: 3
+    float_precision: 2
+    unit: ct/kWh
+    transform: return x * 100;
     show:
       in_chart: false
       legend_value: false
@@ -388,22 +390,23 @@ series:
     name: Price
     type: column
     color: "#03a9f4"
-    float_precision: 3
-    unit: EUR/kWh
+    float_precision: 2
+    unit: ct/kWh
     show:
       in_header: false
       legend_value: false
-    data_generator: return (entity.attributes.prices || []).map((p) => [new Date(p.start).getTime(), p.price]);
+    data_generator: return (entity.attributes.prices || []).map((p) => [new Date(p.start).getTime(), p.price * 100]);
 ```
 
 The chart starts at the beginning of today and spans 48 hours, marks the
 current time, shows the current price in the header, and draws negative prices
-in red.
+in red, all in ct/kWh.
 
-- **ct/kWh instead of EUR/kWh.** In the second series, multiply the price in the
-  `data_generator` by 100 (`p.price * 100`) and set `unit: ct/kWh`. The header
-  keeps showing EUR/kWh unless you also add `transform: return x * 100;` and
-  `unit: ct/kWh` to the first series.
+- **EUR/kWh instead of ct/kWh.** The chart shows ct/kWh because the `prices`
+  attribute and the sensors are in EUR/kWh and the card multiplies by 100. To
+  show EUR/kWh, remove `* 100` in the `data_generator`, delete the first
+  series' `transform:` line, set `unit: EUR/kWh` on both series and use
+  `float_precision: 3`.
 - **Time zones.** The chart's day boundaries follow your **browser's** time
   zone, while delivery days are Berlin days. In another time zone the chart
   does not start at a delivery day's start.

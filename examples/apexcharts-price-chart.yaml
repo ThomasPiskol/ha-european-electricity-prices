@@ -19,14 +19,16 @@ apex_config:
       columnWidth: 100%
       colors:
         ranges:
-          - from: -1000
-            to: -0.0000001
+          - from: -100000
+            to: -0.000001
             color: "#e53935"
 series:
   - entity: sensor.grid_price_current_price
     name: Current price
     type: line
-    float_precision: 3
+    float_precision: 2
+    unit: ct/kWh
+    transform: return x * 100;
     show:
       in_chart: false
       legend_value: false
@@ -34,9 +36,9 @@ series:
     name: Price
     type: column
     color: "#03a9f4"
-    float_precision: 3
-    unit: EUR/kWh
+    float_precision: 2
+    unit: ct/kWh
     show:
       in_header: false
       legend_value: false
-    data_generator: return (entity.attributes.prices || []).map((p) => [new Date(p.start).getTime(), p.price]);
+    data_generator: return (entity.attributes.prices || []).map((p) => [new Date(p.start).getTime(), p.price * 100]);

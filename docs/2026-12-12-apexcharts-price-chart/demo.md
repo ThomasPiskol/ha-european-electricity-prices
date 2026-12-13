@@ -9,10 +9,9 @@ recorded run and its results are at the end.
 
 - A checkout of this repository at the revision to test (`git rev-parse HEAD`).
 - The devcontainer environment (Home Assistant **2026.10.4**) with `curl`.
-- The Home Assistant frontend package, which the devcontainer lacks. Home
-  Assistant normally installs it itself; when it cannot, run
-  `pip install home-assistant-frontend==20260930.5` (the version in the
-  `frontend` integration's manifest).
+- The Home Assistant frontend package, which `scripts/setup` installs from
+  `requirements_dev.txt` in the devcontainer (an older devcontainer needs
+  `pip install home-assistant-frontend==20260930.5`).
 - Outbound HTTPS access to `web-api.tp.entsoe.eu` and `github.com`, and a free
   port 8123.
 - For the live step only: `ENTSOE_SECURITY_TOKEN` (see the
@@ -105,7 +104,7 @@ today's delivery day (Berlin midnight, in UTC) and
 `binary_sensor.grid_price_tomorrow_data_available` is `off`; after publication
 the horizon is the end of tomorrow. Reload the dashboard.
 
-Checkpoint: the card header shows the current price in EUR/kWh, "Now" marks
+Checkpoint: the card header shows the current price in ct/kWh (for example `14.89`), the axis is in ct/kWh, "Now" marks
 the present, and columns cover today (and tomorrow once published). Columns end
 at the horizon.
 
@@ -244,6 +243,9 @@ the seeded caches and the dashboard. The demo can be repeated from Step 0.
   Assistant 2026.10.4, devcontainer, live ENTSO-E access with the operator's
   token (never printed or recorded). Code revision tested: `17a573a`, plus the
   uncommitted README sentence about the empty chart and this demo's scripts.
+- **Change after the run:** the example card was switched to ct/kWh and the
+  live and negative-price checkpoints were repeated with the new card (header
+  `14.89 ct/kWh` live, negative columns red below `0.0` on a `-10`..`20` axis).
 - **Deviations:** `kill` was run with the numeric PID because the agent shell
   forbids command substitution in `kill`. The browser session was authorized by
   writing the demo user's tokens into the browser's local storage through the
@@ -261,5 +263,5 @@ the seeded caches and the dashboard. The demo can be repeated from Step 0.
 | 2 Negative prices | Passed: refresh `error`/`communication`, minimum `-0.07`, maximum `0.17`, horizon `2026-12-14T23:00:00+00:00`; negative columns red, others blue over both days. |
 | 3 Gap | Passed: horizon `2026-12-13T07:00:00+00:00`; a gap of missing columns, nothing drawn as zero. |
 | 4 Empty attribute | Passed: card shows "Loading..." with the header price, no error. |
-| 5 Statistics | Passed: only `sensor.grid_price_current_price` listed (mean, EUR/kWh). Every state the integration wrote had no `prices` attribute (97 bytes); the only row with `prices` was Step 4's REST write. |
+| 5 Statistics | Passed: only `sensor.grid_price_current_price` listed (mean, EUR/kWh, the sensor's own unit). Every state the integration wrote had no `prices` attribute (97 bytes); the only row with `prices` was Step 4's REST write. |
 | Live token / HACS / manual paste | See "UI equivalents": awaiting operator verification. |
