@@ -78,6 +78,11 @@ The development requirements pin `pytest-homeassistant-custom-component` to
 compatible pytest and Home Assistant test fixtures; do not upgrade it
 independently of the Home Assistant runtime.
 
+The development requirements also pin `home-assistant-frontend` to 20260930.5,
+the version Home Assistant 2026.10.4 requires. The tests do not need it; it lets
+a disposable Home Assistant serve its dashboard for the demos. Update it together
+with Home Assistant.
+
 Run the smallest relevant selector:
 
 ```bash
