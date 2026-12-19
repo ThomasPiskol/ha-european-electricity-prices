@@ -1,8 +1,8 @@
-# European Electricity Prices
+# German Electricity Prices
 
-Language for an integration that exposes wholesale electricity prices for a
-selected bidding zone and compares what metered consumption costs under a
-dynamic tariff with a fixed tariff.
+Language for an integration that exposes wholesale electricity prices for the
+Germany/Luxembourg bidding zone from several data sources and compares what
+metered consumption costs under a dynamic tariff with a fixed tariff.
 
 ## Language
 
@@ -66,6 +66,13 @@ An ordered collection of price intervals for a delivery day. A complete schedule
 covers that entire day without gaps or conflicting overlaps.
 _Avoid_: Price array, 24 prices, price forecast
 
+**Combined price schedule**:
+The price schedule formed by taking, for each instant, the price of the
+highest-priority data source that has a price interval containing that instant.
+Its intervals can come from different data sources, even within one delivery
+day.
+_Avoid_: Merged prices, fallback price, best price
+
 **Price horizon**:
 The end of the uninterrupted run of price intervals that starts with the current
 price's interval. A later interval after a gap does not extend it. There is no
@@ -97,6 +104,17 @@ The local time, on the day before delivery, after which a day-ahead auction's
 prices are normally available: one hour after its gate closure. It guides when
 to look, never whether prices are valid; actual publication can be later.
 _Avoid_: Publication deadline, release hour
+
+**Data source**:
+A publisher from which the integration retrieves the day-ahead prices of one
+bidding zone: ENTSO-E, SMARD or Energy-Charts. For DE-LU all three publish the
+same SDAC result; they differ in availability and timing, not in price.
+_Avoid_: Provider, API, feed
+
+**Source priority**:
+The operator's ordering of the selected data sources, from most to least
+preferred.
+_Avoid_: Fallback chain, source ranking
 
 **Security token**:
 The operator's personal ENTSO-E credential that authorizes price requests. Each
