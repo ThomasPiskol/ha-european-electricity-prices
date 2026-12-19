@@ -139,7 +139,7 @@ async def test_setup_reuses_the_prices_the_flow_verified(
 
     assert result["type"] is FlowResultType.CREATE_ENTRY
     assert sorted(upstream.calls) == [TODAY, TOMORROW]
-    status = hass.states.get("sensor.german_electricity_prices_refresh_status")
+    status = hass.states.get("sensor.german_electricity_prices_entso_e_refresh_status")
     assert status.state == "ok"
     price = hass.states.get("sensor.german_electricity_prices_current_price")
     assert price.state != "unavailable"

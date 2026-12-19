@@ -32,19 +32,13 @@ async def async_setup_entry(
     async_add_entities: AddEntitiesCallback,
 ) -> None:
     """Set up the binary sensor platform."""
-    async_add_entities(
-        [
-            TomorrowDataAvailableSensor(
-                entry.runtime_data.coordinator, TOMORROW_DESCRIPTION
-            )
-        ]
-    )
+    async_add_entities([TomorrowDataAvailableSensor(entry, TOMORROW_DESCRIPTION)])
 
 
 class TomorrowDataAvailableSensor(ElectricityPricesScheduleEntity, BinarySensorEntity):
-    """Whether a complete schedule is known for the next delivery day."""
+    """Whether a complete combined schedule is known for the next delivery day."""
 
     @property
     def is_on(self) -> bool:
-        """Return whether tomorrow's schedule is complete; health is separate."""
-        return tomorrow_is_complete(self.coordinator.data or (), dt_util.utcnow())
+        """Return whether the combined schedule covers tomorrow; health is separate."""
+        return tomorrow_is_complete(self._schedules, dt_util.utcnow())

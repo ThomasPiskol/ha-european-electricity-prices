@@ -70,7 +70,7 @@ async def test_smard_and_energy_charts_run_without_a_token(
     assert sorted(sources[DataSource.ENERGY_CHARTS].calls) == [TODAY, TOMORROW]
     price = hass.states.get(PRICE)
     assert price.state == "0.1"
-    assert price.attributes["attribution"] == SMARD_ATTRIBUTION
+    assert SMARD_ATTRIBUTION in price.attributes["attribution"]
 
 
 async def test_coordinators_follow_the_stored_source_priority(

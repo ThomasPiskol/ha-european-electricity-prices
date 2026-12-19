@@ -37,7 +37,7 @@ if TYPE_CHECKING:
     from collections.abc import Sequence
 
 API_URL = "https://web-api.tp.entsoe.eu/api"
-ATTRIBUTION = "Source: ENTSO-E Transparency Platform"
+ATTRIBUTION = "Data: ENTSO-E Transparency Platform"
 SEQUENCE_FIELD = "classificationSequence_AttributeInstanceComponent.position"
 # ENTSO-E classifies the SDAC day-ahead auction as sequence 1; 2 is EXAA.
 SDAC_SEQUENCE = "1"

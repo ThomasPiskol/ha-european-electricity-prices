@@ -7,6 +7,7 @@ from datetime import UTC, datetime, time, timedelta
 from operator import attrgetter
 from typing import TYPE_CHECKING, Any
 
+from .combine import CombinedPriceInterval
 from .price_models import DE_LU, ScheduleStatus
 from .tariff import price_breakdown, reported_price
 
@@ -93,12 +94,19 @@ def breakdown_data(
 def interval_data(
     interval: PriceInterval, surcharges: tuple[Surcharge, ...] = ()
 ) -> dict[str, Any]:
-    """Describe an interval in the vocabulary of the get_prices action."""
-    return {
+    """
+    Describe an interval in the vocabulary of the get_prices action.
+
+    An interval of a combined schedule also names its data source.
+    """
+    data = {
         "start": interval.start.astimezone(UTC).isoformat(),
         "end": interval.end.astimezone(UTC).isoformat(),
         **breakdown_data(interval, surcharges),
     }
+    if isinstance(interval, CombinedPriceInterval):
+        data["data_source"] = interval.data_source.value
+    return data
 
 
 def chart_intervals(

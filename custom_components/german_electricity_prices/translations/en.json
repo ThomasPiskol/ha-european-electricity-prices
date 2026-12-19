@@ -215,11 +215,30 @@
                     },
                     "surcharges": {
                         "name": "Surcharges"
+                    },
+                    "data_source": {
+                        "name": "Data source"
+                    }
+                }
+            },
+            "source_current_price": {
+                "name": "{data_source} current price",
+                "state_attributes": {
+                    "day_ahead_price": {
+                        "name": "Day-ahead price"
+                    },
+                    "surcharges": {
+                        "name": "Surcharges"
                     }
                 }
             },
             "next_price": {
-                "name": "Next price"
+                "name": "Next price",
+                "state_attributes": {
+                    "data_source": {
+                        "name": "Data source"
+                    }
+                }
             },
             "today_minimum_price": {
                 "name": "Minimum price today"
@@ -238,8 +257,16 @@
                     }
                 }
             },
+            "source_price_horizon": {
+                "name": "{data_source} price horizon",
+                "state_attributes": {
+                    "prices": {
+                        "name": "Prices"
+                    }
+                }
+            },
             "refresh_status": {
-                "name": "Refresh status",
+                "name": "{data_source} refresh status",
                 "state": {
                     "ok": "OK",
                     "pending": "Pending",
@@ -250,19 +277,19 @@
                         "name": "Error category",
                         "state": {
                             "authentication": "The security token was rejected",
-                            "rate_limit": "Rate limited by ENTSO-E",
-                            "communication": "ENTSO-E could not be reached",
-                            "server": "ENTSO-E reported a server error",
-                            "invalid_data": "ENTSO-E returned unusable price data",
-                            "ambiguous_data": "ENTSO-E returned conflicting price data",
-                            "request_rejected": "ENTSO-E rejected the price request",
+                            "rate_limit": "Rate limited by the data source",
+                            "communication": "The data source could not be reached",
+                            "server": "The data source reported a server error",
+                            "invalid_data": "The data source returned unusable price data",
+                            "ambiguous_data": "The data source returned conflicting price data",
+                            "request_rejected": "The data source rejected the price request",
                             "storage": "Cached prices could not be read or saved"
                         }
                     }
                 }
             },
             "last_successful_refresh": {
-                "name": "Last successful refresh"
+                "name": "{data_source} last successful refresh"
             }
         }
     }

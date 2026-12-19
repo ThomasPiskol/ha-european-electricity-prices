@@ -112,6 +112,20 @@ same SDAC result; they differ in availability and timing, not in price. Each
 has its own cache, retry state and refresh health.
 _Avoid_: Provider, API, feed
 
+**Data source entities**:
+The entities of one selected data source: its current price, price horizon,
+refresh status and last successful refresh. They show only that source's
+prices and refresh health and are named with the source, for example "SMARD
+current price".
+_Avoid_: Provider sensors
+
+**Combined entities**:
+The entities that use the combined price schedule: current price, next price,
+daily statistics, price horizon and tomorrow-data availability. The current and
+next price, and each interval of the price horizon's schedule, name the data
+source the price comes from. They have no refresh health of their own.
+_Avoid_: Main entities, merged entities
+
 **Source priority**:
 The operator's ordering of the selected data sources, from most to least
 preferred. At setup it is the selected sources in the order ENTSO-E, SMARD,
