@@ -388,13 +388,13 @@ def no_requests() -> Generator[AsyncMock]:
 async def test_menu_hides_edit_remove_and_reorder_without_surcharges(
     hass: HomeAssistant,
 ) -> None:
-    """With nothing to change, only Add surcharge is offered."""
+    """With one source and no surcharge, only the two adding entries are offered."""
     entry = surcharge_entry(hass)
 
     result = await hass.config_entries.options.async_init(entry.entry_id)
 
     assert result["type"] is FlowResultType.MENU
-    assert result["menu_options"] == ["add_surcharge"]
+    assert result["menu_options"] == ["data_sources", "add_surcharge"]
 
 
 async def test_menu_offers_every_entry_with_surcharges(hass: HomeAssistant) -> None:
@@ -404,6 +404,7 @@ async def test_menu_offers_every_entry_with_surcharges(hass: HomeAssistant) -> N
     result = await hass.config_entries.options.async_init(entry.entry_id)
 
     assert result["menu_options"] == [
+        "data_sources",
         "add_surcharge",
         "edit_surcharge",
         "remove_surcharge",

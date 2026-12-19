@@ -129,7 +129,8 @@ _Avoid_: Main entities, merged entities
 **Source priority**:
 The operator's ordering of the selected data sources, from most to least
 preferred. At setup it is the selected sources in the order ENTSO-E, SMARD,
-Energy-Charts.
+Energy-Charts. The options change the selection and reorder it; an added
+source ranks last. A source is selected exactly when it is in the list.
 _Avoid_: Fallback chain, source ranking
 
 **Security token**:

@@ -109,6 +109,10 @@ the request boundary of all three clients with one `FakeUpstream` each, so
 config-flow and entry-setup tests choose which data sources work or fail; the
 `upstream` fixture is the ENTSO-E one.
 
+The options flow for data sources and their priority is tested in
+`tests/test_options_sources.py` through `hass.config_entries.options`, the
+entity registry, `hass_storage` and `hass.states` after the reload.
+
 Entities are tested through `hass.states` with the `sources` fixture
 (`tests/test_source_entities.py`): a data source's entities read only its own
 coordinator, and the combined entities read the combined price schedule

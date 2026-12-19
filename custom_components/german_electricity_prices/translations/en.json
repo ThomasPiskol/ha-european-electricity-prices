@@ -39,12 +39,42 @@
     "options": {
         "step": {
             "init": {
-                "description": "Choose what to change. Surcharges turn the day-ahead price into your dynamic tariff.",
+                "description": "Choose what to change. Data sources and their priority decide where the prices come from. Surcharges turn the day-ahead price into your dynamic tariff.",
                 "menu_options": {
+                    "data_sources": "Data sources",
+                    "source_priority": "Source priority",
                     "add_surcharge": "Add surcharge",
                     "edit_surcharge": "Edit surcharge",
                     "remove_surcharge": "Remove surcharge",
                     "reorder_surcharges": "Reorder surcharges"
+                }
+            },
+            "data_sources": {
+                "description": "Select the data sources the prices come from. SMARD and Energy-Charts need no credentials. Selecting ENTSO-E asks for a security token. A source you add ranks last; change that under Source priority. Removing a source deletes its entities and its stored prices.",
+                "data": {
+                    "data_sources": "Data sources"
+                },
+                "data_description": {
+                    "data_sources": "Select at least one data source."
+                }
+            },
+            "confirm_remove_sources": {
+                "description": "Remove these data sources: {sources}? Their entities and stored prices are deleted, and removing ENTSO-E also deletes the stored security token. Submit to confirm, or close this dialog to keep them."
+            },
+            "token": {
+                "description": "Enter an ENTSO-E security token for Germany/Luxembourg. Generate it under My Account Settings on [transparency.entsoe.eu]({transparency_url}); API access must be granted for your account. **Submitting makes a live request to ENTSO-E to check the token. It takes around 20 seconds; please wait until it finishes.**",
+                "data": {
+                    "security_token": "ENTSO-E security token"
+                }
+            },
+            "source_priority": {
+                "description": "The combined price takes, for each moment, the price of the first data source in this order that knows it. Choose a data source and its new position.",
+                "data": {
+                    "source": "Data source",
+                    "position": "Position"
+                },
+                "data_description": {
+                    "position": "1 is the preferred source."
                 }
             },
             "add_surcharge": {
@@ -118,6 +148,7 @@
             }
         },
         "error": {
+            "no_data_source": "Select at least one data source.",
             "auth": "The ENTSO-E security token was rejected.",
             "connection": "ENTSO-E is temporarily unavailable. Please try again later.",
             "rate_limit": "ENTSO-E is temporarily rate limiting requests.",

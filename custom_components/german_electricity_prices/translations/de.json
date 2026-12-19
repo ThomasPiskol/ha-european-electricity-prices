@@ -39,12 +39,42 @@
     "options": {
         "step": {
             "init": {
-                "description": "Wähle, was du ändern möchtest. Aufschläge machen aus dem Day-Ahead-Preis deinen dynamischen Tarif.",
+                "description": "Wähle, was du ändern möchtest. Datenquellen und ihre Rangfolge bestimmen, woher die Preise kommen. Aufschläge machen aus dem Day-Ahead-Preis deinen dynamischen Tarif.",
                 "menu_options": {
+                    "data_sources": "Datenquellen",
+                    "source_priority": "Rangfolge der Datenquellen",
                     "add_surcharge": "Aufschlag hinzufügen",
                     "edit_surcharge": "Aufschlag bearbeiten",
                     "remove_surcharge": "Aufschlag entfernen",
                     "reorder_surcharges": "Aufschläge neu anordnen"
+                }
+            },
+            "data_sources": {
+                "description": "Wähle die Datenquellen, aus denen die Preise kommen. SMARD und Energy-Charts brauchen keine Zugangsdaten. Wenn du ENTSO-E auswählst, wird ein Sicherheitstoken abgefragt. Eine hinzugefügte Quelle steht an letzter Stelle; ändere das unter Rangfolge der Datenquellen. Das Entfernen einer Quelle löscht ihre Entitäten und ihre gespeicherten Preise.",
+                "data": {
+                    "data_sources": "Datenquellen"
+                },
+                "data_description": {
+                    "data_sources": "Wähle mindestens eine Datenquelle."
+                }
+            },
+            "confirm_remove_sources": {
+                "description": "Diese Datenquellen entfernen: {sources}? Ihre Entitäten und gespeicherten Preise werden gelöscht, und beim Entfernen von ENTSO-E wird auch das gespeicherte Sicherheitstoken gelöscht. Sende das Formular zum Bestätigen ab oder schließe den Dialog, um sie zu behalten."
+            },
+            "token": {
+                "description": "Gib ein ENTSO-E-Sicherheitstoken für die Gebotszone Deutschland/Luxemburg ein. Erzeuge es unter „My Account Settings“ auf [transparency.entsoe.eu]({transparency_url}); für dein Konto muss der API-Zugang freigeschaltet sein. **Beim Absenden wird live bei ENTSO-E geprüft, ob das Token gültig ist. Das dauert etwa 20 Sekunden; bitte warte, bis die Prüfung abgeschlossen ist.**",
+                "data": {
+                    "security_token": "ENTSO-E-Sicherheitstoken"
+                }
+            },
+            "source_priority": {
+                "description": "Der kombinierte Preis nimmt für jeden Zeitpunkt den Preis der ersten Datenquelle in dieser Reihenfolge, die ihn kennt. Wähle eine Datenquelle und ihre neue Position.",
+                "data": {
+                    "source": "Datenquelle",
+                    "position": "Position"
+                },
+                "data_description": {
+                    "position": "1 ist die bevorzugte Quelle."
                 }
             },
             "add_surcharge": {
@@ -118,6 +148,7 @@
             }
         },
         "error": {
+            "no_data_source": "Wähle mindestens eine Datenquelle aus.",
             "auth": "Das ENTSO-E-Sicherheitstoken wurde abgelehnt.",
             "connection": "ENTSO-E ist vorübergehend nicht erreichbar. Bitte versuche es später erneut.",
             "rate_limit": "ENTSO-E begrenzt vorübergehend die Anzahl der Anfragen.",
