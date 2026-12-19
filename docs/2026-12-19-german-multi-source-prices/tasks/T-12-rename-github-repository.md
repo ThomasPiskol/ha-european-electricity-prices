@@ -1,6 +1,6 @@
 # T-12: Rename the GitHub repository
 
-Status: open
+Status: resolved
 
 - **ID:** T-12
 - **Stories:** US-01 (criterion 3)

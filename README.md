@@ -166,7 +166,7 @@ submission or release exists yet, so HACS installs from the default branch.
 Once the repository is public:
 
 1. In HACS, open the three-dot menu, choose **Custom repositories**, enter
-   `https://github.com/ThomasPiskol/ha-european-electricity-prices` and select the type
+   `https://github.com/ThomasPiskol/ha-german-electricity-prices` and select the type
    **Integration**.
 2. Search for **German Electricity Prices** in HACS, download it and restart Home Assistant.
 
@@ -933,7 +933,7 @@ outside Home Assistant.
   owners of the data, or Home Assistant. Their
   names are used only to identify the source of the data. "ENTSO-E", "SMARD",
   "Energy-Charts" and related names and logos belong to their owners. Do not
-  contact them for support with German Electricity Prices; [open an issue](https://github.com/ThomasPiskol/ha-european-electricity-prices/issues)
+  contact them for support with German Electricity Prices; [open an issue](https://github.com/ThomasPiskol/ha-german-electricity-prices/issues)
   here instead.
 - **No warranty on the data.** The publishers do not guarantee the data's
   accuracy, completeness or timeliness (SMARD excludes liability for it
@@ -964,7 +964,7 @@ outside Home Assistant.
 ## Contributing
 
 Bug reports and pull requests are welcome. Report problems in the
-[issue tracker](https://github.com/ThomasPiskol/ha-european-electricity-prices/issues)
+[issue tracker](https://github.com/ThomasPiskol/ha-german-electricity-prices/issues)
 with the `error_category` and debug logs (see [Troubleshooting](#troubleshooting)),
 never your token or captured price data. [CONTRIBUTING.md](CONTRIBUTING.md)
 covers the development setup, tests and how to handle the ENTSO-E token

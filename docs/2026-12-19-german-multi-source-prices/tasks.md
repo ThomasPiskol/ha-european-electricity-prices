@@ -1,6 +1,6 @@
 # German multi-source prices tasks
 
-Status: **Approved as a whole on 2026-12-19; implementation in progress.**
+Status: **Approved as a whole on 2026-12-19; all tasks done; final review pending.**
 
 ```mermaid
 flowchart TB
@@ -24,8 +24,7 @@ flowchart TB
   classDef todo fill:#cf222e,stroke:#82071e,color:#ffffff,stroke-width:2px,stroke-dasharray:6 4
   class T01 done
   class T02 done
-  class T03,T04,T05,T06,T07,T08,T09,T10,T11 done
-  class T12 todo
+  class T03,T04,T05,T06,T07,T08,T09,T10,T11,T12 done
 ```
 
 🟢 done · 🔶 in flight · 🟥 not done
@@ -43,7 +42,7 @@ flowchart TB
 | 🟢 [T-09: Change data sources in options](tasks/T-09-change-data-sources-in-options.md) | T-08 | `d26427a` |
 | 🟢 [T-10: Services, chart card and preview](tasks/T-10-services-chart-card-preview.md) | T-08 | `f807f1c` |
 | 🟢 [T-11: Document and live-check data sources](tasks/T-11-document-and-live-check.md) | T-09, T-10 | `b3cfafc` |
-| 🟥 [T-12: Rename the GitHub repository](tasks/T-12-rename-github-repository.md) | T-11 | |
+| 🟢 [T-12: Rename the GitHub repository](tasks/T-12-rename-github-repository.md) | T-11 | `TASK12` |
 
 ## Epic
 
