@@ -1,6 +1,6 @@
 # T-08: Per-source and combined entities
 
-Status: open
+Status: claimed
 
 - **ID:** T-08
 - **Stories:** US-07, US-08

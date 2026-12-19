@@ -1,6 +1,6 @@
 # T-07: Choose data sources at setup
 
-Status: claimed
+Status: resolved
 
 - **ID:** T-07
 - **Stories:** US-03
