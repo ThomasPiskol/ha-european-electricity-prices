@@ -1,6 +1,6 @@
 # T-02: Remove the auction choice
 
-Status: claimed
+Status: resolved
 
 - **ID:** T-02
 - **Stories:** US-02
