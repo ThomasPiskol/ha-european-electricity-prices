@@ -24,8 +24,8 @@ flowchart TB
   classDef todo fill:#cf222e,stroke:#82071e,color:#ffffff,stroke-width:2px,stroke-dasharray:6 4
   class T01 done
   class T02 done
-  class T03 done
-  class T04,T05,T06 inflight
+  class T03,T06 done
+  class T04,T05 inflight
   class T07,T08,T09,T10,T11,T12 todo
 ```
 
@@ -38,7 +38,7 @@ flowchart TB
 | 🟢 [T-03: Source-neutral refresh per data source](tasks/T-03-source-neutral-refresh.md) | T-02 | `9836844` |
 | 🔶 [T-04: SMARD data source](tasks/T-04-smard-data-source.md) | T-03 | |
 | 🔶 [T-05: Energy-Charts data source](tasks/T-05-energy-charts-data-source.md) | T-03 | |
-| 🔶 [T-06: Combined price schedule](tasks/T-06-combined-price-schedule.md) | T-03 | |
+| 🟢 [T-06: Combined price schedule](tasks/T-06-combined-price-schedule.md) | T-03 | `78063d1` |
 | 🟥 [T-07: Choose data sources at setup](tasks/T-07-choose-data-sources-at-setup.md) | T-04, T-05 | |
 | 🟥 [T-08: Per-source and combined entities](tasks/T-08-per-source-and-combined-entities.md) | T-06, T-07 | |
 | 🟥 [T-09: Change data sources in options](tasks/T-09-change-data-sources-in-options.md) | T-08 | |
