@@ -8,6 +8,8 @@ notes (see [CONTRIBUTING](CONTRIBUTING.md#releases)).
 
 ## Unreleased
 
+## v0.1.0 (2026-12-19)
+
 ### 2026-12-19: German multi-source prices
 
 [Epic](docs/2026-12-19-german-multi-source-prices/) ·
