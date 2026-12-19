@@ -64,7 +64,9 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
-          # The credentials are needed to push the release commit and tag.
+          # Pushes to main go through a deploy key, which the "Protect main"
+          # ruleset lets bypass its pull request and status check rules.
+          ssh-key: ${{ secrets.RELEASE_DEPLOY_KEY }}
           persist-credentials: true
 
       - name: Prepare the release

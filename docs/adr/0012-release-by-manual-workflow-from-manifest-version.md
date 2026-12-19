@@ -22,5 +22,12 @@ Considered options:
   the maintainer.
 
 A library such as bump-my-version was not adopted: the bump is a few lines, and the
-changelog and consistency checks are not covered by it. If `main` gets branch
-protection, the release workflow needs a bypass for `github-actions[bot]`.
+changelog and consistency checks are not covered by it.
+
+`main` is protected by a ruleset that requires pull requests and status checks.
+`GITHUB_TOKEN` cannot be a bypass actor in a user-owned repository, so the
+workflow pushes the release commit with a write deploy key, which is a bypass
+actor of the ruleset. A fine-grained personal access token would also work but
+expires and carries the owner's full bypass; a release pull request would keep the
+ruleset untouched but needs a second workflow run and a way to start the required
+checks on a pull request opened by a workflow.
