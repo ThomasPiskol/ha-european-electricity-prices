@@ -26,7 +26,6 @@ if TYPE_CHECKING:
 STORAGE_VERSION = 1
 PRICE_UNIT = "kWh"
 MAX_SCHEDULES = 2
-LEGACY_SDAC = "sdac"
 
 
 class InvalidCacheError(Exception):
@@ -144,11 +143,7 @@ class PriceCache:
         except HomeAssistantError, NotImplementedError:
             msg = "Unsupported or unreadable storage"
             raise InvalidCacheError(msg) from None
-        # Versions that offered EXAA stored the auction; its prices are outdated
-        # rather than untrusted, and absent means SDAC.
-        if raw is None or (
-            isinstance(raw, dict) and raw.get("auction", LEGACY_SDAC) != LEGACY_SDAC
-        ):
+        if raw is None:
             return None
         try:
             if not isinstance(raw, dict) or len(raw["schedules"]) > MAX_SCHEDULES:
@@ -217,8 +212,6 @@ class PriceCache:
 
 
 async def async_remove_caches(hass: HomeAssistant, entry_id: str) -> None:
-    """Delete everything an entry stored: every source's cache and the legacy one."""
+    """Delete everything an entry stored: every source's cache."""
     for data_source in DataSource:
         await PriceCache(hass, entry_id, data_source).async_remove()
-    # Before data sources, one cache per entry used the entry's key alone.
-    await Store(hass, STORAGE_VERSION, f"{DOMAIN}.{entry_id}").async_remove()

@@ -124,7 +124,7 @@ def _response(
 
 
 async def _async_get_chart_card(call: ServiceCall) -> dict[str, Any]:
-    """Return a ready-to-paste chart card; this never contacts ENTSO-E."""
+    """Return a ready-to-paste chart card; this never contacts a data source."""
     entry = _loaded_entry(call.hass, call.data[ATTR_CONFIG_ENTRY_ID])
     registry = er.async_get(call.hass)
     horizon, current = (
