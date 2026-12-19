@@ -1,6 +1,6 @@
 # T-06: Combined price schedule
 
-Status: open
+Status: claimed
 
 - **ID:** T-06
 - **Stories:** US-08 (criteria 2, 4 and 5, domain logic only)

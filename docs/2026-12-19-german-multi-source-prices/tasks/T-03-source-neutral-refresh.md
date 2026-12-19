@@ -1,6 +1,6 @@
 # T-03: Source-neutral refresh per data source
 
-Status: claimed
+Status: resolved
 
 - **ID:** T-03
 - **Stories:** enables US-05 to US-08

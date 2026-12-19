@@ -1,6 +1,6 @@
 # T-04: SMARD data source
 
-Status: open
+Status: claimed
 
 - **ID:** T-04
 - **Stories:** US-05

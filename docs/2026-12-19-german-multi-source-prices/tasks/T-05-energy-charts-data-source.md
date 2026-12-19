@@ -1,6 +1,6 @@
 # T-05: Energy-Charts data source
 
-Status: open
+Status: claimed
 
 - **ID:** T-05
 - **Stories:** US-06
