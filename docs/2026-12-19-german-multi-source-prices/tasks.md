@@ -26,7 +26,7 @@ flowchart TB
   class T02 done
   class T03,T04,T05,T06,T07,T08 done
   class T09 inflight
-  class T10,T10,T11,T12 todo
+  class T10,T11,T12 todo
 ```
 
 🟢 done · 🔶 in flight · 🟥 not done
