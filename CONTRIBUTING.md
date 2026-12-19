@@ -104,7 +104,10 @@ Refresh, retry and cache behavior is tested for any data source with the
 scripted `FakeUpstream` in `tests/conftest.py`, which implements the
 `PriceSource` interface (`custom_components/german_electricity_prices/price_source.py`).
 A data source's client raises only the `PriceSourceError` hierarchy; HTTP
-decoding is tested in the client's own tests.
+decoding is tested in the client's own tests. The `sources` fixture replaces
+the request boundary of all three clients with one `FakeUpstream` each, so
+config-flow and entry-setup tests choose which data sources work or fail; the
+`upstream` fixture is the ENTSO-E one.
 
 For DE-LU, test both live-response parsing and cache restoration against the
 zone's EUR currency. No-data schedules have no currency. When testing reloads,
@@ -142,8 +145,8 @@ An unset or empty token does not affect building the container, running Home
 Assistant or the test suite; only the live smoke check fails, with a clear
 message.
 
-- **Local Home Assistant** (`scripts/develop`): paste the token into the
-  integration's config flow. It is stored in `config/.storage`, which is
+- **Local Home Assistant** (`scripts/develop`): select ENTSO-E in the
+  integration's config flow and paste the token into its token step. It is stored in `config/.storage`, which is
   gitignored and survives container rebuilds; re-enter it only after deleting
   `config/`.
 - **Live smoke check** (introduced by T-03): reads `ENTSOE_SECURITY_TOKEN` and

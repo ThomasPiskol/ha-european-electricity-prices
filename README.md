@@ -125,12 +125,24 @@ Once the repository is public:
 
 1. Go to **Settings > Devices & services > Add integration** and select
    **German Electricity Prices**.
-2. Enter your ENTSO-E security token. The field is masked.
-3. Submit. German Electricity Prices performs a real price request to validate the token
-   before it creates the entry. ENTSO-E often needs 15 to 30 seconds
-   to answer, so the form stays busy for that long (the form says so); the prices it fetched are
-   reused for the first refresh. Home Assistant then shows its standard
-   **Name and assign** step for the new **German Electricity Prices** device; you can skip it.
+2. Choose the data sources: ENTSO-E, SMARD and Energy-Charts, all preselected.
+   At least one is required. The selected sources keep this order as their
+   source priority, most preferred first. SMARD and Energy-Charts need no
+   credentials.
+3. If ENTSO-E is selected, enter your ENTSO-E security token. The field is
+   masked, and this step is skipped without ENTSO-E.
+4. Submit. When a token was entered, German Electricity Prices performs a real
+   price request to validate it before it creates the entry. ENTSO-E often needs
+   15 to 30 seconds to answer, so the form stays busy for that long (the form
+   says so); the prices it fetched are reused for the first refresh. Home
+   Assistant then shows its standard **Name and assign** step for the new
+   **German Electricity Prices** device; you can skip it.
+
+Each selected data source runs its own refresh. Setup succeeds as long as at
+least one of them delivers prices or has valid cached prices; a data source that
+fails keeps retrying by itself. Until the per-source entities arrive, the
+existing entities follow the first data source in the source priority. An entry
+created before data sources could be chosen keeps using ENTSO-E only.
 
 Prices are the SDAC day-ahead prices, the coupled European auction with gate
 closure at 12:00 Berlin time. ENTSO-E requests ask for the SDAC series only,
@@ -144,7 +156,8 @@ entry reloads.
 
 When ENTSO-E rejects the token, Home Assistant marks the entry as needing
 re-authentication (**Settings > Devices & services**). Enter a new token; the
-entry, entities and their IDs stay unchanged.
+entry, entities and their IDs stay unchanged. An entry that does not use
+ENTSO-E has no token and is never asked to re-authenticate.
 
 Removing the entry also deletes its cached prices.
 
@@ -446,9 +459,11 @@ found. It needs apexcharts-card v3.0.0 or later.
   first refresh attempt finishes and `sensor.german_electricity_prices_last_successful_refresh` keeps the
   *restored* time; a restart is never shown as a successful refresh. Yesterday's
   cache is never used as a current price.
-- If there is **no** usable cache and the first request fails, setup does not
-  invent prices: Home Assistant shows the entry as failing to set up and retries
-  (or asks for re-authentication when the token was rejected).
+- If there is **no** usable cache and the first request of **every** selected
+  data source fails, setup does not invent prices: Home Assistant shows the
+  entry as failing to set up and retries (or asks for re-authentication when the
+  ENTSO-E token was rejected). When at least one data source works, the entry
+  loads and the others retry on their own.
 - An unreadable or corrupt cache is discarded and German Electricity Prices fetches fresh data,
   logging a warning ("Ignoring invalid cached prices; refetching"). If the
   fetch succeeds, `error_category` stays empty. `error_category` shows

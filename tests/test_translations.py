@@ -9,6 +9,7 @@ import pytest
 from homeassistant.helpers.typing import UNDEFINED
 
 from custom_components.german_electricity_prices import binary_sensor, sensor
+from custom_components.german_electricity_prices.price_source import DataSource
 
 TRANSLATIONS = (
     Path(__file__).parents[1]
@@ -139,3 +140,21 @@ def test_every_surcharge_form_error_has_a_translated_message(language: str) -> N
     ):
         assert strings[f"options.error.{key}"].strip()
     assert strings["options.abort.too_many_surcharges"].strip()
+
+
+@pytest.mark.parametrize("language", ["en", "de"])
+def test_setup_flow_is_worded_in_every_language(language: str) -> None:
+    """Each setup step, field, source, error and abort the flow can show exists."""
+    strings = _strings(TRANSLATIONS / f"{language}.json")
+
+    keys = [
+        "config.step.user.description",
+        "config.step.user.data.data_sources",
+        "config.step.token.description",
+        "config.step.token.data.security_token",
+        "config.step.reauth_confirm.data.security_token",
+        "config.error.no_data_source",
+        "config.abort.reauth_not_applicable",
+        *(f"selector.data_source.options.{source.value}" for source in DataSource),
+    ]
+    assert [key for key in keys if not strings.get(key, "").strip()] == []

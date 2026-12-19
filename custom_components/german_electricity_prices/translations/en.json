@@ -2,6 +2,15 @@
     "config": {
         "step": {
             "user": {
+                "description": "Choose where the day-ahead prices for Germany/Luxembourg come from. SMARD and Energy-Charts need no credentials. ENTSO-E needs a personal security token, which is requested next. The sources rank in the order listed: ENTSO-E, then SMARD, then Energy-Charts.",
+                "data": {
+                    "data_sources": "Data sources"
+                },
+                "data_description": {
+                    "data_sources": "Select at least one data source."
+                }
+            },
+            "token": {
                 "description": "Enter an ENTSO-E security token for Germany/Luxembourg. You need an ENTSO-E Transparency Platform account with RESTful API access: email transparency@entsoe.eu with the subject \"RESTful API access\", then generate the token under My Account Settings on [transparency.entsoe.eu]({transparency_url}). **Submitting makes a live request to ENTSO-E to check the token. It takes around 20 seconds; please wait until it finishes.**",
                 "data": {
                     "security_token": "ENTSO-E security token"
@@ -15,6 +24,7 @@
             }
         },
         "error": {
+            "no_data_source": "Select at least one data source.",
             "auth": "The ENTSO-E security token was rejected.",
             "connection": "ENTSO-E is temporarily unavailable. Please try again later.",
             "rate_limit": "ENTSO-E is temporarily rate limiting requests.",
@@ -22,7 +32,8 @@
             "unknown": "ENTSO-E rejected the price request."
         },
         "abort": {
-            "already_configured": "DE-LU day-ahead prices are already configured."
+            "already_configured": "DE-LU day-ahead prices are already configured.",
+            "reauth_not_applicable": "This entry does not use ENTSO-E, so there is no security token to replace."
         }
     },
     "options": {
@@ -125,6 +136,13 @@
         }
     },
     "selector": {
+        "data_source": {
+            "options": {
+                "entsoe": "ENTSO-E",
+                "smard": "SMARD",
+                "energy_charts": "Energy-Charts"
+            }
+        },
         "day": {
             "options": {
                 "today": "Today",

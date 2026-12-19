@@ -21,7 +21,9 @@ if TYPE_CHECKING:
     from pytest_homeassistant_custom_component.typing import WebSocketGenerator
 
 from custom_components.german_electricity_prices.const import (
+    CONF_DATA_SOURCES,
     CONF_SECURITY_TOKEN,
+    CONF_SOURCE_PRIORITY,
     DOMAIN,
 )
 from custom_components.german_electricity_prices.price_models import (
@@ -30,6 +32,12 @@ from custom_components.german_electricity_prices.price_models import (
     ScheduleStatus,
 )
 from custom_components.german_electricity_prices.price_source import (
+    DataSource,
+    PriceAuthenticationError,
+    PriceCommunicationError,
+    PriceInvalidDataError,
+    PriceRateLimitError,
+    PriceRequestError,
     PriceServerError,
 )
 
@@ -53,17 +61,46 @@ def test_domain_is_the_published_identity() -> None:
     assert json.loads(manifest.read_text(encoding="utf-8"))["domain"] == DOMAIN
 
 
+async def start_user_flow(hass: HomeAssistant) -> dict[str, Any]:
+    """Open the setup form."""
+    return await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": config_entries.SOURCE_USER}
+    )
+
+
+async def select_sources(
+    hass: HomeAssistant, result: dict[str, Any], *sources: str
+) -> dict[str, Any]:
+    """Submit the data source choice of the setup form."""
+    return await hass.config_entries.flow.async_configure(
+        result["flow_id"], {CONF_DATA_SOURCES: list(sources)}
+    )
+
+
+async def open_token_form(hass: HomeAssistant, source: str) -> dict[str, Any]:
+    """Open the token form of setup (all sources) or of reauth (ENTSO-E entry)."""
+    if source == config_entries.SOURCE_REAUTH:
+        entry = MockConfigEntry(
+            domain=DOMAIN,
+            unique_id=DE_LU.eic,
+            data={CONF_SECURITY_TOKEN: "synthetic-secret"},
+        )
+        entry.add_to_hass(hass)
+        return await hass.config_entries.flow.async_init(
+            DOMAIN, context={"source": source, "entry_id": entry.entry_id}
+        )
+    result = await start_user_flow(hass)
+    return await select_sources(hass, result, "entsoe", "smard", "energy_charts")
+
+
 @pytest.mark.parametrize(
     "source", [config_entries.SOURCE_USER, config_entries.SOURCE_REAUTH]
 )
 async def test_server_error_keeps_token_form_open(
-    hass: HomeAssistant, entry: MockConfigEntry, source: str
+    hass: HomeAssistant, source: str
 ) -> None:
     """Server errors allow retrying setup or replacement credentials."""
-    context = {"source": source}
-    if source == config_entries.SOURCE_REAUTH:
-        context["entry_id"] = entry.entry_id
-    result = await hass.config_entries.flow.async_init(DOMAIN, context=context)
+    result = await open_token_form(hass, source)
     with patch(
         FETCH,
         side_effect=PriceServerError("unavailable"),
@@ -79,13 +116,10 @@ async def test_server_error_keeps_token_form_open(
     "source", [config_entries.SOURCE_USER, config_entries.SOURCE_REAUTH]
 )
 async def test_token_forms_link_to_the_transparency_platform(
-    hass: HomeAssistant, entry: MockConfigEntry, source: str
+    hass: HomeAssistant, source: str
 ) -> None:
     """Token forms tell operators where to obtain ENTSO-E API access."""
-    context = {"source": source}
-    if source == config_entries.SOURCE_REAUTH:
-        context["entry_id"] = entry.entry_id
-    result = await hass.config_entries.flow.async_init(DOMAIN, context=context)
+    result = await open_token_form(hass, source)
     assert result["type"] is FlowResultType.FORM
     assert result["description_placeholders"]["transparency_url"] == (
         "https://transparency.entsoe.eu/"
@@ -93,12 +127,11 @@ async def test_token_forms_link_to_the_transparency_platform(
 
 
 async def test_setup_reuses_the_prices_the_flow_verified(
-    hass: HomeAssistant, upstream: FakeUpstream
+    hass: HomeAssistant, sources: dict[DataSource, FakeUpstream]
 ) -> None:
-    """Validation is the only request; setup adopts its result without refetching."""
-    result = await hass.config_entries.flow.async_init(
-        DOMAIN, context={"source": config_entries.SOURCE_USER}
-    )
+    """Validation is the only ENTSO-E request; setup adopts its result."""
+    upstream = sources[DataSource.ENTSOE]
+    result = await open_token_form(hass, config_entries.SOURCE_USER)
     result = await hass.config_entries.flow.async_configure(
         result["flow_id"], {CONF_SECURITY_TOKEN: "synthetic-secret"}
     )
@@ -120,10 +153,7 @@ async def test_setup_reuses_the_prices_the_flow_verified(
 
 async def test_valid_no_data_creates_one_de_lu_entry(hass: HomeAssistant) -> None:
     """Valid no-data is a usable flow result, not an authentication failure."""
-    result = await hass.config_entries.flow.async_init(
-        DOMAIN,
-        context={"source": config_entries.SOURCE_USER},
-    )
+    result = await open_token_form(hass, config_entries.SOURCE_USER)
 
     start = datetime(2026, 12, 6, 23, tzinfo=UTC)
     end = datetime(2026, 12, 7, 23, tzinfo=UTC)
@@ -149,30 +179,140 @@ async def test_valid_no_data_creates_one_de_lu_entry(hass: HomeAssistant) -> Non
     assert result["type"] is FlowResultType.CREATE_ENTRY
     assert result["title"] == "German Electricity Prices"
     assert result["result"].domain == DOMAIN
-    assert result["data"] == {CONF_SECURITY_TOKEN: "synthetic-secret"}
+    assert result["data"] == {
+        CONF_SECURITY_TOKEN: "synthetic-secret",
+        CONF_SOURCE_PRIORITY: ["entsoe", "smard", "energy_charts"],
+    }
     assert result["options"] == {}
 
 
-async def test_setup_asks_only_for_the_token_and_validates_it(
+async def test_setup_offers_every_data_source_preselected(
     hass: HomeAssistant,
 ) -> None:
-    """There is no auction choice: the form holds the token and nothing else."""
-    result = await hass.config_entries.flow.async_init(
-        DOMAIN, context={"source": config_entries.SOURCE_USER}
-    )
-    assert [str(key) for key in result["data_schema"].schema] == [CONF_SECURITY_TOKEN]
+    """The first step asks for the data sources only, all of them preselected."""
+    result = await start_user_flow(hass)
 
-    fetch = AsyncMock(return_value=())
+    assert result["type"] is FlowResultType.FORM
+    assert result["step_id"] == "user"
+    assert [str(key) for key in result["data_schema"].schema] == [CONF_DATA_SOURCES]
+    assert defaults_of(result) == {
+        CONF_DATA_SOURCES: ["entsoe", "smard", "energy_charts"]
+    }
+    selector = next(iter(result["data_schema"].schema.values()))
+    assert selector.config["options"] == ["entsoe", "smard", "energy_charts"]
+    assert selector.config["multiple"] is True
+
+
+async def test_only_smard_needs_no_token_and_asks_nothing(
+    hass: HomeAssistant,
+) -> None:
+    """Without ENTSO-E there is no token step and no request during setup."""
+    result = await start_user_flow(hass)
+
     with (
-        patch(FETCH, fetch),
+        patch(FETCH, new_callable=AsyncMock) as fetch,
         patch(SETUP_ENTRY, return_value=True),
     ):
+        result = await select_sources(hass, result, "smard")
+
+    fetch.assert_not_awaited()
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert result["title"] == "German Electricity Prices"
+    assert result["data"] == {CONF_SOURCE_PRIORITY: ["smard"]}
+    assert result["options"] == {}
+    assert result["result"].unique_id == DE_LU.eic
+
+
+async def test_all_three_sources_ask_for_a_token_and_validate_it(
+    hass: HomeAssistant,
+) -> None:
+    """ENTSO-E needs the token step; the stored priority is the default order."""
+    result = await start_user_flow(hass)
+
+    result = await select_sources(hass, result, "energy_charts", "smard", "entsoe")
+
+    assert result["type"] is FlowResultType.FORM
+    assert result["step_id"] == "token"
+    assert [str(key) for key in result["data_schema"].schema] == [CONF_SECURITY_TOKEN]
+    fetch = AsyncMock(return_value=())
+    with patch(FETCH, fetch), patch(SETUP_ENTRY, return_value=True):
         result = await hass.config_entries.flow.async_configure(
             result["flow_id"], {CONF_SECURITY_TOKEN: "synthetic-secret"}
         )
 
     fetch.assert_awaited_once_with(hass, "synthetic-secret")
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert result["data"] == {
+        CONF_SECURITY_TOKEN: "synthetic-secret",
+        CONF_SOURCE_PRIORITY: ["entsoe", "smard", "energy_charts"],
+    }
     assert result["options"] == {}
+
+
+async def test_priority_keeps_the_default_order_of_the_selected_sources(
+    hass: HomeAssistant,
+) -> None:
+    """Dropping ENTSO-E leaves SMARD before Energy-Charts, however submitted."""
+    result = await start_user_flow(hass)
+
+    with patch(SETUP_ENTRY, return_value=True):
+        result = await select_sources(hass, result, "energy_charts", "smard")
+
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert result["data"] == {CONF_SOURCE_PRIORITY: ["smard", "energy_charts"]}
+
+
+@pytest.mark.parametrize(
+    ("error", "reason"),
+    [
+        (PriceAuthenticationError("rejected"), "auth"),
+        (PriceCommunicationError("offline"), "connection"),
+        (PriceRateLimitError(600), "rate_limit"),
+        (PriceInvalidDataError("garbage"), "invalid_data"),
+        (PriceRequestError("refused"), "unknown"),
+    ],
+)
+async def test_an_invalid_token_shows_the_error_and_allows_a_retry(
+    hass: HomeAssistant, error: Exception, reason: str
+) -> None:
+    """A token that fails validation keeps the token step open."""
+    result = await start_user_flow(hass)
+    result = await select_sources(hass, result, "entsoe", "smard")
+
+    with patch(FETCH, side_effect=error):
+        result = await hass.config_entries.flow.async_configure(
+            result["flow_id"], {CONF_SECURITY_TOKEN: "wrong"}
+        )
+
+    assert result["type"] is FlowResultType.FORM
+    assert result["step_id"] == "token"
+    assert result["errors"] == {"base": reason}
+    assert hass.config_entries.async_entries(DOMAIN) == []
+
+
+async def test_no_source_selected_shows_an_error_on_the_field(
+    hass: HomeAssistant,
+) -> None:
+    """At least one data source must be selected."""
+    result = await start_user_flow(hass)
+
+    result = await select_sources(hass, result)
+
+    assert result["type"] is FlowResultType.FORM
+    assert result["step_id"] == "user"
+    assert result["errors"] == {CONF_DATA_SOURCES: "no_data_source"}
+    assert hass.config_entries.async_entries(DOMAIN) == []
+
+
+@pytest.mark.usefixtures("entry")
+async def test_a_second_entry_is_refused_before_asking_anything(
+    hass: HomeAssistant,
+) -> None:
+    """One entry per instance: the setup flow aborts at once."""
+    result = await start_user_flow(hass)
+
+    assert result["type"] is FlowResultType.ABORT
+    assert result["reason"] == "already_configured"
 
 
 async def open_options_step(
@@ -738,3 +878,57 @@ async def test_preview_waits_for_a_value(
     [message] = await preview(hass, hass_ws_client, result, {"name": ""}, events=0)
 
     assert message["success"] is True
+
+
+async def start_reauth(hass: HomeAssistant, entry: MockConfigEntry) -> dict[str, Any]:
+    """Start reauthentication of an entry."""
+    return await hass.config_entries.flow.async_init(
+        DOMAIN,
+        context={"source": config_entries.SOURCE_REAUTH, "entry_id": entry.entry_id},
+    )
+
+
+async def test_reauth_replaces_the_token_and_keeps_the_sources(
+    hass: HomeAssistant,
+) -> None:
+    """Reauth of an entry with ENTSO-E asks for a new token and keeps the rest."""
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        unique_id=DE_LU.eic,
+        data={
+            CONF_SECURITY_TOKEN: "old",
+            CONF_SOURCE_PRIORITY: ["entsoe", "energy_charts"],
+        },
+    )
+    entry.add_to_hass(hass)
+
+    result = await start_reauth(hass, entry)
+    assert result["step_id"] == "reauth_confirm"
+    with patch(FETCH, new_callable=AsyncMock), patch(SETUP_ENTRY, return_value=True):
+        result = await hass.config_entries.flow.async_configure(
+            result["flow_id"], {CONF_SECURITY_TOKEN: "new"}
+        )
+
+    assert result["type"] is FlowResultType.ABORT
+    assert result["reason"] == "reauth_successful"
+    assert entry.data == {
+        CONF_SECURITY_TOKEN: "new",
+        CONF_SOURCE_PRIORITY: ["entsoe", "energy_charts"],
+    }
+
+
+async def test_reauth_of_an_entry_that_does_not_use_entsoe_is_refused(
+    hass: HomeAssistant,
+) -> None:
+    """Without ENTSO-E there is no token to replace, so no form is shown."""
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        unique_id=DE_LU.eic,
+        data={CONF_SOURCE_PRIORITY: ["smard", "energy_charts"]},
+    )
+    entry.add_to_hass(hass)
+
+    result = await start_reauth(hass, entry)
+
+    assert result["type"] is FlowResultType.ABORT
+    assert result["reason"] == "reauth_not_applicable"

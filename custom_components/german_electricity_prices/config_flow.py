@@ -23,12 +23,19 @@ from homeassistant.helpers.selector import (
     TextSelectorType,
 )
 
-from .const import CONF_SECURITY_TOKEN, CONF_SURCHARGES, DOMAIN
-from .data import entry_surcharges, store_prefetched
+from .const import (
+    CONF_DATA_SOURCES,
+    CONF_SECURITY_TOKEN,
+    CONF_SOURCE_PRIORITY,
+    CONF_SURCHARGES,
+    DOMAIN,
+)
+from .data import entry_source_priority, entry_surcharges, store_prefetched
 from .preview import async_setup_preview, form_errors
 from .price_client import EntsoePriceClient
 from .price_models import DE_LU, PriceSchedule
 from .price_source import (
+    SOURCE_PRIORITY,
     DataSource,
     PriceAuthenticationError,
     PriceCommunicationError,
@@ -98,10 +105,16 @@ class ElectricityPricesFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
 
     VERSION = 1
 
+    def __init__(self) -> None:
+        """Remember the sources chosen in the first step."""
+        self._source_priority: list[DataSource] = []
+
     async def async_step_reauth(
         self, _entry_data: dict
     ) -> config_entries.ConfigFlowResult:
-        """Start reauthentication without changing the entry identity."""
+        """Start reauthentication, which only an entry using ENTSO-E can need."""
+        if DataSource.ENTSOE not in entry_source_priority(self._get_reauth_entry()):
+            return self.async_abort(reason="reauth_not_applicable")
         return await self.async_step_reauth_confirm()
 
     async def async_step_reauth_confirm(
@@ -135,20 +148,57 @@ class ElectricityPricesFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
         self,
         user_input: dict | None = None,
     ) -> config_entries.ConfigFlowResult:
-        """Handle a flow initialized by the user."""
+        """Choose the data sources; their source priority follows the default."""
+        await self._async_claim_identity()
+        errors = {}
+        if user_input is not None:
+            selected = set(user_input[CONF_DATA_SOURCES])
+            self._source_priority = [
+                source for source in SOURCE_PRIORITY if source in selected
+            ]
+            if not self._source_priority:
+                errors[CONF_DATA_SOURCES] = "no_data_source"
+            elif DataSource.ENTSOE in self._source_priority:
+                return await self.async_step_token()
+            else:
+                return self._create_entry()
+
+        return self.async_show_form(
+            step_id="user",
+            data_schema=vol.Schema(
+                {
+                    vol.Required(
+                        CONF_DATA_SOURCES,
+                        default=(user_input or {}).get(
+                            CONF_DATA_SOURCES,
+                            [source.value for source in SOURCE_PRIORITY],
+                        ),
+                    ): SelectSelector(
+                        SelectSelectorConfig(
+                            options=[source.value for source in SOURCE_PRIORITY],
+                            multiple=True,
+                            mode=SelectSelectorMode.LIST,
+                            translation_key="data_source",
+                        )
+                    ),
+                },
+            ),
+            errors=errors,
+        )
+
+    async def async_step_token(
+        self,
+        user_input: dict | None = None,
+    ) -> config_entries.ConfigFlowResult:
+        """Ask for the ENTSO-E security token and check it with a live request."""
         errors = {}
         if user_input is not None:
             errors = await async_validate(self.hass, user_input[CONF_SECURITY_TOKEN])
             if not errors:
-                await self.async_set_unique_id(DE_LU.eic)
-                self._abort_if_unique_id_configured()
-                return self.async_create_entry(
-                    title="German Electricity Prices",
-                    data={CONF_SECURITY_TOKEN: user_input[CONF_SECURITY_TOKEN]},
-                )
+                return self._create_entry(user_input[CONF_SECURITY_TOKEN])
 
         return self.async_show_form(
-            step_id="user",
+            step_id="token",
             data_schema=vol.Schema(
                 {
                     vol.Required(
@@ -164,6 +214,21 @@ class ElectricityPricesFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
             errors=errors,
             description_placeholders=TOKEN_HELP_PLACEHOLDERS,
         )
+
+    async def _async_claim_identity(self) -> None:
+        """Allow one entry per Home Assistant instance."""
+        await self.async_set_unique_id(DE_LU.eic, raise_on_progress=False)
+        self._abort_if_unique_id_configured()
+
+    def _create_entry(
+        self, token: str | None = None
+    ) -> config_entries.ConfigFlowResult:
+        data: dict[str, Any] = {
+            CONF_SOURCE_PRIORITY: [source.value for source in self._source_priority]
+        }
+        if token is not None:
+            data[CONF_SECURITY_TOKEN] = token
+        return self.async_create_entry(title="German Electricity Prices", data=data)
 
     @staticmethod
     @callback
