@@ -18,6 +18,7 @@ from .price_models import (
     PriceSchedule,
     ScheduleStatus,
 )
+from .price_source import DataSource
 
 if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant
@@ -122,12 +123,14 @@ def _deserialize(raw: dict[str, Any]) -> PriceSchedule:
 
 
 class PriceCache:
-    """Persist the current and next delivery-day schedules of one config entry."""
+    """Persist the current and next delivery-day schedules of one data source."""
 
-    def __init__(self, hass: HomeAssistant, entry_id: str) -> None:
-        """Bind the cache to the entry-owned storage key."""
+    def __init__(
+        self, hass: HomeAssistant, entry_id: str, data_source: DataSource
+    ) -> None:
+        """Bind the cache to the storage key of the entry and data source."""
         self._store: Store[dict[str, Any]] = Store(
-            hass, STORAGE_VERSION, f"{DOMAIN}.{entry_id}"
+            hass, STORAGE_VERSION, f"{DOMAIN}.{entry_id}.{data_source.value}"
         )
 
     async def async_load(self, now: datetime) -> CachedPrices | None:
@@ -209,5 +212,13 @@ class PriceCache:
             return False
 
     async def async_remove(self) -> None:
-        """Delete this entry's cache and any pending write."""
+        """Delete this cache and any pending write."""
         await self._store.async_remove()
+
+
+async def async_remove_caches(hass: HomeAssistant, entry_id: str) -> None:
+    """Delete everything an entry stored: every source's cache and the legacy one."""
+    for data_source in DataSource:
+        await PriceCache(hass, entry_id, data_source).async_remove()
+    # Before data sources, one cache per entry used the entry's key alone.
+    await Store(hass, STORAGE_VERSION, f"{DOMAIN}.{entry_id}").async_remove()

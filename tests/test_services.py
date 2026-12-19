@@ -16,10 +16,10 @@ from homeassistant.helpers import entity_registry as er
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.german_electricity_prices.const import DOMAIN
-from custom_components.german_electricity_prices.price_client import (
-    EntsoeCommunicationError,
-)
 from custom_components.german_electricity_prices.price_models import ScheduleStatus
+from custom_components.german_electricity_prices.price_source import (
+    PriceCommunicationError,
+)
 
 from .conftest import START, TODAY, TOKEN, TOMORROW, day_schedule, setup_entry
 
@@ -125,7 +125,7 @@ async def test_offline_restored_data_reports_error_and_the_original_success(
     await hass.config_entries.async_unload(entry.entry_id)
 
     clock.tick(timedelta(hours=3))
-    upstream.fail_all(EntsoeCommunicationError("offline"))
+    upstream.fail_all(PriceCommunicationError("offline"))
     await setup_entry(hass, entry)
 
     response = await get_prices(hass, config_entry_id=entry.entry_id, day="today")
@@ -143,7 +143,7 @@ async def test_failed_day_without_snapshot_raises_while_the_other_is_served(
     upstream: FakeUpstream,
 ) -> None:
     """A day that could not be retrieved is an error, not an empty schedule."""
-    upstream.responses[TOMORROW] = EntsoeCommunicationError("offline")
+    upstream.responses[TOMORROW] = PriceCommunicationError("offline")
     await setup_entry(hass, entry)
 
     today = await get_prices(hass, config_entry_id=entry.entry_id, day="today")

@@ -24,13 +24,13 @@ from custom_components.german_electricity_prices.const import (
     CONF_SECURITY_TOKEN,
     DOMAIN,
 )
-from custom_components.german_electricity_prices.price_client import (
-    EntsoeServerError,
-)
 from custom_components.german_electricity_prices.price_models import (
     DE_LU,
     PriceSchedule,
     ScheduleStatus,
+)
+from custom_components.german_electricity_prices.price_source import (
+    PriceServerError,
 )
 
 from .conftest import TODAY, TOMORROW, FakeUpstream, day_schedule, setup_entry
@@ -66,7 +66,7 @@ async def test_server_error_keeps_token_form_open(
     result = await hass.config_entries.flow.async_init(DOMAIN, context=context)
     with patch(
         FETCH,
-        side_effect=EntsoeServerError("unavailable"),
+        side_effect=PriceServerError("unavailable"),
     ):
         result = await hass.config_entries.flow.async_configure(
             result["flow_id"], {CONF_SECURITY_TOKEN: "replacement"}

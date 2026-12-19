@@ -8,10 +8,10 @@ from typing import TYPE_CHECKING
 import pytest
 from homeassistant.helpers import entity_registry as er
 
-from custom_components.german_electricity_prices.price_client import (
-    EntsoeCommunicationError,
-)
 from custom_components.german_electricity_prices.price_models import ScheduleStatus
+from custom_components.german_electricity_prices.price_source import (
+    PriceCommunicationError,
+)
 
 from .conftest import (
     TOMORROW,
@@ -62,7 +62,7 @@ async def test_cached_availability_survives_a_failed_refresh_visibly(
     """The cached indication stays on while refresh health reports the failure."""
     await setup_entry(hass, entry)
     await hass.config_entries.async_unload(entry.entry_id)
-    upstream.fail_all(EntsoeCommunicationError("offline"))
+    upstream.fail_all(PriceCommunicationError("offline"))
 
     clock.tick(timedelta(hours=1))
     await setup_entry(hass, entry)

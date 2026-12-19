@@ -10,7 +10,6 @@ from homeassistant.helpers.event import async_track_point_in_utc_time
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from homeassistant.util import dt as dt_util
 
-from .const import ATTRIBUTION
 from .coordinator import ElectricityPricesDataUpdateCoordinator
 from .price_stats import next_change
 
@@ -31,7 +30,6 @@ class ElectricityPricesEntity(
 ):
     """German Electricity Prices coordinator entity."""
 
-    _attr_attribution = ATTRIBUTION
     _attr_has_entity_name = True
 
     def __init__(
@@ -42,6 +40,7 @@ class ElectricityPricesEntity(
         """Initialize."""
         super().__init__(coordinator)
         self.entity_description = entity_description
+        self._attr_attribution = coordinator.attribution
         self._attr_unique_id = entity_unique_id(
             coordinator.config_entry, entity_description.key
         )

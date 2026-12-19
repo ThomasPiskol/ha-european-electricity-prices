@@ -16,8 +16,8 @@ if TYPE_CHECKING:
     from homeassistant.loader import Integration
 
     from .coordinator import ElectricityPricesDataUpdateCoordinator
-    from .price_client import EntsoePriceClient
     from .price_models import PriceSchedule
+    from .price_source import DataSource
     from .tariff import Surcharge
 
 
@@ -28,10 +28,14 @@ type ElectricityPricesConfigEntry = ConfigEntry[ElectricityPricesData]
 class ElectricityPricesData:
     """Shared German Electricity Prices runtime data."""
 
-    client: EntsoePriceClient
-    coordinator: ElectricityPricesDataUpdateCoordinator
+    coordinators: tuple[ElectricityPricesDataUpdateCoordinator, ...]
     integration: Integration
     surcharges: tuple[Surcharge, ...]
+
+    @property
+    def coordinator(self) -> ElectricityPricesDataUpdateCoordinator:
+        """Return the highest-priority data source's coordinator, used by entities."""
+        return self.coordinators[0]
 
 
 def entry_surcharges(entry: ConfigEntry) -> tuple[Surcharge, ...]:
@@ -39,9 +43,15 @@ def entry_surcharges(entry: ConfigEntry) -> tuple[Surcharge, ...]:
     return surcharges_from_options(entry.options.get(CONF_SURCHARGES))
 
 
-def entry_retry_state(hass: HomeAssistant, entry: ConfigEntry) -> RetryState:
-    """Share request limits even when the entry has no loaded coordinator."""
-    return hass.data.setdefault(DOMAIN, {}).setdefault(entry.entry_id, RetryState())
+def entry_retry_state(
+    hass: HomeAssistant, entry: ConfigEntry, data_source: DataSource
+) -> RetryState:
+    """Share one source's request limits even when it has no loaded coordinator."""
+    return (
+        hass.data.setdefault(DOMAIN, {})
+        .setdefault(entry.entry_id, {})
+        .setdefault(data_source, RetryState())
+    )
 
 
 PREFETCH_KEY = "prefetched"
@@ -49,13 +59,20 @@ VERIFIED_KEY = "verified"
 PREFETCH_MAX_AGE = timedelta(minutes=2)
 
 
-def _store(hass: HomeAssistant, key: str, schedules: tuple[PriceSchedule, ...]) -> None:
-    hass.data.setdefault(DOMAIN, {})[key] = (datetime.now(UTC), schedules)
+def _store(
+    hass: HomeAssistant,
+    key: str,
+    data_source: DataSource,
+    schedules: tuple[PriceSchedule, ...],
+) -> None:
+    hass.data.setdefault(DOMAIN, {})[key, data_source] = (datetime.now(UTC), schedules)
 
 
-def _pop(hass: HomeAssistant, key: str) -> tuple[PriceSchedule, ...]:
+def _pop(
+    hass: HomeAssistant, key: str, data_source: DataSource
+) -> tuple[PriceSchedule, ...]:
     """Return fresh schedules, once."""
-    stored = hass.data.setdefault(DOMAIN, {}).pop(key, None)
+    stored = hass.data.setdefault(DOMAIN, {}).pop((key, data_source), None)
     if stored is None:
         return ()
     stored_at, schedules = stored
@@ -64,21 +81,29 @@ def _pop(hass: HomeAssistant, key: str) -> tuple[PriceSchedule, ...]:
     return schedules
 
 
-def store_prefetched(hass: HomeAssistant, schedules: tuple[PriceSchedule, ...]) -> None:
+def store_prefetched(
+    hass: HomeAssistant, data_source: DataSource, schedules: tuple[PriceSchedule, ...]
+) -> None:
     """Keep schedules the config flow just verified so setup need not refetch."""
-    _store(hass, PREFETCH_KEY, schedules)
+    _store(hass, PREFETCH_KEY, data_source, schedules)
 
 
-def pop_prefetched(hass: HomeAssistant) -> tuple[PriceSchedule, ...]:
+def pop_prefetched(
+    hass: HomeAssistant, data_source: DataSource
+) -> tuple[PriceSchedule, ...]:
     """Return fresh verified schedules, once."""
-    return _pop(hass, PREFETCH_KEY)
+    return _pop(hass, PREFETCH_KEY, data_source)
 
 
-def store_verified(hass: HomeAssistant, schedules: tuple[PriceSchedule, ...]) -> None:
+def store_verified(
+    hass: HomeAssistant, data_source: DataSource, schedules: tuple[PriceSchedule, ...]
+) -> None:
     """Keep what this process already verified across a reload of the entry."""
-    _store(hass, VERIFIED_KEY, schedules)
+    _store(hass, VERIFIED_KEY, data_source, schedules)
 
 
-def pop_verified(hass: HomeAssistant) -> tuple[PriceSchedule, ...]:
+def pop_verified(
+    hass: HomeAssistant, data_source: DataSource
+) -> tuple[PriceSchedule, ...]:
     """Return schedules verified before a reload, once and only while fresh."""
-    return _pop(hass, VERIFIED_KEY)
+    return _pop(hass, VERIFIED_KEY, data_source)

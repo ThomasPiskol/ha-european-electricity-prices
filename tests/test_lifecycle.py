@@ -12,11 +12,12 @@ from homeassistant.config_entries import ConfigEntryState
 from homeassistant.const import STATE_UNAVAILABLE
 from homeassistant.helpers.storage import Store
 
-from custom_components.german_electricity_prices.price_client import (
-    EntsoeCommunicationError,
-    EntsoeRateLimitError,
-)
 from custom_components.german_electricity_prices.price_models import ScheduleStatus
+from custom_components.german_electricity_prices.price_source import (
+    DataSource,
+    PriceCommunicationError,
+    PriceRateLimitError,
+)
 
 from .conftest import (
     START,
@@ -49,8 +50,8 @@ def price(hass: HomeAssistant) -> float | None:
 
 
 def cache_key(entry: MockConfigEntry) -> str:
-    """Return the entry-owned storage key."""
-    return f"german_electricity_prices.{entry.entry_id}"
+    """Return the storage key owned by the entry's ENTSO-E data source."""
+    return f"german_electricity_prices.{entry.entry_id}.entsoe"
 
 
 def stored_schedules(
@@ -75,6 +76,23 @@ async def test_setup_shows_price_and_healthy_refresh(
     assert status.state == "ok"
     assert status.attributes["error_category"] is None
     assert hass.states.get(LAST_REFRESH).state == START.isoformat()
+
+
+async def test_setup_creates_the_entsoe_coordinator_and_attribution(
+    hass: HomeAssistant,
+    entry: MockConfigEntry,
+    upstream: FakeUpstream,  # noqa: ARG001
+) -> None:
+    """Only ENTSO-E is configured today, and its entities credit it."""
+    await setup_entry(hass, entry)
+
+    coordinators = entry.runtime_data.coordinators
+    assert [coordinator.data_source for coordinator in coordinators] == [
+        DataSource.ENTSOE
+    ]
+    assert entry.runtime_data.coordinator is coordinators[0]
+    attribution = hass.states.get(PRICE).attributes["attribution"]
+    assert attribution == "Source: ENTSO-E Transparency Platform"
 
 
 async def test_saved_cache_is_bounded_and_holds_no_secret(
@@ -107,7 +125,7 @@ async def test_offline_restart_serves_saved_tomorrow_as_today(
     await hass.config_entries.async_unload(entry.entry_id)
 
     clock.tick(timedelta(days=1))
-    upstream.fail_all(EntsoeCommunicationError("offline"))
+    upstream.fail_all(PriceCommunicationError("offline"))
     upstream.calls.clear()
     assert await setup_entry(hass, entry) is ConfigEntryState.LOADED
 
@@ -132,7 +150,7 @@ async def test_restored_cache_is_not_a_successful_refresh(
     await hass.config_entries.async_unload(entry.entry_id)
 
     clock.tick(timedelta(hours=3))
-    upstream.fail_all(EntsoeRateLimitError(600))
+    upstream.fail_all(PriceRateLimitError(600))
     assert await setup_entry(hass, entry) is ConfigEntryState.LOADED
 
     assert hass.states.get(LAST_REFRESH).state == START.isoformat()
@@ -208,7 +226,7 @@ async def test_invalid_cache_never_yields_a_price_and_upstream_recovers(
     data = await _saved_valid_cache(hass, entry, hass_storage)
     corrupt(data)
 
-    upstream.fail_all(EntsoeCommunicationError("offline"))
+    upstream.fail_all(PriceCommunicationError("offline"))
     assert await setup_entry(hass, entry) is ConfigEntryState.SETUP_RETRY
     assert price(hass) is None
 
@@ -259,7 +277,7 @@ async def test_expired_cache_is_discarded(
     await hass.config_entries.async_unload(entry.entry_id)
 
     clock.tick(timedelta(days=3))
-    upstream.fail_all(EntsoeCommunicationError("offline"))
+    upstream.fail_all(PriceCommunicationError("offline"))
     assert await setup_entry(hass, entry) is ConfigEntryState.SETUP_RETRY
     assert price(hass) is None
 
@@ -276,7 +294,7 @@ async def test_stored_auction_option_is_ignored(
 
     hass.config_entries.async_update_entry(entry, options={"auction": "exaa"})
     clock.tick(timedelta(hours=3))
-    upstream.fail_all(EntsoeCommunicationError("offline"))
+    upstream.fail_all(PriceCommunicationError("offline"))
     assert await setup_entry(hass, entry) is ConfigEntryState.LOADED
 
     assert price(hass) == 0.10
@@ -292,7 +310,7 @@ async def test_cache_of_another_auction_is_never_served(
     data = await _saved_valid_cache(hass, entry, hass_storage)
     data["auction"] = "exaa"
 
-    upstream.fail_all(EntsoeCommunicationError("offline"))
+    upstream.fail_all(PriceCommunicationError("offline"))
     assert await setup_entry(hass, entry) is ConfigEntryState.SETUP_RETRY
 
     assert price(hass) is None
@@ -379,7 +397,7 @@ async def test_setup_without_coverage_retries_and_honors_rate_limit(
     clock: FrozenDateTimeFactory,
 ) -> None:
     """No cache and no prices: setup retries, but not before the rate limit ends."""
-    upstream.fail_all(EntsoeRateLimitError(1200))
+    upstream.fail_all(PriceRateLimitError(1200))
 
     assert await setup_entry(hass, entry) is ConfigEntryState.SETUP_RETRY
     assert upstream.calls == [TODAY]
@@ -406,7 +424,7 @@ async def test_reload_during_backoff_keeps_retrying_after_coverage_ends(
     await setup_entry(hass, entry)
 
     clock.tick(timedelta(hours=10, minutes=15))
-    upstream.fail_all(EntsoeRateLimitError(1200))
+    upstream.fail_all(PriceRateLimitError(1200))
     await entry.runtime_data.coordinator.async_refresh()
     await hass.config_entries.async_unload(entry.entry_id)
 

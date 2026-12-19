@@ -9,16 +9,16 @@ from datetime import UTC, datetime, time, timedelta
 from enum import StrEnum
 from typing import TYPE_CHECKING
 
-from .price_client import (
-    EntsoeAmbiguousDataError,
-    EntsoeAuthenticationError,
-    EntsoeCommunicationError,
-    EntsoeInvalidDocumentError,
-    EntsoePriceError,
-    EntsoeRateLimitError,
-    EntsoeServerError,
-)
 from .price_models import DE_LU, ScheduleStatus
+from .price_source import (
+    PriceAmbiguousDataError,
+    PriceAuthenticationError,
+    PriceCommunicationError,
+    PriceInvalidDataError,
+    PriceRateLimitError,
+    PriceServerError,
+    PriceSourceError,
+)
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
@@ -72,14 +72,14 @@ _TRANSIENT = (ErrorCategory.COMMUNICATION, ErrorCategory.SERVER)
 
 @dataclass(slots=True)
 class RetryState:
-    """Entry-wide request coordination that survives coordinator reloads."""
+    """Request coordination of one data source that survives coordinator reloads."""
 
     failures: int = 0
     not_before: datetime | None = None
     rate_limited: bool = False
     lock: asyncio.Lock = field(default_factory=asyncio.Lock)
 
-    def defer_rate_limit(self, now: datetime, error: EntsoeRateLimitError) -> datetime:
+    def defer_rate_limit(self, now: datetime, error: PriceRateLimitError) -> datetime:
         """Honor the upstream delay across refreshes."""
         self.not_before = now + timedelta(seconds=error.retry_after)
         self.rate_limited = True
@@ -88,17 +88,17 @@ class RetryState:
 
 # Most specific types first: ambiguous data is a kind of invalid data.
 _CLASSIFICATION = (
-    (EntsoeAuthenticationError, ErrorCategory.AUTHENTICATION),
-    (EntsoeRateLimitError, ErrorCategory.RATE_LIMIT),
-    (EntsoeCommunicationError, ErrorCategory.COMMUNICATION),
-    (EntsoeServerError, ErrorCategory.SERVER),
-    (EntsoeAmbiguousDataError, ErrorCategory.AMBIGUOUS_DATA),
-    (EntsoeInvalidDocumentError, ErrorCategory.INVALID_DATA),
+    (PriceAuthenticationError, ErrorCategory.AUTHENTICATION),
+    (PriceRateLimitError, ErrorCategory.RATE_LIMIT),
+    (PriceCommunicationError, ErrorCategory.COMMUNICATION),
+    (PriceServerError, ErrorCategory.SERVER),
+    (PriceAmbiguousDataError, ErrorCategory.AMBIGUOUS_DATA),
+    (PriceInvalidDataError, ErrorCategory.INVALID_DATA),
 )
 
 
-def classify(error: EntsoePriceError) -> ErrorCategory:
-    """Map a client failure to its safe health category."""
+def classify(error: PriceSourceError) -> ErrorCategory:
+    """Map a source failure to its safe health category."""
     return next(
         (
             category
@@ -109,7 +109,7 @@ def classify(error: EntsoePriceError) -> ErrorCategory:
     )
 
 
-def worst_failure(errors: list[EntsoePriceError]) -> EntsoePriceError:
+def worst_failure(errors: list[PriceSourceError]) -> PriceSourceError:
     """Pick the failure that decides category and retry timing."""
     return min(errors, key=lambda error: _PRIORITY.index(classify(error)))
 

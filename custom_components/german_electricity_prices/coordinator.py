@@ -11,9 +11,10 @@ from homeassistant.helpers.event import async_track_point_in_utc_time
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 from homeassistant.util import dt as dt_util
 
+from .const import DOMAIN, LOGGER
 from .price_cache import InvalidCacheError
-from .price_client import EntsoePriceError, EntsoeRateLimitError
 from .price_models import DE_LU, PriceSchedule, ScheduleStatus
+from .price_source import DataSource, PriceRateLimitError, PriceSourceError
 from .refresh import (
     UNUSABLE_RETRY_INTERVAL,
     ErrorCategory,
@@ -29,36 +30,38 @@ from .refresh import (
 
 if TYPE_CHECKING:
     from datetime import date
-    from logging import Logger
 
     from homeassistant.core import CALLBACK_TYPE, HomeAssistant
 
     from .data import ElectricityPricesConfigEntry
     from .price_cache import PriceCache
-    from .price_client import EntsoePriceClient
+    from .price_source import PriceSource
 
 
 # https://developers.home-assistant.io/docs/integration_fetching_data#coordinated-single-api-poll-for-data-for-all-entities
 class ElectricityPricesDataUpdateCoordinator(
     DataUpdateCoordinator[tuple[PriceSchedule, ...]],
 ):
-    """Fetch and share the DE-LU price schedules with offline-first health."""
+    """Fetch and share one data source's DE-LU price schedules, offline-first."""
 
     config_entry: ElectricityPricesConfigEntry
 
-    def __init__(  # noqa: PLR0913, PLR0917 -- Collaborators are injected for tests.
+    def __init__(
         self,
         hass: HomeAssistant,
-        logger: Logger,
-        name: str,
         config_entry: ElectricityPricesConfigEntry,
-        client: EntsoePriceClient,
+        source: PriceSource,
         cache: PriceCache,
         retry: RetryState,
     ) -> None:
         """Initialize without a fixed polling interval; refreshes are scheduled here."""
-        super().__init__(hass, logger, name=name, config_entry=config_entry)
-        self._client = client
+        super().__init__(
+            hass,
+            LOGGER,
+            name=f"{DOMAIN} {source.data_source.value}",
+            config_entry=config_entry,
+        )
+        self._source = source
         self._cache = cache
         self._retry = retry
         self._schedules: dict[date, PriceSchedule] = {}
@@ -72,6 +75,16 @@ class ElectricityPricesDataUpdateCoordinator(
         self.refresh_status = RefreshStatus.PENDING
         self.last_successful_refresh: datetime | None = None
         self.data = ()
+
+    @property
+    def data_source(self) -> DataSource:
+        """Return the data source this coordinator serves."""
+        return self._source.data_source
+
+    @property
+    def attribution(self) -> str:
+        """Return the credit its data source requires."""
+        return self._source.attribution
 
     @property
     def error_category(self) -> ErrorCategory | None:
@@ -96,7 +109,7 @@ class ElectricityPricesDataUpdateCoordinator(
         self.data = self._known_schedules()
 
     def verified_schedules(self) -> tuple[PriceSchedule, ...]:
-        """Return the schedules this process has verified with ENTSO-E."""
+        """Return the schedules this process has verified with the data source."""
         return tuple(
             schedule
             for day, schedule in self._schedules.items()
@@ -108,7 +121,7 @@ class ElectricityPricesDataUpdateCoordinator(
         Trust restored schedules that an earlier load already verified.
 
         A reload for an options change then recomputes prices from the cache
-        without asking ENTSO-E again.
+        without asking the data source again.
         """
         resumed = {
             schedule.delivery_date
@@ -194,11 +207,11 @@ class ElectricityPricesDataUpdateCoordinator(
             pending_verification=self._pending_verification,
         )
         fetched: dict[date, PriceSchedule] = {}
-        failures: list[EntsoePriceError] = []
+        failures: list[PriceSourceError] = []
         for day in requested:
             try:
-                fetched[day] = await self._client.async_fetch_day(DE_LU, day)
-            except EntsoePriceError as error:
+                fetched[day] = await self._source.async_fetch_day(DE_LU, day)
+            except PriceSourceError as error:
                 failures.append(error)
                 if classify(error) in (
                     ErrorCategory.AUTHENTICATION,
@@ -231,7 +244,11 @@ class ElectricityPricesDataUpdateCoordinator(
 
         # Setup without any usable coverage fails instead of inventing prices.
         abort_setup = first and not self._has_coverage(now)
-        if category is ErrorCategory.AUTHENTICATION:
+        # Only ENTSO-E has credentials the operator can replace.
+        if (
+            category is ErrorCategory.AUTHENTICATION
+            and self.data_source is DataSource.ENTSOE
+        ):
             self._auth_failed = True
             if abort_setup:
                 raise ConfigEntryAuthFailed(failure) from failure
@@ -245,12 +262,12 @@ class ElectricityPricesDataUpdateCoordinator(
     def _plan_retry(
         self,
         now: datetime,
-        failure: EntsoePriceError,
+        failure: PriceSourceError,
         category: ErrorCategory,
         *,
         schedule: bool,
     ) -> None:
-        if isinstance(failure, EntsoeRateLimitError):
+        if isinstance(failure, PriceRateLimitError):
             when = self._retry.defer_rate_limit(now, failure)
         elif is_transient(category):
             self._retry.failures += 1

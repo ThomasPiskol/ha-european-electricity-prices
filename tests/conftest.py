@@ -24,10 +24,12 @@ from custom_components.german_electricity_prices.price_client import (
 )
 from custom_components.german_electricity_prices.price_models import (
     DE_LU,
+    BiddingZone,
     PriceInterval,
     PriceSchedule,
     ScheduleStatus,
 )
+from custom_components.german_electricity_prices.price_source import DataSource
 
 if TYPE_CHECKING:
     from collections.abc import Generator
@@ -76,10 +78,13 @@ def day_schedule(
 
 
 class FakeUpstream:
-    """Stand-in for ENTSO-E: one scripted outcome per delivery day."""
+    """Scripted price source: one outcome per delivery day."""
 
-    def __init__(self) -> None:
+    attribution = "Scripted attribution"
+
+    def __init__(self, data_source: DataSource = DataSource.ENTSOE) -> None:
         """Start with both days published and no recorded calls."""
+        self.data_source = data_source
         self.responses: dict[date, PriceSchedule | Exception] = {
             TODAY: day_schedule(TODAY),
             TOMORROW: day_schedule(TOMORROW),
@@ -92,7 +97,7 @@ class FakeUpstream:
         self.responses.clear()
         self.default = error
 
-    async def fetch_day(self, day: date) -> PriceSchedule:
+    async def async_fetch_day(self, _zone: BiddingZone, day: date) -> PriceSchedule:
         """Record the request and play back the scripted outcome."""
         self.calls.append(day)
         result = self.responses.get(day, self.default or day_schedule(day))
@@ -119,9 +124,9 @@ def upstream(clock: FrozenDateTimeFactory) -> Generator[FakeUpstream]:  # noqa: 
     fake = FakeUpstream()
 
     async def fetch_day(
-        _client: EntsoePriceClient, _zone: object, day: date
+        _client: EntsoePriceClient, zone: BiddingZone, day: date
     ) -> PriceSchedule:
-        return await fake.fetch_day(day)
+        return await fake.async_fetch_day(zone, day)
 
     with patch.object(EntsoePriceClient, "async_fetch_day", fetch_day):
         yield fake

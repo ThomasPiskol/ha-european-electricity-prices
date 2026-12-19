@@ -26,17 +26,18 @@ from homeassistant.helpers.selector import (
 from .const import CONF_SECURITY_TOKEN, CONF_SURCHARGES, DOMAIN
 from .data import entry_surcharges, store_prefetched
 from .preview import async_setup_preview, form_errors
-from .price_client import (
-    EntsoeAuthenticationError,
-    EntsoeCommunicationError,
-    EntsoeInvalidDocumentError,
-    EntsoePriceClient,
-    EntsoePriceError,
-    EntsoeRateLimitError,
-    EntsoeRequestError,
-    EntsoeServerError,
-)
+from .price_client import EntsoePriceClient
 from .price_models import DE_LU, PriceSchedule
+from .price_source import (
+    DataSource,
+    PriceAuthenticationError,
+    PriceCommunicationError,
+    PriceInvalidDataError,
+    PriceRateLimitError,
+    PriceRequestError,
+    PriceServerError,
+    PriceSourceError,
+)
 from .tariff import (
     MAX_SURCHARGES,
     Surcharge,
@@ -66,7 +67,7 @@ async def async_fetch_delivery_days(
     outcomes = await client.async_fetch_days(DE_LU, (today, today + timedelta(days=1)))
     schedules = []
     for outcome in outcomes.values():
-        if isinstance(outcome, EntsoePriceError):
+        if isinstance(outcome, PriceSourceError):
             raise outcome
         schedules.append(outcome)
     return tuple(schedules)
@@ -76,18 +77,18 @@ async def async_validate(hass: HomeAssistant, token: str) -> dict[str, str]:
     """Return form errors of a test fetch, empty if the settings work."""
     try:
         schedules = await async_fetch_delivery_days(hass, token)
-    except EntsoeAuthenticationError:
+    except PriceAuthenticationError:
         reason = "auth"
-    except EntsoeCommunicationError, EntsoeServerError:
+    except PriceCommunicationError, PriceServerError:
         reason = "connection"
-    except EntsoeRateLimitError:
+    except PriceRateLimitError:
         reason = "rate_limit"
-    except EntsoeInvalidDocumentError:
+    except PriceInvalidDataError:
         reason = "invalid_data"
-    except EntsoeRequestError:
+    except PriceRequestError:
         reason = "unknown"
     else:
-        store_prefetched(hass, schedules)
+        store_prefetched(hass, DataSource.ENTSOE, schedules)
         return {}
     return {"base": reason}
 

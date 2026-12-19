@@ -436,7 +436,10 @@ found. It needs apexcharts-card v3.0.0 or later.
   `Retry-After`. Unusable, conflicting or rejected data is retried hourly.
   Authentication failures stop retries and ask you for a new token.
 - The current and next delivery-day schedules and the last successful refresh
-  time are saved in Home Assistant's storage (`.storage/german_electricity_prices.<entry id>`).
+  time are saved in Home Assistant's storage
+  (`.storage/german_electricity_prices.<entry id>.entsoe`, one file per data
+  source). An older version's `.storage/german_electricity_prices.<entry id>` is
+  no longer read; it is deleted when you remove the entry.
   The token and raw responses are not stored there.
 - After a restart, valid cached prices are restored and used immediately, even
   if ENTSO-E is unreachable. `sensor.german_electricity_prices_refresh_status` is `pending` until the

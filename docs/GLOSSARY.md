@@ -108,7 +108,8 @@ _Avoid_: Publication deadline, release hour
 **Data source**:
 A publisher from which the integration retrieves the day-ahead prices of one
 bidding zone: ENTSO-E, SMARD or Energy-Charts. For DE-LU all three publish the
-same SDAC result; they differ in availability and timing, not in price.
+same SDAC result; they differ in availability and timing, not in price. Each
+has its own cache, retry state and refresh health.
 _Avoid_: Provider, API, feed
 
 **Source priority**:
@@ -122,7 +123,8 @@ operator uses their own; it is never shared, published or redistributed.
 _Avoid_: API key, project token
 
 **Refresh health**:
-Whether the latest refresh, covering every requested delivery day, succeeded.
+Whether the latest refresh of one data source, covering every requested
+delivery day, succeeded.
 It is distinct from whether previously retrieved intervals still cover the
 present time.
 _Avoid_: Price validity
