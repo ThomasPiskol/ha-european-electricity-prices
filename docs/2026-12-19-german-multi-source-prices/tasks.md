@@ -1,6 +1,6 @@
 # German multi-source prices tasks
 
-Status: **Approved as a whole on 2026-12-19; all tasks done; final review pending.**
+Status: **Approved as a whole on 2026-12-19; implemented; final review, demo and changelog complete.**
 
 ```mermaid
 flowchart TB
