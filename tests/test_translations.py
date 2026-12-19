@@ -184,3 +184,22 @@ def test_source_options_are_worded_in_every_language(language: str) -> None:
         "options.error.no_data_source",
     ]
     assert [key for key in keys if not strings.get(key, "").strip()] == []
+
+
+@pytest.mark.parametrize("language", ["en", "de"])
+def test_the_actions_are_worded_in_every_language(language: str) -> None:
+    """The data source field and its error are described, without a fixed source."""
+    strings = _strings(TRANSLATIONS / f"{language}.json")
+
+    keys = [
+        "services.get_prices.fields.data_source.name",
+        "services.get_prices.fields.data_source.description",
+        "exceptions.data_source_not_selected.message",
+    ]
+    assert [key for key in keys if not strings.get(key, "").strip()] == []
+    assert "{data_source}" in strings["exceptions.data_source_not_selected.message"]
+    for key in (
+        "services.get_prices.description",
+        "services.get_chart_card.description",
+    ):
+        assert "ENTSO-E" not in strings[key]

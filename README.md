@@ -366,13 +366,16 @@ recorded in your history and long-term statistics are not changed.
 
 ## The `german_electricity_prices.get_prices` action
 
-Returns the cached schedule of one delivery day as **response data**. It reads
-only the cache and never contacts ENTSO-E, so it is cheap to call repeatedly.
+Returns the cached schedule of one delivery day as **response data**. By
+default it is the **combined price schedule** of all data sources of the entry,
+with the `data_source` of each interval. It reads only the cache and never
+contacts a data source, so it is cheap to call repeatedly.
 
 | Field | Description |
 | --- | --- |
 | `config_entry_id` | The German Electricity Prices entry (pick it in the UI, or see the automation example for a template). |
 | `day` | `today` or `tomorrow`, as **Berlin** delivery days. |
+| `data_source` | Optional: `entsoe`, `smard` or `energy_charts`. Returns only that source's own schedule and refresh health instead of the combined schedule. |
 
 Because it only returns a response, call it from **Developer tools > Actions**
 or with `response_variable` in a script or automation. A response looks like
@@ -385,9 +388,15 @@ timezone: Europe/Berlin
 currency: EUR
 unit: EUR/kWh
 status: complete            # complete | partial | no_data
-refresh_status: ok          # ok | pending | error
-last_successful_refresh: "2026-05-31T11:07:12+00:00"   # or null
-error_category: null        # or one of the categories listed in Troubleshooting
+data_sources:               # refresh health of each source in the response
+  - data_source: entsoe     # entsoe | smard | energy_charts
+    refresh_status: error   # ok | pending | error
+    last_successful_refresh: "2026-05-31T11:07:12+00:00"   # or null
+    error_category: communication   # null, or one of the categories listed in Troubleshooting
+  - data_source: smard
+    refresh_status: ok
+    last_successful_refresh: "2026-05-31T12:05:00+00:00"
+    error_category: null
 intervals:
   - start: "2026-05-31T22:00:00+00:00"
     end: "2026-05-31T22:15:00+00:00"
@@ -397,6 +406,7 @@ intervals:
       Network charges: 0.12
       Stromsteuer: 0.0205
       VAT: 0.042674
+    data_source: smard      # the source this interval of the combined schedule comes from
   - start: "2026-05-31T22:15:00+00:00"
     end: "2026-05-31T22:30:00+00:00"
     price: 0.107695
@@ -405,6 +415,7 @@ intervals:
       Network charges: 0.12
       Stromsteuer: 0.0205
       VAT: 0.017195
+    data_source: smard
 ```
 
 - `intervals` is sorted by `start`; `start` is inclusive and `end` exclusive,
@@ -416,25 +427,36 @@ intervals:
   within that rounding `day_ahead_price` plus the amounts equals `price`.
   The example above uses the [illustrative surcharges](#illustrative-german-example),
   not a real tariff.
+- `data_sources` lists the refresh health of each data source in the response,
+  in source priority order: every source of the entry by default, only the
+  requested one with `data_source`. The combined schedule is built from the
+  known prices of all sources, whatever their refresh health, so read each
+  source's `refresh_status` to see whether it is up to date.
+- Each interval of the combined schedule carries `data_source`, the source
+  whose price it is. With the `data_source` field, the intervals are that
+  source's own and have no `data_source`.
 - `complete` means uninterrupted coverage of the whole delivery day.
   `partial` contains only verified intervals. `no_data` means ENTSO-E reported
   that no prices exist (yet) and `intervals` is empty. Check `status` before
-  trusting the list.
+  trusting the list. For the combined schedule, `status` describes the
+  combination, so `complete` can hold even when no single source is complete.
 - The action **fails with an error** rather than returning an empty success
-  when the entry is unknown or not loaded, `day` is invalid, or nothing is
-  cached for that delivery day (for example tomorrow before the first request
-  was made).
+  when the entry is unknown or not loaded, `day` is invalid, `data_source` is a
+  source the entry does not use, or nothing is cached for that delivery day
+  (for example tomorrow before the first request was made).
 
 ## The `german_electricity_prices.get_chart_card` action
 
 Returns a ready-to-paste [apexcharts-card](#price-chart-with-apexcharts) as YAML
-text in the response field `card`. The card stacks one stepped area for the
+text in the response field `card`. The card plots the **combined price**: it
+reads the combined price horizon and current price sensors, not those of a
+single data source. The card stacks one stepped area for the
 day-ahead price and **one stepped area per configured surcharge**, in the order
 they are applied and named after the surcharge, under a line for the dynamic
 tariff.
 It has the style of the [example card](#price-chart-with-apexcharts): 48 hours,
 a "Now" marker, the current price in the header, negative values in red and
-everything in ct/kWh. It reads only the cache and never contacts ENTSO-E.
+everything in ct/kWh. It reads only the cache and never contacts a data source.
 
 | Field | Description |
 | --- | --- |
@@ -564,18 +586,22 @@ actions:
               message: >-
                 {{ tomorrow.delivery_date }} starts cheapest at
                 {{ as_timestamp(cheapest.start) | timestamp_custom('%H:%M', true) }}
-                ({{ cheapest.price }} {{ tomorrow.unit }}).
-                Refresh status: {{ tomorrow.refresh_status }},
-                last successful refresh: {{ tomorrow.last_successful_refresh }}.
+                ({{ cheapest.price }} {{ tomorrow.unit }}, from
+                {{ cheapest.data_source }}).
+                Refresh status:
+                {% for source in tomorrow.data_sources -%}
+                {{ source.data_source }} {{ source.refresh_status }}{{ ', ' if not loop.last }}
+                {%- endfor %}.
     default:
       - action: persistent_notification.create
         data:
           title: Tomorrow's prices not usable
           message: >-
             {% if tomorrow is defined %}
-            Schedule status {{ tomorrow.status }}, refresh status
-            {{ tomorrow.refresh_status }}
-            ({{ tomorrow.error_category or 'no error' }}).
+            Schedule status {{ tomorrow.status }}, failing sources:
+            {{ tomorrow.data_sources
+               | rejectattr('refresh_status', 'eq', 'ok')
+               | map(attribute='data_source') | join(', ') or 'none' }}.
             {% else %}
             The action failed, for example because no verified prices are
             cached for tomorrow.
@@ -592,9 +618,10 @@ Notes:
   when the action raises an error; `tomorrow is defined` guards against that.
 - Nothing here treats an unavailable price as zero. When you build your own
   logic, test `status == 'complete'` before reading `intervals`, and decide
-  explicitly what to do for `partial`, `no_data` or `refresh_status: error`. To
-  also require a recent successful retrieval, add
-  `tomorrow.refresh_status == 'ok'` to the condition.
+  explicitly what to do for `partial`, `no_data` or a source whose
+  `refresh_status` is `error`. To also require that every source is up to date,
+  add `tomorrow.data_sources | rejectattr('refresh_status', 'eq', 'ok') | list | count == 0`
+  to the condition.
 - Interval timestamps are UTC; convert them (as above) for local display, and
   remember that Berlin "tomorrow" is not necessarily your local tomorrow.
 - `price` is the dynamic tariff, so the cheapest slot above is the cheapest

@@ -15,9 +15,17 @@ from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import entity_registry as er
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
-from custom_components.german_electricity_prices.const import DOMAIN
-from custom_components.german_electricity_prices.price_models import ScheduleStatus
+from custom_components.german_electricity_prices.const import (
+    CONF_SECURITY_TOKEN,
+    CONF_SOURCE_PRIORITY,
+    DOMAIN,
+)
+from custom_components.german_electricity_prices.price_models import (
+    DE_LU,
+    ScheduleStatus,
+)
 from custom_components.german_electricity_prices.price_source import (
+    DataSource,
     PriceCommunicationError,
 )
 
@@ -35,6 +43,16 @@ async def get_prices(hass: HomeAssistant, **data: Any) -> dict[str, Any]:
     return await hass.services.async_call(
         DOMAIN, "get_prices", data, blocking=True, return_response=True
     )
+
+
+def add_entry(hass: HomeAssistant, *priority: DataSource) -> MockConfigEntry:
+    """Add an entry for the given sources, most preferred first."""
+    data: dict[str, Any] = {CONF_SOURCE_PRIORITY: [s.value for s in priority]}
+    if DataSource.ENTSOE in priority:
+        data[CONF_SECURITY_TOKEN] = TOKEN
+    entry = MockConfigEntry(domain=DOMAIN, unique_id=DE_LU.eic, data=data)
+    entry.add_to_hass(hass)
+    return entry
 
 
 async def test_today_response_has_the_documented_shape(
@@ -55,9 +73,14 @@ async def test_today_response_has_the_documented_shape(
         "currency": "EUR",
         "unit": "EUR/kWh",
         "status": "complete",
-        "refresh_status": "ok",
-        "last_successful_refresh": START.isoformat(),
-        "error_category": None,
+        "data_sources": [
+            {
+                "data_source": "entsoe",
+                "refresh_status": "ok",
+                "last_successful_refresh": START.isoformat(),
+                "error_category": None,
+            }
+        ],
     }
     intervals = response["intervals"]
     assert len(intervals) == 24
@@ -67,9 +90,162 @@ async def test_today_response_has_the_documented_shape(
         "price": -0.05,
         "day_ahead_price": -0.05,
         "surcharges": {},
+        "data_source": "entsoe",
     }
     assert intervals[-1]["end"] == "2026-12-07T23:00:00+00:00"
     assert [i["start"] for i in intervals] == sorted(i["start"] for i in intervals)
+
+
+async def test_default_response_is_the_combined_schedule_with_each_sources_health(
+    hass: HomeAssistant, sources: dict[DataSource, FakeUpstream]
+) -> None:
+    """ENTSO-E is down: SMARD's prices win, and every source reports its health."""
+    sources[DataSource.ENTSOE].fail_all(PriceCommunicationError("down"))
+    sources[DataSource.SMARD].responses[TODAY] = day_schedule(TODAY, "0.20")
+    sources[DataSource.ENERGY_CHARTS].responses[TODAY] = day_schedule(TODAY, "0.30")
+    entry = add_entry(hass, *DataSource)
+    await setup_entry(hass, entry)
+
+    response = await get_prices(hass, config_entry_id=entry.entry_id, day="today")
+
+    assert response["status"] == "complete"
+    assert response["data_sources"] == [
+        {
+            "data_source": "entsoe",
+            "refresh_status": "error",
+            "error_category": "communication",
+            "last_successful_refresh": None,
+        },
+        {
+            "data_source": "smard",
+            "refresh_status": "ok",
+            "error_category": None,
+            "last_successful_refresh": START.isoformat(),
+        },
+        {
+            "data_source": "energy_charts",
+            "refresh_status": "ok",
+            "error_category": None,
+            "last_successful_refresh": START.isoformat(),
+        },
+    ]
+    assert len(response["intervals"]) == 24
+    assert {(i["price"], i["data_source"]) for i in response["intervals"]} == {
+        (0.20, "smard")
+    }
+    assert "refresh_status" not in response
+
+
+async def test_combined_day_mixes_sources_interval_by_interval(
+    hass: HomeAssistant, sources: dict[DataSource, FakeUpstream]
+) -> None:
+    """A gap in the preferred source is filled by the next one, and says so."""
+    sources[DataSource.ENTSOE].responses[TODAY] = day_schedule(
+        TODAY, status=ScheduleStatus.PARTIAL
+    )
+    sources[DataSource.SMARD].responses[TODAY] = day_schedule(TODAY, "0.20")
+    entry = add_entry(hass, DataSource.ENTSOE, DataSource.SMARD)
+    await setup_entry(hass, entry)
+
+    response = await get_prices(hass, config_entry_id=entry.entry_id, day="today")
+
+    assert response["status"] == "complete"
+    assert [i["data_source"] for i in response["intervals"]] == (
+        ["entsoe"] * 14 + ["smard"] * 10
+    )
+    assert [i["price"] for i in response["intervals"]] == [0.10] * 14 + [0.20] * 10
+
+
+async def test_a_selected_source_returns_its_own_schedule_and_health(
+    hass: HomeAssistant, sources: dict[DataSource, FakeUpstream]
+) -> None:
+    """The data_source field narrows the response to one source, unmixed."""
+    sources[DataSource.ENTSOE].responses[TODAY] = day_schedule(TODAY, "0.10")
+    sources[DataSource.SMARD].responses[TODAY] = day_schedule(
+        TODAY, "0.20", ScheduleStatus.PARTIAL
+    )
+    entry = add_entry(hass, DataSource.ENTSOE, DataSource.SMARD)
+    await setup_entry(hass, entry)
+
+    response = await get_prices(
+        hass, config_entry_id=entry.entry_id, day="today", data_source="smard"
+    )
+
+    assert response["status"] == "partial"
+    assert response["data_sources"] == [
+        {
+            "data_source": "smard",
+            "refresh_status": "ok",
+            "error_category": None,
+            "last_successful_refresh": START.isoformat(),
+        }
+    ]
+    assert len(response["intervals"]) == 14
+    assert {i["price"] for i in response["intervals"]} == {0.20}
+    assert all("data_source" not in i for i in response["intervals"])
+
+
+async def test_a_selected_source_reports_its_failure_but_serves_its_cache(
+    hass: HomeAssistant,
+    sources: dict[DataSource, FakeUpstream],
+    clock: FrozenDateTimeFactory,
+) -> None:
+    """Restored prices of one source come with that source's error health."""
+    entry = add_entry(hass, DataSource.ENTSOE, DataSource.SMARD)
+    await setup_entry(hass, entry)
+    await hass.config_entries.async_unload(entry.entry_id)
+    clock.tick(timedelta(hours=3))
+    sources[DataSource.SMARD].fail_all(PriceCommunicationError("offline"))
+    await setup_entry(hass, entry)
+
+    response = await get_prices(
+        hass, config_entry_id=entry.entry_id, day="today", data_source="smard"
+    )
+
+    assert len(response["intervals"]) == 24
+    assert response["data_sources"] == [
+        {
+            "data_source": "smard",
+            "refresh_status": "error",
+            "error_category": "communication",
+            "last_successful_refresh": START.isoformat(),
+        }
+    ]
+
+
+async def test_an_unselected_source_is_rejected_with_a_translated_error(
+    hass: HomeAssistant, sources: dict[DataSource, FakeUpstream]
+) -> None:
+    """Energy-Charts is not used by the entry, so it cannot be asked for."""
+    entry = add_entry(hass, DataSource.ENTSOE, DataSource.SMARD)
+    await setup_entry(hass, entry)
+    sources[DataSource.ENERGY_CHARTS].calls.clear()
+
+    with pytest.raises(ServiceValidationError) as error:
+        await get_prices(
+            hass,
+            config_entry_id=entry.entry_id,
+            day="today",
+            data_source="energy_charts",
+        )
+
+    assert error.value.translation_key == "data_source_not_selected"
+    assert error.value.translation_placeholders == {"data_source": "Energy-Charts"}
+    assert sources[DataSource.ENERGY_CHARTS].calls == []
+
+
+async def test_a_value_that_is_no_data_source_fails_the_schema(
+    hass: HomeAssistant,
+    entry: MockConfigEntry,
+    upstream: FakeUpstream,  # noqa: ARG001
+) -> None:
+    """Only the known sources can be named at all."""
+    await setup_entry(hass, entry)
+
+    with pytest.raises(vol.Invalid):
+        await get_prices(
+            hass, config_entry_id=entry.entry_id, day="today", data_source="other"
+        )
 
 
 async def test_day_follows_the_berlin_date_not_the_utc_date(
@@ -110,7 +286,7 @@ async def test_publication_outcome_is_reported_with_only_verified_intervals(
     assert response["delivery_date"] == "2026-12-08"
     assert response["status"] == status.value
     assert len(response["intervals"]) == count
-    assert response["refresh_status"] == "ok"
+    assert response["data_sources"][0]["refresh_status"] == "ok"
     assert response["currency"] == "EUR"
 
 
@@ -132,9 +308,14 @@ async def test_offline_restored_data_reports_error_and_the_original_success(
 
     assert response["status"] == "complete"
     assert len(response["intervals"]) == 24
-    assert response["refresh_status"] == "error"
-    assert response["error_category"] == "communication"
-    assert response["last_successful_refresh"] == START.isoformat()
+    assert response["data_sources"] == [
+        {
+            "data_source": "entsoe",
+            "refresh_status": "error",
+            "error_category": "communication",
+            "last_successful_refresh": START.isoformat(),
+        }
+    ]
 
 
 async def test_failed_day_without_snapshot_raises_while_the_other_is_served(
@@ -147,8 +328,8 @@ async def test_failed_day_without_snapshot_raises_while_the_other_is_served(
     await setup_entry(hass, entry)
 
     today = await get_prices(hass, config_entry_id=entry.entry_id, day="today")
-    assert today["refresh_status"] == "error"
-    assert today["last_successful_refresh"] is None
+    assert today["data_sources"][0]["refresh_status"] == "error"
+    assert today["data_sources"][0]["last_successful_refresh"] is None
 
     with pytest.raises(ServiceValidationError) as error:
         await get_prices(hass, config_entry_id=entry.entry_id, day="tomorrow")
@@ -247,6 +428,7 @@ async def test_records_carry_the_price_breakdown_in_configured_order(
         "price": 0.267274,
         "day_ahead_price": 0.0841,
         "surcharges": {"Network": 0.12, "Stromsteuer": 0.0205, "VAT": 0.042674},
+        "data_source": "entsoe",
     }
     assert list(response["intervals"][0]["surcharges"]) == [
         "Network",
@@ -383,6 +565,25 @@ async def test_card_uses_the_entity_ids_of_the_registry(
     assert {s["entity"] for s in plotted(card)} == {"sensor.my_horizon"}
 
 
+async def test_card_plots_the_combined_price_not_a_single_source(
+    hass: HomeAssistant,
+    sources: dict[DataSource, FakeUpstream],  # noqa: ARG001
+) -> None:
+    """With every source selected, the card still uses the combined entities."""
+    entry = add_entry(hass, *DataSource)
+    await setup_entry(hass, entry)
+    registry = er.async_get(hass)
+    registry.async_update_entity(PRICE_HORIZON, new_entity_id="sensor.combined_horizon")
+    registry.async_update_entity(CURRENT_PRICE, new_entity_id="sensor.combined_price")
+
+    card = await generated_card(hass, entry)
+
+    assert next(s for s in card["series"] if s not in plotted(card))["entity"] == (
+        "sensor.combined_price"
+    )
+    assert {s["entity"] for s in plotted(card)} == {"sensor.combined_horizon"}
+
+
 @pytest.mark.parametrize(
     "name",
     [
@@ -467,3 +668,15 @@ def test_the_action_is_described_in_services_yaml() -> None:
     declared = yaml.safe_load(path.read_text(encoding="utf-8"))
 
     assert declared["get_chart_card"]["fields"]["config_entry_id"]["required"] is True
+
+
+def test_get_prices_describes_the_optional_data_source_field() -> None:
+    """The field is optional and offers exactly the known data sources."""
+    path = Path(__file__).parents[1] / "custom_components" / DOMAIN / "services.yaml"
+
+    field = yaml.safe_load(path.read_text(encoding="utf-8"))["get_prices"]["fields"][
+        "data_source"
+    ]
+
+    assert field["required"] is False
+    assert field["selector"]["select"]["options"] == [s.value for s in DataSource]

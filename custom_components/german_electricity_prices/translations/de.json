@@ -191,7 +191,7 @@
     "services": {
         "get_prices": {
             "name": "Preise abrufen",
-            "description": "Gibt den zwischengespeicherten Day-Ahead-Preisverlauf eines Liefertags (Berliner Zeit) zurück, ohne ENTSO-E abzufragen. Die Antwort enthält zone, delivery_date, timezone, currency, unit, status (complete, partial oder no_data), refresh_status (ok, pending oder error), last_successful_refresh, error_category und intervals, eine nach Beginn sortierte Liste. Jedes Intervall enthält start und end (UTC), price (der dynamische Tarif nach allen Aufschlägen), day_ahead_price und surcharges, eine Zuordnung jedes Aufschlagnamens zu seinem Betrag in der konfigurierten Reihenfolge. Alle Preise und Beträge sind in EUR/kWh.",
+            "description": "Gibt den zwischengespeicherten Day-Ahead-Preisverlauf eines Liefertags (Berliner Zeit) zurück, ohne eine Datenquelle abzufragen. Standardmäßig ist das der kombinierte Preisverlauf aller Datenquellen des Eintrags; mit einer Datenquelle erhältst du nur deren eigenen Preisverlauf. Die Antwort enthält zone, delivery_date, timezone, currency, unit, status (complete, partial oder no_data), data_sources und intervals, eine nach Beginn sortierte Liste. data_sources listet den Aktualisierungszustand jeder Quelle der Antwort in der Reihenfolge ihrer Priorität: data_source, refresh_status (ok, pending oder error), last_successful_refresh und error_category. Jedes Intervall enthält start und end (UTC), price (der dynamische Tarif nach allen Aufschlägen), day_ahead_price und surcharges, eine Zuordnung jedes Aufschlagnamens zu seinem Betrag in der konfigurierten Reihenfolge, und im kombinierten Preisverlauf die data_source, aus der es stammt. Alle Preise und Beträge sind in EUR/kWh.",
             "fields": {
                 "config_entry_id": {
                     "name": "Eintrag",
@@ -200,12 +200,16 @@
                 "day": {
                     "name": "Tag",
                     "description": "Der Liefertag (Berliner Zeit), der zurückgegeben werden soll."
+                },
+                "data_source": {
+                    "name": "Datenquelle",
+                    "description": "Gibt nur den Preisverlauf und den Aktualisierungszustand dieser Datenquelle statt des kombinierten Preisverlaufs zurück. Die Datenquelle muss vom Eintrag verwendet werden."
                 }
             }
         },
         "get_chart_card": {
             "name": "Diagrammkarte abrufen",
-            "description": "Gibt eine einsatzbereite apexcharts-card als YAML-Text zurück, mit einer gestapelten Säule je konfiguriertem Aufschlag in der Reihenfolge ihrer Anwendung und einer Linie für den dynamischen Tarif. Die Entity-IDs stammen aus den Sensoren des Eintrags, umbenannte Entitäten funktionieren also. ENTSO-E wird nicht abgefragt. Die Antwort enthält card.",
+            "description": "Gibt eine einsatzbereite apexcharts-card als YAML-Text zurück, die den kombinierten Preis darstellt, mit einer gestapelten Fläche je konfiguriertem Aufschlag in der Reihenfolge ihrer Anwendung und einer Linie für den dynamischen Tarif. Die Entity-IDs stammen aus den kombinierten Sensoren des Eintrags, umbenannte Entitäten funktionieren also. Keine Datenquelle wird abgefragt. Die Antwort enthält card.",
             "fields": {
                 "config_entry_id": {
                     "name": "Eintrag",
@@ -226,6 +230,9 @@
         },
         "no_schedule": {
             "message": "Für den {delivery_date} sind keine geprüften Preise zwischengespeichert."
+        },
+        "data_source_not_selected": {
+            "message": "Dieser Eintrag verwendet die Datenquelle {data_source} nicht."
         },
         "chart_entities_not_found": {
             "message": "Die Sensoren für Preishorizont und aktuellen Preis dieses Eintrags wurden nicht gefunden. Lade den Eintrag neu."

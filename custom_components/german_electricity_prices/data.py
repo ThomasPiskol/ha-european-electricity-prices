@@ -42,7 +42,7 @@ class ElectricityPricesData:
 
     @property
     def coordinator(self) -> ElectricityPricesDataUpdateCoordinator:
-        """Return the highest-priority data source's coordinator, used by actions."""
+        """Return the highest-priority data source's coordinator."""
         return self.coordinators[0]
 
     @property
