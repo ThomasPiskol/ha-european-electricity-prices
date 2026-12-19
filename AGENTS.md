@@ -18,12 +18,13 @@ VS Code background agents can stall on invisible file-write permission requests.
 
 For epic work, use the existing checkout and integration branch sequentially.
 Do not create, use, inspect, or clean up Git worktrees, and do not create
-per-ticket branches. Verify each ticket on the integration branch before
-starting a dependent ticket.
+per-task branches. Verify each task on the integration branch before
+starting a dependent task. Commit on the epic branch at each approval and
+task status change (see `docs/agents/issue-tracker.md`).
 Do not invoke `implement-spec` or another skill that requires a worktree or
-per-ticket branch workflow.
+per-task branch workflow.
 
-This policy overrides instructions to have subagents implement tickets, commit
+This policy overrides instructions to have subagents implement tasks, commit
 work or save research/review reports. It does not waive approval gates, TDD, or
 integrated-result verification.
 
@@ -40,7 +41,7 @@ secrets".
 
 ### Issue tracker
 
-Tickets are local markdown files, one per ticket, in `tickets/` inside the owning epic directory `docs/<YYYY-MM-DD>-<epic-slug>/`. See `docs/agents/issue-tracker.md`.
+Tasks are local markdown files, one per task, in `tasks/` inside the owning epic directory `docs/<YYYY-MM-DD>-<epic-slug>/`. See `docs/agents/issue-tracker.md`.
 
 ### Domain docs
 
