@@ -15,7 +15,6 @@ from homeassistant.components.sensor import (
 from homeassistant.const import EntityCategory
 from homeassistant.util import dt as dt_util
 
-from .data import entry_auction
 from .entity import ElectricityPricesEntity, ElectricityPricesScheduleEntity
 from .price_models import DE_LU
 from .price_stats import (
@@ -160,10 +159,8 @@ class ElectricityPricesSensor(DynamicTariffSensor):
 
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
-        """Return the auction and the price breakdown of the current interval."""
-        attributes: dict[str, Any] = {
-            "auction": entry_auction(self.coordinator.config_entry).value
-        }
+        """Return the price breakdown of the current interval."""
+        attributes: dict[str, Any] = {}
         interval = self._current_interval()
         if interval is not None:
             breakdown = breakdown_data(interval, self._surcharges)

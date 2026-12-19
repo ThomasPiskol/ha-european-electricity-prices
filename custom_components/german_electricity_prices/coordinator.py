@@ -191,7 +191,6 @@ class ElectricityPricesDataUpdateCoordinator(
         requested = days_to_request(
             self._schedules,
             now,
-            self._client.auction,
             pending_verification=self._pending_verification,
         )
         fetched: dict[date, PriceSchedule] = {}
@@ -216,9 +215,7 @@ class ElectricityPricesDataUpdateCoordinator(
         }
         if not requested:
             # Nothing was retrieved, so refresh health stays as it was.
-            self._schedule_refresh_at(
-                next_refresh(self._schedules, now, self._client.auction)
-            )
+            self._schedule_refresh_at(next_refresh(self._schedules, now))
             return self._known_schedules()
         if not failures:
             await self._async_record_success(now)
@@ -275,9 +272,7 @@ class ElectricityPricesDataUpdateCoordinator(
         self._retry.rate_limited = False
         self.last_successful_refresh = now
         await self._async_persist(now)
-        self._schedule_refresh_at(
-            next_refresh(self._schedules, now, self._client.auction)
-        )
+        self._schedule_refresh_at(next_refresh(self._schedules, now))
 
     async def _async_persist(self, now: datetime) -> None:
         saved = await self._cache.async_save(

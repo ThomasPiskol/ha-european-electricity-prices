@@ -1,9 +1,8 @@
 """Verify German Electricity Prices configuration through the flow seam."""
 
-import asyncio
 import json
 from dataclasses import replace
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 from unittest.mock import AsyncMock, patch
@@ -18,28 +17,23 @@ from pytest_homeassistant_custom_component.common import MockConfigEntry
 if TYPE_CHECKING:
     from collections.abc import Generator
 
-    from freezegun.api import FrozenDateTimeFactory
     from homeassistant.core import HomeAssistant
     from pytest_homeassistant_custom_component.typing import WebSocketGenerator
 
 from custom_components.german_electricity_prices.const import (
-    CONF_AUCTION,
     CONF_SECURITY_TOKEN,
     DOMAIN,
 )
 from custom_components.german_electricity_prices.price_client import (
-    EntsoeAuthenticationError,
-    EntsoeRateLimitError,
     EntsoeServerError,
 )
 from custom_components.german_electricity_prices.price_models import (
     DE_LU,
-    Auction,
     PriceSchedule,
     ScheduleStatus,
 )
 
-from .conftest import TODAY, TOMORROW, FakeUpstream, advance, day_schedule, setup_entry
+from .conftest import TODAY, TOMORROW, FakeUpstream, day_schedule, setup_entry
 
 CURRENT = "sensor.german_electricity_prices_current_price"
 PACKAGE = "custom_components.german_electricity_prices"
@@ -156,29 +150,29 @@ async def test_valid_no_data_creates_one_de_lu_entry(hass: HomeAssistant) -> Non
     assert result["title"] == "German Electricity Prices"
     assert result["result"].domain == DOMAIN
     assert result["data"] == {CONF_SECURITY_TOKEN: "synthetic-secret"}
-    assert result["options"] == {CONF_AUCTION: "sdac"}
+    assert result["options"] == {}
 
 
-async def test_setup_validates_and_stores_the_selected_auction(
+async def test_setup_asks_only_for_the_token_and_validates_it(
     hass: HomeAssistant,
 ) -> None:
-    """The chosen auction is checked against ENTSO-E before it is stored."""
+    """There is no auction choice: the form holds the token and nothing else."""
     result = await hass.config_entries.flow.async_init(
         DOMAIN, context={"source": config_entries.SOURCE_USER}
     )
+    assert [str(key) for key in result["data_schema"].schema] == [CONF_SECURITY_TOKEN]
+
     fetch = AsyncMock(return_value=())
     with (
         patch(FETCH, fetch),
         patch(SETUP_ENTRY, return_value=True),
     ):
         result = await hass.config_entries.flow.async_configure(
-            result["flow_id"],
-            {CONF_SECURITY_TOKEN: "synthetic-secret", CONF_AUCTION: "exaa"},
+            result["flow_id"], {CONF_SECURITY_TOKEN: "synthetic-secret"}
         )
 
-    fetch.assert_awaited_once_with(hass, "synthetic-secret", Auction.EXAA)
-    assert result["data"] == {CONF_SECURITY_TOKEN: "synthetic-secret"}
-    assert result["options"] == {CONF_AUCTION: "exaa"}
+    fetch.assert_awaited_once_with(hass, "synthetic-secret")
+    assert result["options"] == {}
 
 
 async def open_options_step(
@@ -190,117 +184,6 @@ async def open_options_step(
     return await hass.config_entries.options.async_configure(
         result["flow_id"], {"next_step_id": step}
     )
-
-
-async def test_options_change_auction_only_after_validation(
-    hass: HomeAssistant,
-) -> None:
-    """A rejected check keeps the previous auction; a valid one replaces it."""
-    entry = MockConfigEntry(
-        domain=DOMAIN,
-        unique_id=DE_LU.eic,
-        data={CONF_SECURITY_TOKEN: "synthetic-secret"},
-        options={CONF_AUCTION: "sdac"},
-    )
-    entry.add_to_hass(hass)
-    fetch = AsyncMock(
-        side_effect=[
-            EntsoeAuthenticationError("rejected"),
-            EntsoeServerError("unavailable"),
-            (),
-        ]
-    )
-    with (
-        patch(FETCH, fetch),
-        patch(SETUP_ENTRY, return_value=True),
-    ):
-        result = await open_options_step(hass, entry, "auction")
-        result = await hass.config_entries.options.async_configure(
-            result["flow_id"], {CONF_AUCTION: "exaa"}
-        )
-        assert result["type"] is FlowResultType.FORM
-        assert result["errors"] == {"base": "auth"}
-        result = await hass.config_entries.options.async_configure(
-            result["flow_id"], {CONF_AUCTION: "exaa"}
-        )
-        assert result["errors"] == {"base": "connection"}
-        assert entry.options == {CONF_AUCTION: "sdac"}
-
-        result = await hass.config_entries.options.async_configure(
-            result["flow_id"], {CONF_AUCTION: "exaa"}
-        )
-
-    assert result["type"] is FlowResultType.CREATE_ENTRY
-    assert entry.options == {CONF_AUCTION: "exaa"}
-    fetch.assert_awaited_with(hass, "synthetic-secret", Auction.EXAA)
-
-
-async def test_options_wait_for_active_refresh(
-    hass: HomeAssistant, entry: MockConfigEntry, upstream: FakeUpstream
-) -> None:
-    """Check backoff after the in-flight request finishes, not before."""
-    upstream.responses[TOMORROW] = day_schedule(TOMORROW, status=ScheduleStatus.NO_DATA)
-    await setup_entry(hass, entry)
-    started = asyncio.Event()
-    release = asyncio.Event()
-
-    async def slow_request(_day: object) -> None:
-        started.set()
-        await release.wait()
-        raise EntsoeRateLimitError(1200)
-
-    options = hass.config_entries.options
-    flow = await open_options_step(hass, entry, "auction")
-    with (
-        patch.object(upstream, "fetch_day", side_effect=slow_request),
-        patch(FETCH) as fetch,
-    ):
-        refresh = hass.async_create_task(entry.runtime_data.coordinator.async_refresh())
-        await asyncio.wait_for(started.wait(), timeout=5)
-        validation = hass.async_create_task(
-            options.async_configure(flow["flow_id"], {CONF_AUCTION: "exaa"})
-        )
-        await asyncio.sleep(0)
-        release.set()
-        await refresh
-        result = await validation
-        fetch.assert_not_awaited()
-        assert result["errors"] == {"base": "rate_limit"}
-
-
-async def test_options_and_refresh_share_retry_after(
-    hass: HomeAssistant,
-    entry: MockConfigEntry,
-    upstream: FakeUpstream,
-    clock: FrozenDateTimeFactory,
-) -> None:
-    """Neither options nor refresh can bypass the other one's 429."""
-    upstream.responses[TOMORROW] = EntsoeRateLimitError(1200)
-    await setup_entry(hass, entry)
-    upstream.calls.clear()
-    upstream.responses[TOMORROW] = day_schedule(TOMORROW)
-    options = hass.config_entries.options
-    flow = await open_options_step(hass, entry, "auction")
-    selection = {CONF_AUCTION: "exaa"}
-    with patch(
-        FETCH,
-        side_effect=[EntsoeRateLimitError(1200), ()],
-    ) as fetch:
-        await advance(hass, clock, timedelta(minutes=19))
-        result = await options.async_configure(flow["flow_id"], selection)
-        assert result["errors"] == {"base": "rate_limit"}
-        fetch.assert_not_awaited()
-
-        clock.tick(timedelta(minutes=1))
-        result = await options.async_configure(flow["flow_id"], selection)
-        assert result["errors"] == {"base": "rate_limit"}
-        fetch.assert_awaited_once()
-        await advance(hass, clock, timedelta(minutes=19))
-        assert upstream.calls == []
-        clock.tick(timedelta(minutes=1))
-        result = await options.async_configure(flow["flow_id"], selection)
-        assert result["type"] is FlowResultType.CREATE_ENTRY
-        await hass.async_block_till_done()
 
 
 NETWORK = {"name": "Network", "kind": "fixed", "value": "0.12", "absolute": False}
@@ -327,7 +210,7 @@ def surcharge_entry(
         domain=DOMAIN,
         unique_id=DE_LU.eic,
         data={CONF_SECURITY_TOKEN: "synthetic-secret"},
-        options={CONF_AUCTION: "sdac", "surcharges": list(surcharges), **options},
+        options={"surcharges": list(surcharges), **options},
     )
     entry.add_to_hass(hass)
     return entry
@@ -365,13 +248,13 @@ def no_requests() -> Generator[AsyncMock]:
 async def test_menu_hides_edit_remove_and_reorder_without_surcharges(
     hass: HomeAssistant,
 ) -> None:
-    """With nothing to change, only Auction and Add surcharge are offered."""
+    """With nothing to change, only Add surcharge is offered."""
     entry = surcharge_entry(hass)
 
     result = await hass.config_entries.options.async_init(entry.entry_id)
 
     assert result["type"] is FlowResultType.MENU
-    assert result["menu_options"] == ["auction", "add_surcharge"]
+    assert result["menu_options"] == ["add_surcharge"]
 
 
 async def test_menu_offers_every_entry_with_surcharges(hass: HomeAssistant) -> None:
@@ -381,7 +264,6 @@ async def test_menu_offers_every_entry_with_surcharges(hass: HomeAssistant) -> N
     result = await hass.config_entries.options.async_init(entry.entry_id)
 
     assert result["menu_options"] == [
-        "auction",
         "add_surcharge",
         "edit_surcharge",
         "remove_surcharge",
@@ -445,7 +327,6 @@ async def test_add_surcharge_appends_in_the_stored_format(
 
     assert result["type"] is FlowResultType.CREATE_ENTRY
     assert entry.options["surcharges"] == [{**NETWORK, "name": "First"}, stored]
-    assert entry.options[CONF_AUCTION] == "sdac"
 
 
 @pytest.mark.parametrize(
@@ -618,22 +499,7 @@ async def test_reorder_moves_a_surcharge_to_a_position(
     assert entry.options["surcharges"] == [VAT, NETWORK, MARGIN]
 
 
-async def test_auction_change_keeps_the_surcharges(hass: HomeAssistant) -> None:
-    """The ENTSO-E check runs for the auction and the surcharges stay."""
-    entry = surcharge_entry(hass, NETWORK, VAT)
-    with (
-        patch(FETCH, new_callable=AsyncMock, return_value=()) as fetch,
-        patch(SETUP_ENTRY, return_value=True),
-    ):
-        result = await open_options_step(hass, entry, "auction")
-        result = await configure(hass, result, {CONF_AUCTION: "exaa"})
-
-    assert result["type"] is FlowResultType.CREATE_ENTRY
-    fetch.assert_awaited_once()
-    assert entry.options == {CONF_AUCTION: "exaa", "surcharges": [NETWORK, VAT]}
-
-
-async def test_surcharge_actions_keep_the_auction_and_ask_nothing_of_entsoe(
+async def test_surcharge_actions_ask_nothing_of_entsoe(
     hass: HomeAssistant,
     upstream: FakeUpstream,
 ) -> None:
@@ -642,7 +508,6 @@ async def test_surcharge_actions_keep_the_auction_and_ask_nothing_of_entsoe(
         domain=DOMAIN,
         unique_id=DE_LU.eic,
         data={CONF_SECURITY_TOKEN: "synthetic-secret"},
-        options={CONF_AUCTION: "exaa"},
     )
     entry.add_to_hass(hass)
     await setup_entry(hass, entry)
@@ -657,7 +522,7 @@ async def test_surcharge_actions_keep_the_auction_and_ask_nothing_of_entsoe(
         fetch.assert_not_awaited()
 
     assert result["type"] is FlowResultType.CREATE_ENTRY
-    assert entry.options == {CONF_AUCTION: "exaa", "surcharges": [NETWORK]}
+    assert entry.options == {"surcharges": [NETWORK]}
     assert hass.states.get(CURRENT).state == "0.22"
     assert upstream.calls == []
 

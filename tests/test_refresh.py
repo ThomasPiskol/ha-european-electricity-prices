@@ -6,12 +6,10 @@ from datetime import UTC, date, datetime, timedelta
 from typing import TYPE_CHECKING, Any
 from unittest.mock import patch
 
-import pytest
 from homeassistant.config_entries import SOURCE_REAUTH, ConfigEntryState
 from homeassistant.const import STATE_UNAVAILABLE
 from homeassistant.util import dt as dt_util
 
-from custom_components.german_electricity_prices.const import CONF_AUCTION
 from custom_components.german_electricity_prices.price_client import (
     EntsoeAmbiguousDataError,
     EntsoeAuthenticationError,
@@ -21,10 +19,7 @@ from custom_components.german_electricity_prices.price_client import (
     EntsoeRequestError,
     EntsoeServerError,
 )
-from custom_components.german_electricity_prices.price_models import (
-    Auction,
-    ScheduleStatus,
-)
+from custom_components.german_electricity_prices.price_models import ScheduleStatus
 from custom_components.german_electricity_prices.refresh import (
     backoff_delay,
     next_refresh,
@@ -86,23 +81,14 @@ async def test_complete_days_wait_for_the_next_publication_across_midnight(
     assert upstream.calls == [DAY_AFTER]
 
 
-@pytest.mark.parametrize(
-    ("auction", "publication"),
-    [
-        (Auction.SDAC, datetime(2026, 12, 7, 12, tzinfo=UTC)),
-        (Auction.EXAA, datetime(2026, 12, 7, 10, 15, tzinfo=UTC)),
-    ],
-)
 async def test_missing_tomorrow_is_not_requested_before_publication(
     hass: HomeAssistant,
     entry: MockConfigEntry,
     upstream: FakeUpstream,
     clock: FrozenDateTimeFactory,
-    auction: Auction,
-    publication: datetime,
 ) -> None:
-    """Each auction's tomorrow is requested from one hour after its gate closure."""
-    hass.config_entries.async_update_entry(entry, options={CONF_AUCTION: auction})
+    """Tomorrow is requested from one hour after the SDAC gate closure."""
+    publication = datetime(2026, 12, 7, 12, tzinfo=UTC)
     clock.move_to(datetime(2026, 12, 7, 7, tzinfo=UTC))
     with NO_JITTER:
         await setup_entry(hass, entry)
@@ -122,7 +108,7 @@ async def test_publication_waits_are_jittered_by_at_most_five_minutes() -> None:
     schedules = {TODAY: day_schedule(TODAY)}
     publication = datetime(2026, 12, 7, 12, tzinfo=UTC)
     for _ in range(50):
-        when = next_refresh(schedules, now, Auction.SDAC)
+        when = next_refresh(schedules, now)
         assert publication <= when <= publication + 5 * MINUTE
 
 

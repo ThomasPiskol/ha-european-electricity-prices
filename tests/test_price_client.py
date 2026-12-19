@@ -25,7 +25,6 @@ from custom_components.german_electricity_prices.price_client import (
 )
 from custom_components.german_electricity_prices.price_models import (
     DE_LU,
-    Auction,
     PriceSchedule,
     ScheduleStatus,
 )
@@ -441,43 +440,35 @@ async def test_full_series_page_cannot_hide_conflicting_prices(
         assert len(schedules[0].intervals) == 24
 
 
-async def test_exaa_selection_requests_and_accepts_only_sequence_two(
+async def test_requests_only_sdac_and_rejects_an_exaa_series(
     aiohttp_server: AiohttpServer,
 ) -> None:
-    """The EXAA auction is ENTSO-E sequence 2; SDAC series are not mixed in."""
+    """SDAC is ENTSO-E sequence 1; a sequence 2 (EXAA) series is invalid."""
     requests: list[dict[str, str]] = []
 
     async def respond(request: web.Request) -> web.Response:
         requests.append(dict(request.query))
-        sequence = request.query[
-            "classificationSequence_AttributeInstanceComponent.position"
-        ]
         return web.Response(
-            text=price_document(price_series(point(1, "100"), sequence=sequence)),
+            text=price_document(price_series(point(1, "100"), sequence="2")),
             content_type="application/xml",
         )
 
     app = web.Application()
     app.router.add_get("/api", respond)
     server = await aiohttp_server(app, access_log=None)
-    with patch(
-        API_URL,
-        str(server.make_url("/api")),
-    ):
+    with patch(API_URL, str(server.make_url("/api"))):
         async with aiohttp.ClientSession() as session:
-            schedules = await EntsoePriceClient(
-                TEST_TOKEN, session, Auction.EXAA
-            ).async_fetch(
-                DE_LU,
-                datetime(2026, 12, 6, 23, tzinfo=UTC),
-                datetime(2026, 12, 7, 23, tzinfo=UTC),
-            )
+            with pytest.raises(EntsoeInvalidDocumentError, match="metadata"):
+                await EntsoePriceClient(TEST_TOKEN, session).async_fetch(
+                    DE_LU,
+                    datetime(2026, 12, 6, 23, tzinfo=UTC),
+                    datetime(2026, 12, 7, 23, tzinfo=UTC),
+                )
 
     assert [
         r["classificationSequence_AttributeInstanceComponent.position"]
         for r in requests
-    ] == ["2"]
-    assert schedules[0].intervals[0].price == Decimal("0.1")
+    ] == ["1"]
 
 
 async def test_competing_auction_prices_fail_explicitly(

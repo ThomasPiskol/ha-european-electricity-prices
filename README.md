@@ -126,24 +126,21 @@ Once the repository is public:
 1. Go to **Settings > Devices & services > Add integration** and select
    **German Electricity Prices**.
 2. Enter your ENTSO-E security token. The field is masked.
-3. Choose the **day-ahead auction**:
-   - **SDAC** (default): the coupled European auction, gate closure 12:00
-     Berlin time. This is what almost everyone means by "day-ahead price".
-   - **EXAA**: a separate, earlier auction (10:15) with different prices.
-
-   Prices of the two auctions are never mixed. A missing price of the selected
-   auction is reported as missing and never filled from the other one.
-4. Submit. German Electricity Prices performs a real price request to validate the token and
-   auction before it creates the entry. ENTSO-E often needs 15 to 30 seconds
+3. Submit. German Electricity Prices performs a real price request to validate the token
+   before it creates the entry. ENTSO-E often needs 15 to 30 seconds
    to answer, so the form stays busy for that long (the form says so); the prices it fetched are
    reused for the first refresh. Home Assistant then shows its standard
    **Name and assign** step for the new **German Electricity Prices** device; you can skip it.
 
-Only one DE-LU entry can exist. To change the auction or the surcharges later,
-use **Configure** on the entry (see
-[Surcharges and the dynamic tariff](#surcharges-and-the-dynamic-tariff)); a new
-auction is validated before it is stored, and the entry reloads. Prices cached
-for the previous auction are ignored.
+Prices are the SDAC day-ahead prices, the coupled European auction with gate
+closure at 12:00 Berlin time. ENTSO-E requests ask for the SDAC series only,
+and any other series is rejected as invalid. An `auction` option stored by an
+earlier version is ignored.
+
+Only one DE-LU entry can exist. To change the surcharges later, use
+**Configure** on the entry (see
+[Surcharges and the dynamic tariff](#surcharges-and-the-dynamic-tariff)); the
+entry reloads.
 
 When ENTSO-E rejects the token, Home Assistant marks the entry as needing
 re-authentication (**Settings > Devices & services**). Enter a new token; the
@@ -182,7 +179,7 @@ With no surcharges it equals the day-ahead price.
 
 | Entity ID | Meaning | Unit/state |
 | --- | --- | --- |
-| `sensor.german_electricity_prices_current_price` | Dynamic tariff of the interval containing the present instant. Attributes: `auction` (`sdac` or `exaa`), `day_ahead_price` (EUR/kWh) and `surcharges`, a mapping of each surcharge name to its amount (EUR/kWh) in the order they are applied (empty without surcharges). `day_ahead_price` and `surcharges` are absent while the sensor is unavailable. Home Assistant keeps [long-term statistics](#long-term-statistics) for it. | EUR/kWh |
+| `sensor.german_electricity_prices_current_price` | Dynamic tariff of the interval containing the present instant. Attributes: `day_ahead_price` (EUR/kWh) and `surcharges`, a mapping of each surcharge name to its amount (EUR/kWh) in the order they are applied (empty without surcharges). `day_ahead_price` and `surcharges` are absent while the sensor is unavailable. Home Assistant keeps [long-term statistics](#long-term-statistics) for it. | EUR/kWh |
 | `sensor.german_electricity_prices_next_price` | Dynamic tariff of the interval that starts exactly where the current one ends, including the first interval of tomorrow when known. | EUR/kWh |
 | `sensor.german_electricity_prices_minimum_price_today` | Lowest dynamic tariff of today's delivery day. | EUR/kWh |
 | `sensor.german_electricity_prices_maximum_price_today` | Highest dynamic tariff of today's delivery day. | EUR/kWh |
@@ -278,8 +275,6 @@ the absolute day-ahead price*.
 Go to **Settings > Devices & services**, open the German Electricity Prices
 entry and choose **Configure**. The menu offers:
 
-- **Auction**: the day-ahead auction, checked with a live ENTSO-E request as
-  during setup.
 - **Add surcharge**: choose the kind, then fill in its form. The new surcharge
   is appended to the end of the list.
 - **Edit surcharge**: pick a surcharge; its form opens with the current values.
@@ -432,8 +427,8 @@ found. It needs apexcharts-card v3.0.0 or later.
   Assistant started. A day that is missing or was only restored from the cache
   and not yet verified is requested as usual.
 - Today is polled every 15 minutes until it is complete. Tomorrow is not
-  requested before it is normally published, one hour after the auction's gate
-  closure (13:00 Berlin for SDAC, 11:15 for EXAA), then every 15 minutes until
+  requested before it is normally published, one hour after the SDAC gate
+  closure (13:00 Berlin), then every 15 minutes until
   it is complete. The roll-over at Berlin midnight is local and fetches
   nothing.
 - After communication or server errors, retries back off from one minute up to

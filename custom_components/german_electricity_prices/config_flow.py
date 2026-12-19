@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import UTC, datetime, timedelta
+from datetime import datetime, timedelta
 from typing import TYPE_CHECKING, Any
 
 import voluptuous as vol
@@ -23,8 +23,8 @@ from homeassistant.helpers.selector import (
     TextSelectorType,
 )
 
-from .const import CONF_AUCTION, CONF_SECURITY_TOKEN, CONF_SURCHARGES, DOMAIN
-from .data import entry_auction, entry_retry_state, entry_surcharges, store_prefetched
+from .const import CONF_SECURITY_TOKEN, CONF_SURCHARGES, DOMAIN
+from .data import entry_surcharges, store_prefetched
 from .preview import async_setup_preview, form_errors
 from .price_client import (
     EntsoeAuthenticationError,
@@ -36,7 +36,7 @@ from .price_client import (
     EntsoeRequestError,
     EntsoeServerError,
 )
-from .price_models import DE_LU, Auction, PriceSchedule
+from .price_models import DE_LU, PriceSchedule
 from .tariff import (
     MAX_SURCHARGES,
     Surcharge,
@@ -53,25 +53,16 @@ if TYPE_CHECKING:
 
     from homeassistant.core import HomeAssistant
 
-    from .refresh import RetryState
-
 
 TOKEN_HELP_PLACEHOLDERS = {"transparency_url": "https://transparency.entsoe.eu/"}
 
-AUCTION_SELECTOR = SelectSelector(
-    SelectSelectorConfig(
-        options=[auction.value for auction in Auction],
-        translation_key=CONF_AUCTION,
-    )
-)
-
 
 async def async_fetch_delivery_days(
-    hass: HomeAssistant, token: str, auction: Auction
+    hass: HomeAssistant, token: str
 ) -> tuple[PriceSchedule, ...]:
     """Fetch today and tomorrow for DE-LU concurrently."""
     today = datetime.now(DE_LU.timezone).date()
-    client = EntsoePriceClient(token, async_get_clientsession(hass), auction)
+    client = EntsoePriceClient(token, async_get_clientsession(hass))
     outcomes = await client.async_fetch_days(DE_LU, (today, today + timedelta(days=1)))
     schedules = []
     for outcome in outcomes.values():
@@ -81,28 +72,22 @@ async def async_fetch_delivery_days(
     return tuple(schedules)
 
 
-async def async_validate(
-    hass: HomeAssistant, token: str, auction: Auction, retry: RetryState | None = None
-) -> dict[str, str]:
+async def async_validate(hass: HomeAssistant, token: str) -> dict[str, str]:
     """Return form errors of a test fetch, empty if the settings work."""
-    if retry and retry.not_before and datetime.now(UTC) < retry.not_before:
-        return {"base": "rate_limit" if retry.rate_limited else "connection"}
     try:
-        schedules = await async_fetch_delivery_days(hass, token, auction)
+        schedules = await async_fetch_delivery_days(hass, token)
     except EntsoeAuthenticationError:
         reason = "auth"
     except EntsoeCommunicationError, EntsoeServerError:
         reason = "connection"
-    except EntsoeRateLimitError as error:
-        if retry:
-            retry.defer_rate_limit(datetime.now(UTC), error)
+    except EntsoeRateLimitError:
         reason = "rate_limit"
     except EntsoeInvalidDocumentError:
         reason = "invalid_data"
     except EntsoeRequestError:
         reason = "unknown"
     else:
-        store_prefetched(hass, auction, schedules)
+        store_prefetched(hass, schedules)
         return {}
     return {"base": reason}
 
@@ -125,11 +110,7 @@ class ElectricityPricesFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
         errors = {}
         if user_input is not None:
             entry = self._get_reauth_entry()
-            errors = await async_validate(
-                self.hass,
-                user_input[CONF_SECURITY_TOKEN],
-                entry_auction(entry),
-            )
+            errors = await async_validate(self.hass, user_input[CONF_SECURITY_TOKEN])
             if not errors:
                 return self.async_update_reload_and_abort(
                     entry,
@@ -156,17 +137,13 @@ class ElectricityPricesFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
         """Handle a flow initialized by the user."""
         errors = {}
         if user_input is not None:
-            auction = Auction(user_input.get(CONF_AUCTION, Auction.SDAC))
-            errors = await async_validate(
-                self.hass, user_input[CONF_SECURITY_TOKEN], auction
-            )
+            errors = await async_validate(self.hass, user_input[CONF_SECURITY_TOKEN])
             if not errors:
                 await self.async_set_unique_id(DE_LU.eic)
                 self._abort_if_unique_id_configured()
                 return self.async_create_entry(
                     title="German Electricity Prices",
                     data={CONF_SECURITY_TOKEN: user_input[CONF_SECURITY_TOKEN]},
-                    options={CONF_AUCTION: auction.value},
                 )
 
         return self.async_show_form(
@@ -181,10 +158,6 @@ class ElectricityPricesFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
                     ): TextSelector(
                         TextSelectorConfig(type=TextSelectorType.PASSWORD),
                     ),
-                    vol.Required(
-                        CONF_AUCTION,
-                        default=(user_input or {}).get(CONF_AUCTION, Auction.SDAC),
-                    ): AUCTION_SELECTOR,
                 },
             ),
             errors=errors,
@@ -196,12 +169,12 @@ class ElectricityPricesFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
     def async_get_options_flow(
         _config_entry: config_entries.ConfigEntry,
     ) -> ElectricityPricesOptionsFlow:
-        """Allow changing the day-ahead auction."""
+        """Allow managing the surcharges."""
         return ElectricityPricesOptionsFlow()
 
 
 class ElectricityPricesOptionsFlow(config_entries.OptionsFlowWithReload):
-    """Change the day-ahead auction and manage the surcharges of an entry."""
+    """Manage the surcharges of an entry."""
 
     def __init__(self) -> None:
         """Remember which surcharge a form adds or edits, and a pending removal."""
@@ -228,46 +201,11 @@ class ElectricityPricesOptionsFlow(config_entries.OptionsFlowWithReload):
     async def async_step_init(
         self, _user_input: dict | None = None
     ) -> config_entries.ConfigFlowResult:
-        """Offer the auction and the surcharge actions that make sense now."""
-        menu = ["auction", "add_surcharge"]
+        """Offer the surcharge actions that make sense now."""
+        menu = ["add_surcharge"]
         if self._surcharges():
             menu += ["edit_surcharge", "remove_surcharge", "reorder_surcharges"]
         return self.async_show_menu(step_id="init", menu_options=menu)
-
-    async def async_step_auction(
-        self, user_input: dict | None = None
-    ) -> config_entries.ConfigFlowResult:
-        """Validate the selected auction before storing it."""
-        errors = {}
-        if user_input is not None:
-            auction = Auction(user_input[CONF_AUCTION])
-            retry = entry_retry_state(self.hass, self.config_entry)
-            async with retry.lock:
-                errors = await async_validate(
-                    self.hass,
-                    self.config_entry.data[CONF_SECURITY_TOKEN],
-                    auction,
-                    retry,
-                )
-            if not errors:
-                return self.async_create_entry(
-                    data={**self.config_entry.options, CONF_AUCTION: auction.value}
-                )
-
-        return self.async_show_form(
-            step_id="auction",
-            data_schema=vol.Schema(
-                {
-                    vol.Required(
-                        CONF_AUCTION,
-                        default=(user_input or {}).get(
-                            CONF_AUCTION, entry_auction(self.config_entry)
-                        ),
-                    ): AUCTION_SELECTOR,
-                }
-            ),
-            errors=errors,
-        )
 
     async def async_step_add_surcharge(
         self, user_input: dict | None = None

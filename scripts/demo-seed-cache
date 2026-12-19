@@ -94,7 +94,6 @@ def main() -> None:
         "minor_version": 1,
         "key": key,
         "data": {
-            "auction": "sdac",
             "last_successful_refresh": now.isoformat(),
             "schedules": _scenario(name, now.astimezone(BERLIN).date()),
         },

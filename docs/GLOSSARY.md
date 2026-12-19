@@ -50,10 +50,10 @@ transitions.
 _Avoid_: UTC day, fixed 24-hour day
 
 **Day-ahead auction**:
-The auction whose results define a day-ahead price. For a bidding zone there may
-be several: SDAC, the coupled European auction with gate closure at 12:00, and
-EXAA, a separate auction at 10:15. Their prices differ and are never mixed in
-one price schedule.
+The auction whose results define a day-ahead price. The integration uses only
+SDAC, the coupled European auction with gate closure at 12:00. EXAA, a separate
+auction at 10:15 with different prices, is not used and never mixed in. See
+[ADR-0010](adr/0010-sdac-only.md).
 _Avoid_: Sequence, classification position, market
 
 **Price interval**:
@@ -100,7 +100,7 @@ or partial publication is not a zero-price schedule.
 _Avoid_: API availability
 
 **Expected publication time**:
-The local time, on the day before delivery, after which a day-ahead auction's
+The local time, on the day before delivery, after which the SDAC day-ahead
 prices are normally available: one hour after its gate closure. It guides when
 to look, never whether prices are valid; actual publication can be later.
 _Avoid_: Publication deadline, release hour
