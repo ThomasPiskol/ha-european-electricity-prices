@@ -24,9 +24,9 @@ flowchart TB
   classDef todo fill:#cf222e,stroke:#82071e,color:#ffffff,stroke-width:2px,stroke-dasharray:6 4
   class T01 done
   class T02 done
-  class T03,T04,T05,T06,T07 done
-  class T08 inflight
-  class T09,T10,T11,T12 todo
+  class T03,T04,T05,T06,T07,T08 done
+  class T09 inflight
+  class T10,T10,T11,T12 todo
 ```
 
 🟢 done · 🔶 in flight · 🟥 not done
@@ -40,8 +40,8 @@ flowchart TB
 | 🟢 [T-05: Energy-Charts data source](tasks/T-05-energy-charts-data-source.md) | T-03 | `19ab26b` |
 | 🟢 [T-06: Combined price schedule](tasks/T-06-combined-price-schedule.md) | T-03 | `78063d1` |
 | 🟢 [T-07: Choose data sources at setup](tasks/T-07-choose-data-sources-at-setup.md) | T-04, T-05 | `9437c6c` |
-| 🔶 [T-08: Per-source and combined entities](tasks/T-08-per-source-and-combined-entities.md) | T-06, T-07 | |
-| 🟥 [T-09: Change data sources in options](tasks/T-09-change-data-sources-in-options.md) | T-08 | |
+| 🟢 [T-08: Per-source and combined entities](tasks/T-08-per-source-and-combined-entities.md) | T-06, T-07 | `149195f` |
+| 🔶 [T-09: Change data sources in options](tasks/T-09-change-data-sources-in-options.md) | T-08 | |
 | 🟥 [T-10: Services, chart card and preview](tasks/T-10-services-chart-card-preview.md) | T-08 | |
 | 🟥 [T-11: Document and live-check data sources](tasks/T-11-document-and-live-check.md) | T-09, T-10 | |
 | 🟥 [T-12: Rename the GitHub repository](tasks/T-12-rename-github-repository.md) | T-11 | |

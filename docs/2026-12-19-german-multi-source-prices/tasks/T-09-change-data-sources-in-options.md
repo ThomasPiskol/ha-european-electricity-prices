@@ -1,6 +1,6 @@
 # T-09: Change data sources in options
 
-Status: open
+Status: claimed
 
 - **ID:** T-09
 - **Stories:** US-04
