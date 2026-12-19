@@ -10,9 +10,12 @@ from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import SupportsResponse
 from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import config_validation as cv
+from homeassistant.helpers import entity_registry as er
 from homeassistant.util import dt as dt_util
 
+from .chart_card import build_chart_card
 from .const import DOMAIN
+from .entity import entity_unique_id
 from .price_models import DE_LU
 from .price_stats import interval_data
 
@@ -25,6 +28,7 @@ if TYPE_CHECKING:
     from .price_models import PriceSchedule
 
 SERVICE_GET_PRICES = "get_prices"
+SERVICE_GET_CHART_CARD = "get_chart_card"
 ATTR_CONFIG_ENTRY_ID = "config_entry_id"
 ATTR_DAY = "day"
 DAY_OFFSETS = {"today": 0, "tomorrow": 1}
@@ -37,8 +41,18 @@ GET_PRICES_SCHEMA = vol.Schema(
 )
 
 
+GET_CHART_CARD_SCHEMA = vol.Schema({vol.Required(ATTR_CONFIG_ENTRY_ID): cv.string})
+
+
 def async_setup_services(hass: HomeAssistant) -> None:
     """Register actions independently of loaded entries."""
+    hass.services.async_register(
+        DOMAIN,
+        SERVICE_GET_CHART_CARD,
+        _async_get_chart_card,
+        schema=GET_CHART_CARD_SCHEMA,
+        supports_response=SupportsResponse.ONLY,
+    )
     hass.services.async_register(
         DOMAIN,
         SERVICE_GET_PRICES,
@@ -89,10 +103,25 @@ def _response(
         ),
         "error_category": category.value if category else None,
         "intervals": [
-            interval_data(interval)
+            interval_data(interval, entry.runtime_data.surcharges)
             for interval in sorted(schedule.intervals, key=lambda i: i.start)
         ],
     }
+
+
+async def _async_get_chart_card(call: ServiceCall) -> dict[str, Any]:
+    """Return a ready-to-paste chart card; this never contacts ENTSO-E."""
+    entry = _loaded_entry(call.hass, call.data[ATTR_CONFIG_ENTRY_ID])
+    registry = er.async_get(call.hass)
+    horizon, current = (
+        registry.async_get_entity_id("sensor", DOMAIN, entity_unique_id(entry, key))
+        for key in ("price_horizon", "current_price")
+    )
+    if horizon is None or current is None:
+        raise ServiceValidationError(
+            translation_domain=DOMAIN, translation_key="chart_entities_not_found"
+        )
+    return {"card": build_chart_card(horizon, current, entry.runtime_data.surcharges)}
 
 
 async def _async_get_prices(call: ServiceCall) -> dict[str, Any]:

@@ -3,22 +3,29 @@
 from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 import voluptuous as vol
 from homeassistant import config_entries
 from homeassistant.core import callback
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.selector import (
+    BooleanSelector,
+    NumberSelector,
+    NumberSelectorConfig,
+    NumberSelectorMode,
+    SelectOptionDict,
     SelectSelector,
     SelectSelectorConfig,
+    SelectSelectorMode,
     TextSelector,
     TextSelectorConfig,
     TextSelectorType,
 )
 
-from .const import CONF_AUCTION, CONF_SECURITY_TOKEN, DOMAIN
-from .data import entry_auction, entry_retry_state, store_prefetched
+from .const import CONF_AUCTION, CONF_SECURITY_TOKEN, CONF_SURCHARGES, DOMAIN
+from .data import entry_auction, entry_retry_state, entry_surcharges, store_prefetched
+from .preview import async_setup_preview, form_errors
 from .price_client import (
     EntsoeAuthenticationError,
     EntsoeCommunicationError,
@@ -30,8 +37,20 @@ from .price_client import (
     EntsoeServerError,
 )
 from .price_models import DE_LU, Auction, PriceSchedule
+from .tariff import (
+    MAX_SURCHARGES,
+    Surcharge,
+    SurchargeError,
+    SurchargeKind,
+    entered_value,
+    stored_value,
+    surcharges_from_options,
+    surcharges_to_options,
+)
 
 if TYPE_CHECKING:
+    from collections.abc import Sequence
+
     from homeassistant.core import HomeAssistant
 
     from .refresh import RetryState
@@ -182,9 +201,40 @@ class ElectricityPricesFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
 
 
 class ElectricityPricesOptionsFlow(config_entries.OptionsFlowWithReload):
-    """Change the day-ahead auction of an existing entry."""
+    """Change the day-ahead auction and manage the surcharges of an entry."""
+
+    def __init__(self) -> None:
+        """Remember which surcharge a form adds or edits, and a pending removal."""
+        self._kind = SurchargeKind.FIXED
+        self._index: int | None = None
+        self._removal_indexes: list[int] = []
+
+    def _surcharges(self) -> tuple[Surcharge, ...]:
+        """Return the stored surcharges; unusable stored options count as none."""
+        try:
+            return entry_surcharges(self.config_entry)
+        except SurchargeError:
+            return ()
+
+    def _save(self, surcharges: Sequence[Surcharge]) -> config_entries.ConfigFlowResult:
+        """Store the surcharges, keeping every other option, and reload."""
+        return self.async_create_entry(
+            data={
+                **self.config_entry.options,
+                CONF_SURCHARGES: surcharges_to_options(surcharges),
+            }
+        )
 
     async def async_step_init(
+        self, _user_input: dict | None = None
+    ) -> config_entries.ConfigFlowResult:
+        """Offer the auction and the surcharge actions that make sense now."""
+        menu = ["auction", "add_surcharge"]
+        if self._surcharges():
+            menu += ["edit_surcharge", "remove_surcharge", "reorder_surcharges"]
+        return self.async_show_menu(step_id="init", menu_options=menu)
+
+    async def async_step_auction(
         self, user_input: dict | None = None
     ) -> config_entries.ConfigFlowResult:
         """Validate the selected auction before storing it."""
@@ -200,10 +250,12 @@ class ElectricityPricesOptionsFlow(config_entries.OptionsFlowWithReload):
                     retry,
                 )
             if not errors:
-                return self.async_create_entry(data={CONF_AUCTION: auction.value})
+                return self.async_create_entry(
+                    data={**self.config_entry.options, CONF_AUCTION: auction.value}
+                )
 
         return self.async_show_form(
-            step_id="init",
+            step_id="auction",
             data_schema=vol.Schema(
                 {
                     vol.Required(
@@ -216,3 +268,239 @@ class ElectricityPricesOptionsFlow(config_entries.OptionsFlowWithReload):
             ),
             errors=errors,
         )
+
+    async def async_step_add_surcharge(
+        self, user_input: dict | None = None
+    ) -> config_entries.ConfigFlowResult:
+        """Ask which kind of surcharge to add, then show that kind's form."""
+        if len(self._surcharges()) >= MAX_SURCHARGES:
+            return self.async_abort(reason="too_many_surcharges")
+        if user_input is None:
+            return self.async_show_form(
+                step_id="add_surcharge",
+                data_schema=vol.Schema(
+                    {
+                        vol.Required("kind", default=SurchargeKind.FIXED): (
+                            SelectSelector(
+                                SelectSelectorConfig(
+                                    options=[kind.value for kind in SurchargeKind],
+                                    translation_key="surcharge_kind",
+                                )
+                            )
+                        )
+                    }
+                ),
+            )
+        self._index = None
+        return await self._async_step_for_kind(SurchargeKind(user_input["kind"]))
+
+    async def async_step_edit_surcharge(
+        self, user_input: dict | None = None
+    ) -> config_entries.ConfigFlowResult:
+        """Pick the surcharge to edit; its kind stays as it is."""
+        surcharges = self._surcharges()
+        if user_input is None:
+            return self.async_show_form(
+                step_id="edit_surcharge",
+                data_schema=vol.Schema(
+                    {vol.Required("surcharge"): _surcharge_selector(surcharges)}
+                ),
+            )
+        self._index = int(user_input["surcharge"])
+        return await self._async_step_for_kind(surcharges[self._index].kind)
+
+    async def _async_step_for_kind(
+        self, kind: SurchargeKind
+    ) -> config_entries.ConfigFlowResult:
+        self._kind = kind
+        if kind is SurchargeKind.FIXED:
+            return await self.async_step_surcharge_fixed()
+        if kind is SurchargeKind.PERCENT_OF_DAY_AHEAD:
+            return await self.async_step_surcharge_percent_of_day_ahead()
+        return await self.async_step_surcharge_percent_of_subtotal()
+
+    async def async_step_surcharge_fixed(
+        self, user_input: dict | None = None
+    ) -> config_entries.ConfigFlowResult:
+        """Add or edit a fixed amount in ct/kWh."""
+        return await self._async_surcharge_form("surcharge_fixed", user_input)
+
+    async def async_step_surcharge_percent_of_day_ahead(
+        self, user_input: dict | None = None
+    ) -> config_entries.ConfigFlowResult:
+        """Add or edit a percentage of the day-ahead price."""
+        return await self._async_surcharge_form(
+            "surcharge_percent_of_day_ahead", user_input
+        )
+
+    async def async_step_surcharge_percent_of_subtotal(
+        self, user_input: dict | None = None
+    ) -> config_entries.ConfigFlowResult:
+        """Add or edit a percentage of the subtotal, such as VAT."""
+        return await self._async_surcharge_form(
+            "surcharge_percent_of_subtotal", user_input
+        )
+
+    async def _async_surcharge_form(
+        self, step_id: str, user_input: dict | None
+    ) -> config_entries.ConfigFlowResult:
+        surcharges = self._surcharges()
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            try:
+                return self._save(self.surcharges_with(user_input))
+            except SurchargeError as error:
+                errors = form_errors(error)
+            current = user_input
+        elif self._index is not None:
+            current = _entered_values(surcharges[self._index])
+        else:
+            current = {}
+
+        fields: dict[Any, Any] = {
+            vol.Required("name", default=current.get("name", "")): TextSelector(),
+            vol.Required("value", default=current.get("value", vol.UNDEFINED)): (
+                NumberSelector(
+                    NumberSelectorConfig(
+                        mode=NumberSelectorMode.BOX,
+                        step="any",
+                        unit_of_measurement=(
+                            "ct/kWh" if self._kind is SurchargeKind.FIXED else "%"
+                        ),
+                    )
+                )
+            ),
+        }
+        if self._kind is SurchargeKind.PERCENT_OF_DAY_AHEAD:
+            fields[vol.Optional("absolute", default=current.get("absolute", False))] = (
+                BooleanSelector()
+            )
+        return self.async_show_form(
+            step_id=step_id,
+            data_schema=vol.Schema(fields),
+            errors=errors,
+            preview=DOMAIN,
+        )
+
+    @staticmethod
+    async def async_setup_preview(hass: HomeAssistant) -> None:
+        """Register the websocket command behind the forms' preview."""
+        async_setup_preview(hass)
+
+    def surcharges_with(self, user_input: dict) -> tuple[Surcharge, ...]:
+        """
+        Return the surcharges as they would be with this form input applied.
+
+        The input replaces the surcharge being edited, or comes last when adding.
+        Invalid input raises a `SurchargeError`.
+        """
+        options = surcharges_to_options(self._surcharges())
+        new = {
+            "name": user_input.get("name", ""),
+            "kind": self._kind.value,
+            "value": f"{stored_value(user_input['value']).normalize():f}",
+            "absolute": bool(user_input.get("absolute", False)),
+        }
+        if self._index is None:
+            options.append(new)
+        else:
+            options[self._index] = new
+        return surcharges_from_options(options)
+
+    async def async_step_remove_surcharge(
+        self, user_input: dict | None = None
+    ) -> config_entries.ConfigFlowResult:
+        """Pick the surcharges to remove."""
+        surcharges = self._surcharges()
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            if user_input["surcharges"]:
+                self._removal_indexes = sorted(
+                    int(index) for index in user_input["surcharges"]
+                )
+                return await self.async_step_confirm_remove()
+            errors["surcharges"] = "nothing_selected"
+        return self.async_show_form(
+            step_id="remove_surcharge",
+            data_schema=vol.Schema(
+                {
+                    vol.Required("surcharges", default=[]): _surcharge_selector(
+                        surcharges, multiple=True
+                    )
+                }
+            ),
+            errors=errors,
+        )
+
+    async def async_step_confirm_remove(
+        self, user_input: dict | None = None
+    ) -> config_entries.ConfigFlowResult:
+        """Remove the picked surcharges once the operator confirms."""
+        surcharges = self._surcharges()
+        if user_input is not None:
+            return self._save(
+                [
+                    surcharge
+                    for index, surcharge in enumerate(surcharges)
+                    if index not in self._removal_indexes
+                ]
+            )
+        names = ", ".join(surcharges[index].name for index in self._removal_indexes)
+        return self.async_show_form(
+            step_id="confirm_remove",
+            data_schema=vol.Schema({}),
+            description_placeholders={"names": names},
+        )
+
+    async def async_step_reorder_surcharges(
+        self, user_input: dict | None = None
+    ) -> config_entries.ConfigFlowResult:
+        """Move one surcharge to a new position."""
+        surcharges = list(self._surcharges())
+        if user_input is not None:
+            moved = surcharges.pop(int(user_input["surcharge"]))
+            surcharges.insert(int(user_input["position"]) - 1, moved)
+            return self._save(surcharges)
+        return self.async_show_form(
+            step_id="reorder_surcharges",
+            data_schema=vol.Schema(
+                {
+                    vol.Required("surcharge"): _surcharge_selector(tuple(surcharges)),
+                    vol.Required("position", default=1): NumberSelector(
+                        NumberSelectorConfig(
+                            mode=NumberSelectorMode.BOX,
+                            min=1,
+                            max=len(surcharges),
+                            step=1,
+                        )
+                    ),
+                }
+            ),
+        )
+
+
+def _surcharge_selector(
+    surcharges: Sequence[Surcharge], *, multiple: bool = False
+) -> SelectSelector:
+    """List surcharges by position and name; the value is the zero-based index."""
+    return SelectSelector(
+        SelectSelectorConfig(
+            options=[
+                SelectOptionDict(
+                    value=str(index), label=f"{index + 1}. {surcharge.name}"
+                )
+                for index, surcharge in enumerate(surcharges)
+            ],
+            multiple=multiple,
+            mode=SelectSelectorMode.DROPDOWN,
+        )
+    )
+
+
+def _entered_values(surcharge: Surcharge) -> dict[str, Any]:
+    """Return a surcharge as the form shows it: ct/kWh or %."""
+    return {
+        "name": surcharge.name,
+        "value": float(entered_value(surcharge.value)),
+        "absolute": surcharge.absolute,
+    }

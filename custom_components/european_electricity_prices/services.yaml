@@ -15,3 +15,11 @@ get_prices:
           options:
             - today
             - tomorrow
+get_chart_card:
+  fields:
+    config_entry_id:
+      required: true
+      example: 1a2b3c4d5e6f
+      selector:
+        config_entry:
+          integration: european_electricity_prices

@@ -95,6 +95,30 @@ class ElectricityPricesDataUpdateCoordinator(
         self.last_successful_refresh = cached.last_successful_refresh
         self.data = self._known_schedules()
 
+    def verified_schedules(self) -> tuple[PriceSchedule, ...]:
+        """Return the schedules this process has verified with ENTSO-E."""
+        return tuple(
+            schedule
+            for day, schedule in self._schedules.items()
+            if day not in self._pending_verification
+        )
+
+    def resume(self, verified: tuple[PriceSchedule, ...]) -> None:
+        """
+        Trust restored schedules that an earlier load already verified.
+
+        A reload for an options change then recomputes prices from the cache
+        without asking ENTSO-E again.
+        """
+        resumed = {
+            schedule.delivery_date
+            for schedule in verified
+            if self._schedules.get(schedule.delivery_date) == schedule
+        }
+        if resumed:
+            self._pending_verification -= resumed
+            self.refresh_status = RefreshStatus.OK
+
     async def async_adopt(self, schedules: tuple[PriceSchedule, ...]) -> None:
         """Adopt complete schedules verified moments ago, e.g. by the config flow."""
         now = dt_util.utcnow()

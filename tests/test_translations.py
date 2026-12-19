@@ -1,0 +1,141 @@
+"""Verify that every translation stays in step with the English source."""
+
+import json
+import re
+from pathlib import Path
+from typing import Any
+
+import pytest
+from homeassistant.helpers.typing import UNDEFINED
+
+from custom_components.european_electricity_prices import binary_sensor, sensor
+
+TRANSLATIONS = (
+    Path(__file__).parents[1]
+    / "custom_components"
+    / "european_electricity_prices"
+    / "translations"
+)
+PLACEHOLDER = re.compile(r"\{[^{}]*\}")
+
+
+def _strings(path: Path) -> dict[str, str]:
+    """Flatten a translation file into dotted key paths and their texts."""
+    flat: dict[str, str] = {}
+
+    def walk(node: object, prefix: str) -> None:
+        if isinstance(node, dict):
+            for key, child in node.items():
+                walk(child, f"{prefix}.{key}" if prefix else key)
+        else:
+            assert isinstance(node, str), f"{prefix} is not a string"
+            flat[prefix] = node
+
+    walk(json.loads(path.read_text(encoding="utf-8")), "")
+    return flat
+
+
+def test_german_has_the_same_keys_as_english() -> None:
+    """German translates every English string and adds none of its own."""
+    english = _strings(TRANSLATIONS / "en.json")
+    german = _strings(TRANSLATIONS / "de.json")
+
+    assert sorted(set(english) - set(german)) == []
+    assert sorted(set(german) - set(english)) == []
+
+
+def test_german_keeps_the_placeholders_of_every_string() -> None:
+    """Each German text uses exactly the placeholders of its English text."""
+    english = _strings(TRANSLATIONS / "en.json")
+    german = _strings(TRANSLATIONS / "de.json")
+
+    mismatched = {
+        key: (PLACEHOLDER.findall(text), PLACEHOLDER.findall(german[key]))
+        for key, text in english.items()
+        if key in german
+        and sorted(PLACEHOLDER.findall(text))
+        != sorted(PLACEHOLDER.findall(german[key]))
+    }
+
+    assert mismatched == {}
+
+
+@pytest.mark.parametrize("path", sorted(TRANSLATIONS.glob("*.json")))
+def test_no_translation_text_is_empty(path: Path) -> None:
+    """An empty string would show nothing instead of falling back to English."""
+    assert [key for key, text in _strings(path).items() if not text.strip()] == []
+
+
+def _is_entity_description(item: object) -> bool:
+    """Match by name: Home Assistant's frozen-dataclass shim defeats isinstance."""
+    return any(cls.__name__ == "EntityDescription" for cls in type(item).__mro__)
+
+
+def _entity_descriptions() -> list[tuple[str, Any]]:
+    """Collect every platform's module-level entity descriptions."""
+    found = []
+    for platform, module in (("sensor", sensor), ("binary_sensor", binary_sensor)):
+        for value in vars(module).values():
+            for candidate in value if isinstance(value, tuple) else (value,):
+                item = candidate[0] if isinstance(candidate, tuple) else candidate
+                if _is_entity_description(item):
+                    found.append((platform, item))
+    return found
+
+
+def test_every_entity_description_is_found() -> None:
+    """The check below would pass vacuously if it collected nothing."""
+    assert {description.key for _, description in _entity_descriptions()} == {
+        "current_price",
+        "next_price",
+        "today_minimum_price",
+        "today_maximum_price",
+        "today_average_price",
+        "price_horizon",
+        "refresh_status",
+        "last_successful_refresh",
+        "tomorrow_data_available",
+    }
+
+
+def test_entity_names_come_from_the_translations() -> None:
+    """A hardcoded name would stay English; a missing translation has no name."""
+    english = _strings(TRANSLATIONS / "en.json")
+
+    hardcoded = [d.key for _, d in _entity_descriptions() if d.name is not UNDEFINED]
+    unnamed = [
+        d.key
+        for platform, d in _entity_descriptions()
+        if f"entity.{platform}.{d.translation_key}.name" not in english
+    ]
+
+    assert hardcoded == []
+    assert unnamed == []
+
+
+@pytest.mark.parametrize("language", ["en", "de"])
+def test_price_breakdown_attributes_have_translated_names(language: str) -> None:
+    """The current price and price horizon attributes are named in the UI."""
+    strings = _strings(TRANSLATIONS / f"{language}.json")
+    prefix = "entity.sensor.current_price.state_attributes"
+
+    for attribute in ("auction", "day_ahead_price", "surcharges"):
+        assert strings[f"{prefix}.{attribute}.name"].strip()
+
+
+@pytest.mark.parametrize("language", ["en", "de"])
+def test_every_surcharge_form_error_has_a_translated_message(language: str) -> None:
+    """Each validation outcome the options flow can show is worded."""
+    strings = _strings(TRANSLATIONS / f"{language}.json")
+
+    for key in (
+        "empty_name",
+        "duplicate_name",
+        "invalid_value",
+        "percentage_out_of_range",
+        "nothing_selected",
+        "invalid_surcharges",
+        "no_current_price",
+    ):
+        assert strings[f"options.error.{key}"].strip()
+    assert strings["options.abort.too_many_surcharges"].strip()

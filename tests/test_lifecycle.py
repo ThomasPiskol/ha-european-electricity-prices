@@ -286,6 +286,22 @@ async def test_auction_change_requests_it_and_never_serves_the_old_auction(
     assert set(upstream.auctions) == {Auction.EXAA}
 
 
+async def test_invalid_stored_surcharges_fail_setup_without_contacting_entsoe(
+    hass: HomeAssistant,
+    entry: MockConfigEntry,
+    upstream: FakeUpstream,
+) -> None:
+    """Corrupt surcharge options never yield a wrong price or a request."""
+    hass.config_entries.async_update_entry(
+        entry, options={"surcharges": [{"name": "", "kind": "fixed", "value": "0.1"}]}
+    )
+
+    assert await setup_entry(hass, entry) is ConfigEntryState.SETUP_ERROR
+
+    assert hass.states.get(PRICE) is None
+    assert upstream.calls == []
+
+
 async def test_failed_write_is_reported_and_not_claimed_saved(
     hass: HomeAssistant,
     hass_storage: dict[str, Any],

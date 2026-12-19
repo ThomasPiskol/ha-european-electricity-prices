@@ -5,14 +5,16 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import UTC, datetime, time, timedelta
 from operator import attrgetter
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from .price_models import DE_LU, ScheduleStatus
+from .tariff import price_breakdown, reported_price
 
 if TYPE_CHECKING:
     from decimal import Decimal
 
     from .price_models import PriceInterval, PriceSchedule
+    from .tariff import Surcharge
 
 
 @dataclass(frozen=True, slots=True)
@@ -73,12 +75,29 @@ def price_horizon(
     return current.end
 
 
-def interval_data(interval: PriceInterval) -> dict[str, str | float]:
+def breakdown_data(
+    interval: PriceInterval, surcharges: tuple[Surcharge, ...]
+) -> dict[str, Any]:
+    """Describe an interval's price breakdown, every amount in EUR/kWh."""
+    breakdown = price_breakdown(interval.price, surcharges)
+    return {
+        "price": reported_price(breakdown.dynamic_tariff),
+        "day_ahead_price": reported_price(breakdown.day_ahead_price),
+        "surcharges": {
+            surcharge.name: reported_price(amount)
+            for surcharge, amount in zip(surcharges, breakdown.amounts, strict=True)
+        },
+    }
+
+
+def interval_data(
+    interval: PriceInterval, surcharges: tuple[Surcharge, ...] = ()
+) -> dict[str, Any]:
     """Describe an interval in the vocabulary of the get_prices action."""
     return {
         "start": interval.start.astimezone(UTC).isoformat(),
         "end": interval.end.astimezone(UTC).isoformat(),
-        "price": float(interval.price),
+        **breakdown_data(interval, surcharges),
     }
 
 
@@ -98,22 +117,27 @@ def chart_intervals(
 
 
 def today_statistics(
-    schedules: tuple[PriceSchedule, ...], now: datetime
+    schedules: tuple[PriceSchedule, ...],
+    now: datetime,
+    surcharges: tuple[Surcharge, ...] = (),
 ) -> DailyStatistics | None:
-    """Summarize today's delivery day, or None unless it is complete."""
+    """Summarize today's dynamic tariff, or None unless the day is complete."""
     schedule = _delivery_day(schedules, now, 0)
     if schedule is None or schedule.status is not ScheduleStatus.COMPLETE:
         return None
-    total = sum(
+    tariffs = [
         (
-            interval.price
-            * ((interval.end - interval.start) // timedelta(microseconds=1))
-            for interval in schedule.intervals
-        ),
+            interval.end - interval.start,
+            price_breakdown(interval.price, surcharges).dynamic_tariff,
+        )
+        for interval in schedule.intervals
+    ]
+    total = sum(
+        (tariff * (length // timedelta(microseconds=1)) for length, tariff in tariffs),
         start=0,
     )
     duration = (schedule.end - schedule.start) // timedelta(microseconds=1)
-    prices = [interval.price for interval in schedule.intervals]
+    prices = [tariff for _, tariff in tariffs]
     return DailyStatistics(min(prices), max(prices), total / duration)
 
 

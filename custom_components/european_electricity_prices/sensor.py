@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from dataclasses import replace
 from operator import attrgetter
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from homeassistant.components.sensor import (
     SensorDeviceClass,
@@ -19,6 +19,7 @@ from .data import entry_auction
 from .entity import ElectricityPricesEntity, ElectricityPricesScheduleEntity
 from .price_models import DE_LU
 from .price_stats import (
+    breakdown_data,
     chart_intervals,
     current_interval,
     interval_data,
@@ -27,6 +28,7 @@ from .price_stats import (
     today_statistics,
 )
 from .refresh import RefreshStatus
+from .tariff import price_breakdown, reported_price
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -41,10 +43,11 @@ if TYPE_CHECKING:
     from .price_models import PriceInterval
     from .price_stats import DailyStatistics
     from .refresh import ErrorCategory
+    from .tariff import Surcharge
 
 PRICE_DESCRIPTION = SensorEntityDescription(
     key="current_price",
-    name="Current price",
+    translation_key="current_price",
     icon="mdi:currency-eur",
     native_unit_of_measurement=f"{DE_LU.currency}/kWh",
 )
@@ -54,29 +57,34 @@ PRICE_DESCRIPTION = SensorEntityDescription(
 CURRENT_PRICE_DESCRIPTION = replace(
     PRICE_DESCRIPTION, state_class=SensorStateClass.MEASUREMENT
 )
-NEXT_PRICE_DESCRIPTION = replace(PRICE_DESCRIPTION, key="next_price", name="Next price")
+NEXT_PRICE_DESCRIPTION = replace(
+    PRICE_DESCRIPTION, key="next_price", translation_key="next_price"
+)
 DAILY_STATISTICS: tuple[
     tuple[SensorEntityDescription, Callable[[DailyStatistics], Decimal]], ...
 ] = tuple(
     (
-        replace(PRICE_DESCRIPTION, key=f"today_{name}_price", name=title),
+        replace(
+            PRICE_DESCRIPTION,
+            key=f"today_{name}_price",
+            translation_key=f"today_{name}_price",
+        ),
         statistic,
     )
-    for name, title, statistic in (
-        ("minimum", "Minimum price today", attrgetter("minimum")),
-        ("maximum", "Maximum price today", attrgetter("maximum")),
-        ("average", "Average price today", attrgetter("average")),
+    for name, statistic in (
+        ("minimum", attrgetter("minimum")),
+        ("maximum", attrgetter("maximum")),
+        ("average", attrgetter("average")),
     )
 )
 PRICE_HORIZON_DESCRIPTION = SensorEntityDescription(
     key="price_horizon",
-    name="Price horizon",
+    translation_key="price_horizon",
     icon="mdi:calendar-end",
     device_class=SensorDeviceClass.TIMESTAMP,
 )
 REFRESH_STATUS_DESCRIPTION = SensorEntityDescription(
     key="refresh_status",
-    name="Refresh status",
     translation_key="refresh_status",
     device_class=SensorDeviceClass.ENUM,
     options=[status.value for status in RefreshStatus],
@@ -84,7 +92,7 @@ REFRESH_STATUS_DESCRIPTION = SensorEntityDescription(
 )
 LAST_REFRESH_DESCRIPTION = SensorEntityDescription(
     key="last_successful_refresh",
-    name="Last successful refresh",
+    translation_key="last_successful_refresh",
     device_class=SensorDeviceClass.TIMESTAMP,
     entity_category=EntityCategory.DIAGNOSTIC,
 )
@@ -97,23 +105,45 @@ async def async_setup_entry(
 ) -> None:
     """Set up the sensor platform."""
     coordinator = entry.runtime_data.coordinator
+    surcharges = entry.runtime_data.surcharges
     async_add_entities(
         [
-            ElectricityPricesSensor(coordinator, CURRENT_PRICE_DESCRIPTION),
-            NextPriceSensor(coordinator, NEXT_PRICE_DESCRIPTION),
+            ElectricityPricesSensor(coordinator, CURRENT_PRICE_DESCRIPTION, surcharges),
+            NextPriceSensor(coordinator, NEXT_PRICE_DESCRIPTION, surcharges),
             *(
-                DailyStatisticSensor(coordinator, description, statistic)
+                DailyStatisticSensor(coordinator, description, statistic, surcharges)
                 for description, statistic in DAILY_STATISTICS
             ),
-            PriceHorizonSensor(coordinator, PRICE_HORIZON_DESCRIPTION),
+            PriceHorizonSensor(coordinator, PRICE_HORIZON_DESCRIPTION, surcharges),
             RefreshStatusSensor(coordinator, REFRESH_STATUS_DESCRIPTION),
             LastSuccessfulRefreshSensor(coordinator, LAST_REFRESH_DESCRIPTION),
         ]
     )
 
 
-class ElectricityPricesSensor(ElectricityPricesScheduleEntity, SensorEntity):
-    """Current wholesale price sensor."""
+class DynamicTariffSensor(ElectricityPricesScheduleEntity, SensorEntity):
+    """A sensor derived from day-ahead prices and the entry's surcharges."""
+
+    def __init__(
+        self,
+        coordinator: ElectricityPricesDataUpdateCoordinator,
+        description: SensorEntityDescription,
+        surcharges: tuple[Surcharge, ...] = (),
+    ) -> None:
+        """Remember the surcharges that turn day-ahead prices into the tariff."""
+        super().__init__(coordinator, description)
+        self._surcharges = surcharges
+
+    def _tariff(self, interval: PriceInterval | None) -> float | None:
+        if interval is None:
+            return None
+        return reported_price(
+            price_breakdown(interval.price, self._surcharges).dynamic_tariff
+        )
+
+
+class ElectricityPricesSensor(DynamicTariffSensor):
+    """Current dynamic tariff sensor."""
 
     def _current_interval(self) -> PriceInterval | None:
         return current_interval(self.coordinator.data or (), dt_util.utcnow())
@@ -125,17 +155,24 @@ class ElectricityPricesSensor(ElectricityPricesScheduleEntity, SensorEntity):
 
     @property
     def native_value(self) -> float | None:
-        """Return the current decimal price or unavailable."""
-        interval = self._current_interval()
-        return float(interval.price) if interval is not None else None
+        """Return the current dynamic tariff or unavailable."""
+        return self._tariff(self._current_interval())
 
     @property
-    def extra_state_attributes(self) -> dict[str, str]:
-        """Return the day-ahead auction the price comes from."""
-        return {"auction": entry_auction(self.coordinator.config_entry).value}
+    def extra_state_attributes(self) -> dict[str, Any]:
+        """Return the auction and the price breakdown of the current interval."""
+        attributes: dict[str, Any] = {
+            "auction": entry_auction(self.coordinator.config_entry).value
+        }
+        interval = self._current_interval()
+        if interval is not None:
+            breakdown = breakdown_data(interval, self._surcharges)
+            attributes["day_ahead_price"] = breakdown["day_ahead_price"]
+            attributes["surcharges"] = breakdown["surcharges"]
+        return attributes
 
 
-class NextPriceSensor(ElectricityPricesScheduleEntity, SensorEntity):
+class NextPriceSensor(DynamicTariffSensor):
     """Price of the interval that directly follows the current one."""
 
     @property
@@ -146,11 +183,12 @@ class NextPriceSensor(ElectricityPricesScheduleEntity, SensorEntity):
     @property
     def native_value(self) -> float | None:
         """Return the contiguous next price or unavailable."""
-        interval = next_interval(self.coordinator.data or (), dt_util.utcnow())
-        return float(interval.price) if interval is not None else None
+        return self._tariff(
+            next_interval(self.coordinator.data or (), dt_util.utcnow())
+        )
 
 
-class DailyStatisticSensor(ElectricityPricesScheduleEntity, SensorEntity):
+class DailyStatisticSensor(DynamicTariffSensor):
     """A statistic of today's complete delivery day."""
 
     def __init__(
@@ -158,9 +196,10 @@ class DailyStatisticSensor(ElectricityPricesScheduleEntity, SensorEntity):
         coordinator: ElectricityPricesDataUpdateCoordinator,
         description: SensorEntityDescription,
         statistic: Callable[[DailyStatistics], Decimal],
+        surcharges: tuple[Surcharge, ...] = (),
     ) -> None:
         """Remember which statistic of the day to report."""
-        super().__init__(coordinator, description)
+        super().__init__(coordinator, description, surcharges)
         self._statistic = statistic
 
     @property
@@ -171,11 +210,15 @@ class DailyStatisticSensor(ElectricityPricesScheduleEntity, SensorEntity):
     @property
     def native_value(self) -> float | None:
         """Return the statistic, or unavailable without a complete day."""
-        statistics = today_statistics(self.coordinator.data or (), dt_util.utcnow())
-        return None if statistics is None else float(self._statistic(statistics))
+        statistics = today_statistics(
+            self.coordinator.data or (), dt_util.utcnow(), self._surcharges
+        )
+        if statistics is None:
+            return None
+        return reported_price(self._statistic(statistics))
 
 
-class PriceHorizonSensor(ElectricityPricesScheduleEntity, SensorEntity):
+class PriceHorizonSensor(DynamicTariffSensor):
     """Where known prices run out, with the price schedule for charts."""
 
     # About 17 KB for two days of quarter-hours exceeds the recorder's limit.
@@ -187,11 +230,11 @@ class PriceHorizonSensor(ElectricityPricesScheduleEntity, SensorEntity):
         return price_horizon(self.coordinator.data or (), dt_util.utcnow())
 
     @property
-    def extra_state_attributes(self) -> dict[str, list[dict[str, str | float]]]:
+    def extra_state_attributes(self) -> dict[str, list[dict[str, Any]]]:
         """Return today's and tomorrow's cached intervals as the action does."""
         return {
             "prices": [
-                interval_data(interval)
+                interval_data(interval, self._surcharges)
                 for interval in chart_intervals(
                     self.coordinator.data or (), dt_util.utcnow()
                 )

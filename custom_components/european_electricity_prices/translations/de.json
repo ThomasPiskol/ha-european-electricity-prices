@@ -1,0 +1,271 @@
+{
+    "config": {
+        "step": {
+            "user": {
+                "description": "Gib ein ENTSO-E-Sicherheitstoken für die Gebotszone Deutschland/Luxemburg ein. Du brauchst ein Konto auf der ENTSO-E Transparency Platform mit Zugang zur RESTful API: Schreibe eine E-Mail an transparency@entsoe.eu mit dem Betreff \"RESTful API access\" und erzeuge das Token anschließend unter „My Account Settings“ auf [transparency.entsoe.eu]({transparency_url}). **Beim Absenden wird live bei ENTSO-E geprüft, ob Token und Auktion gültig sind. Das dauert etwa 20 Sekunden; bitte warte, bis die Prüfung abgeschlossen ist.**",
+                "data": {
+                    "security_token": "ENTSO-E-Sicherheitstoken",
+                    "auction": "Day-Ahead-Auktion"
+                },
+                "data_description": {
+                    "auction": "SDAC ist die gekoppelte europäische Auktion. EXAA ist eine separate, frühere Auktion mit anderen Preisen."
+                }
+            },
+            "reauth_confirm": {
+                "description": "Ersetze das ENTSO-E-Sicherheitstoken. Erzeuge ein neues Token unter „My Account Settings“ auf [transparency.entsoe.eu]({transparency_url}); für dein Konto muss der API-Zugang freigeschaltet sein. **Beim Absenden wird live bei ENTSO-E geprüft, ob das Token gültig ist. Das dauert etwa 20 Sekunden; bitte warte, bis die Prüfung abgeschlossen ist.**",
+                "data": {
+                    "security_token": "ENTSO-E-Sicherheitstoken"
+                }
+            }
+        },
+        "error": {
+            "auth": "Das ENTSO-E-Sicherheitstoken wurde abgelehnt.",
+            "connection": "ENTSO-E ist vorübergehend nicht erreichbar. Bitte versuche es später erneut.",
+            "rate_limit": "ENTSO-E begrenzt vorübergehend die Anzahl der Anfragen.",
+            "invalid_data": "ENTSO-E hat unbrauchbare Preisdaten geliefert.",
+            "unknown": "ENTSO-E hat die Preisanfrage abgelehnt."
+        },
+        "abort": {
+            "already_configured": "Die Day-Ahead-Preise für DE-LU sind bereits eingerichtet."
+        }
+    },
+    "options": {
+        "step": {
+            "init": {
+                "description": "Wähle, was du ändern möchtest. Aufschläge machen aus dem Day-Ahead-Preis deinen dynamischen Tarif.",
+                "menu_options": {
+                    "auction": "Auktion",
+                    "add_surcharge": "Aufschlag hinzufügen",
+                    "edit_surcharge": "Aufschlag bearbeiten",
+                    "remove_surcharge": "Aufschlag entfernen",
+                    "reorder_surcharges": "Aufschläge neu anordnen"
+                }
+            },
+            "auction": {
+                "description": "Wähle die Day-Ahead-Auktion, deren Preise angezeigt werden. **Beim Absenden wird live bei ENTSO-E geprüft, ob die Auswahl gültig ist. Das dauert etwa 20 Sekunden; bitte warte, bis die Prüfung abgeschlossen ist.**",
+                "data": {
+                    "auction": "Day-Ahead-Auktion"
+                }
+            },
+            "add_surcharge": {
+                "description": "Wähle die Art des Aufschlags, der hinzugefügt werden soll. Er wird nach den vorhandenen Aufschlägen angewendet.",
+                "data": {
+                    "kind": "Art"
+                },
+                "data_description": {
+                    "kind": "Ein fester Betrag addiert ct/kWh. Ein Prozentsatz des Day-Ahead-Preises addiert einen Anteil des Börsenpreises. Ein Prozentsatz der Zwischensumme addiert einen Anteil des bisherigen Preises, zum Beispiel die Umsatzsteuer."
+                }
+            },
+            "surcharge_fixed": {
+                "description": "Ein fester Betrag in ct/kWh. Er darf negativ sein. Er wird zum bisherigen Preis addiert.",
+                "data": {
+                    "name": "Name",
+                    "value": "Betrag"
+                },
+                "data_description": {
+                    "name": "Wird in der Preisaufschlüsselung angezeigt. Namen müssen sich unterscheiden, ohne Beachtung der Groß- und Kleinschreibung.",
+                    "value": "In ct/kWh. Dezimalzahlen wie 2,05 sind erlaubt."
+                }
+            },
+            "surcharge_percent_of_day_ahead": {
+                "description": "Ein Prozentsatz des Day-Ahead-Preises, addiert zum bisherigen Preis. Ein negativer Day-Ahead-Preis ergibt einen negativen Betrag, außer du verwendest den Absolutwert.",
+                "data": {
+                    "name": "Name",
+                    "value": "Prozentsatz",
+                    "absolute": "Absoluten Day-Ahead-Preis verwenden"
+                },
+                "data_description": {
+                    "name": "Wird in der Preisaufschlüsselung angezeigt. Namen müssen sich unterscheiden, ohne Beachtung der Groß- und Kleinschreibung.",
+                    "value": "In %. Dezimalzahlen sind erlaubt, von -100 bis 1000.",
+                    "absolute": "Wendet den Prozentsatz auf den Day-Ahead-Preis ohne Vorzeichen an, sodass ein negativer Preis einen positiven Betrag ergibt."
+                }
+            },
+            "surcharge_percent_of_subtotal": {
+                "description": "Ein Prozentsatz des bisherigen Preises, einschließlich aller Aufschläge davor. Verwende das für die Umsatzsteuer und setze sie ans Ende.",
+                "data": {
+                    "name": "Name",
+                    "value": "Prozentsatz"
+                },
+                "data_description": {
+                    "name": "Wird in der Preisaufschlüsselung angezeigt. Namen müssen sich unterscheiden, ohne Beachtung der Groß- und Kleinschreibung.",
+                    "value": "In %. Dezimalzahlen sind erlaubt, von -100 bis 1000."
+                }
+            },
+            "edit_surcharge": {
+                "description": "Wähle den Aufschlag, der bearbeitet werden soll. Seine Art lässt sich nicht ändern; entferne ihn dafür und lege einen neuen an.",
+                "data": {
+                    "surcharge": "Aufschlag"
+                }
+            },
+            "remove_surcharge": {
+                "description": "Wähle die Aufschläge, die entfernt werden sollen.",
+                "data": {
+                    "surcharges": "Aufschläge"
+                }
+            },
+            "confirm_remove": {
+                "description": "Diese Aufschläge entfernen: {names}? Sende das Formular zum Bestätigen ab oder schließe den Dialog, um sie zu behalten."
+            },
+            "reorder_surcharges": {
+                "description": "Aufschläge werden der Reihe nach angewendet, jeder auf den bisherigen Preis. Wähle einen Aufschlag und seine neue Position.",
+                "data": {
+                    "surcharge": "Aufschlag",
+                    "position": "Position"
+                },
+                "data_description": {
+                    "position": "1 wird zuerst angewendet."
+                }
+            }
+        },
+        "error": {
+            "auth": "Das ENTSO-E-Sicherheitstoken wurde abgelehnt.",
+            "connection": "ENTSO-E ist vorübergehend nicht erreichbar. Bitte versuche es später erneut.",
+            "rate_limit": "ENTSO-E begrenzt vorübergehend die Anzahl der Anfragen.",
+            "invalid_data": "ENTSO-E hat unbrauchbare Preisdaten geliefert.",
+            "unknown": "ENTSO-E hat die Preisanfrage abgelehnt.",
+            "empty_name": "Gib einen Namen ein.",
+            "duplicate_name": "Ein anderer Aufschlag hat bereits diesen Namen.",
+            "invalid_value": "Gib eine endliche Zahl ein.",
+            "percentage_out_of_range": "Ein Prozentsatz muss zwischen -100 % und 1000 % liegen.",
+            "nothing_selected": "Wähle mindestens einen Aufschlag aus.",
+            "invalid_surcharges": "Die gespeicherten Aufschläge sind ungültig.",
+            "no_current_price": "Es ist noch kein aktueller Preis bekannt."
+        },
+        "abort": {
+            "too_many_surcharges": "Es gibt bereits 20 Aufschläge, das Maximum. Entferne einen, bevor du einen weiteren hinzufügst."
+        }
+    },
+    "selector": {
+        "auction": {
+            "options": {
+                "sdac": "SDAC (gekoppelt, 12:00 Uhr)",
+                "exaa": "EXAA (10:15 Uhr)"
+            }
+        },
+        "day": {
+            "options": {
+                "today": "Heute",
+                "tomorrow": "Morgen"
+            }
+        },
+        "surcharge_kind": {
+            "options": {
+                "fixed": "Fester Betrag (ct/kWh)",
+                "percent_of_day_ahead": "Prozentsatz des Day-Ahead-Preises",
+                "percent_of_subtotal": "Prozentsatz der Zwischensumme (zum Beispiel Umsatzsteuer)"
+            }
+        }
+    },
+    "services": {
+        "get_prices": {
+            "name": "Preise abrufen",
+            "description": "Gibt den zwischengespeicherten Day-Ahead-Preisverlauf eines Liefertags (Berliner Zeit) zurück, ohne ENTSO-E abzufragen. Die Antwort enthält zone, delivery_date, timezone, currency, unit, status (complete, partial oder no_data), refresh_status (ok, pending oder error), last_successful_refresh, error_category und intervals, eine nach Beginn sortierte Liste. Jedes Intervall enthält start und end (UTC), price (der dynamische Tarif nach allen Aufschlägen), day_ahead_price und surcharges, eine Zuordnung jedes Aufschlagnamens zu seinem Betrag in der konfigurierten Reihenfolge. Alle Preise und Beträge sind in EUR/kWh.",
+            "fields": {
+                "config_entry_id": {
+                    "name": "Eintrag",
+                    "description": "Der Eintrag von European Electricity Prices, der gelesen werden soll."
+                },
+                "day": {
+                    "name": "Tag",
+                    "description": "Der Liefertag (Berliner Zeit), der zurückgegeben werden soll."
+                }
+            }
+        },
+        "get_chart_card": {
+            "name": "Diagrammkarte abrufen",
+            "description": "Gibt eine einsatzbereite apexcharts-card als YAML-Text zurück, mit einer gestapelten Säule je konfiguriertem Aufschlag in der Reihenfolge ihrer Anwendung und einer Linie für den dynamischen Tarif. Die Entity-IDs stammen aus den Sensoren des Eintrags, umbenannte Entitäten funktionieren also. ENTSO-E wird nicht abgefragt. Die Antwort enthält card.",
+            "fields": {
+                "config_entry_id": {
+                    "name": "Eintrag",
+                    "description": "Der Eintrag von European Electricity Prices, für den die Karte erzeugt wird."
+                }
+            }
+        }
+    },
+    "exceptions": {
+        "entry_not_found": {
+            "message": "Der ausgewählte Eintrag ist kein Eintrag von European Electricity Prices."
+        },
+        "entry_not_loaded": {
+            "message": "Der ausgewählte Eintrag von European Electricity Prices ist nicht geladen."
+        },
+        "invalid_day": {
+            "message": "Der Tag muss heute oder morgen sein."
+        },
+        "no_schedule": {
+            "message": "Für den {delivery_date} sind keine geprüften Preise zwischengespeichert."
+        },
+        "chart_entities_not_found": {
+            "message": "Die Sensoren für Preishorizont und aktuellen Preis dieses Eintrags wurden nicht gefunden. Lade den Eintrag neu."
+        }
+    },
+    "entity": {
+        "binary_sensor": {
+            "tomorrow_data_available": {
+                "name": "Daten für morgen verfügbar"
+            }
+        },
+        "sensor": {
+            "current_price": {
+                "name": "Aktueller Preis",
+                "state_attributes": {
+                    "auction": {
+                        "name": "Auktion"
+                    },
+                    "day_ahead_price": {
+                        "name": "Day-Ahead-Preis"
+                    },
+                    "surcharges": {
+                        "name": "Aufschläge"
+                    }
+                }
+            },
+            "next_price": {
+                "name": "Nächster Preis"
+            },
+            "today_minimum_price": {
+                "name": "Tiefstpreis heute"
+            },
+            "today_maximum_price": {
+                "name": "Höchstpreis heute"
+            },
+            "today_average_price": {
+                "name": "Durchschnittspreis heute"
+            },
+            "price_horizon": {
+                "name": "Preishorizont",
+                "state_attributes": {
+                    "prices": {
+                        "name": "Preise"
+                    }
+                }
+            },
+            "refresh_status": {
+                "name": "Aktualisierungsstatus",
+                "state": {
+                    "ok": "OK",
+                    "pending": "Ausstehend",
+                    "error": "Fehler"
+                },
+                "state_attributes": {
+                    "error_category": {
+                        "name": "Fehlerkategorie",
+                        "state": {
+                            "authentication": "Das Sicherheitstoken wurde abgelehnt",
+                            "rate_limit": "Von ENTSO-E begrenzt",
+                            "communication": "ENTSO-E war nicht erreichbar",
+                            "server": "ENTSO-E meldete einen Serverfehler",
+                            "invalid_data": "ENTSO-E hat unbrauchbare Preisdaten geliefert",
+                            "ambiguous_data": "ENTSO-E hat widersprüchliche Preisdaten geliefert",
+                            "request_rejected": "ENTSO-E hat die Preisanfrage abgelehnt",
+                            "storage": "Zwischengespeicherte Preise konnten nicht gelesen oder gespeichert werden"
+                        }
+                    }
+                }
+            },
+            "last_successful_refresh": {
+                "name": "Letzte erfolgreiche Aktualisierung"
+            }
+        }
+    }
+}

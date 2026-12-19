@@ -17,9 +17,21 @@ on the next delivery day. It is not the customer's final electricity tariff.
 _Avoid_: Household tariff, total energy cost, grid price
 
 **Surcharge**:
-A charge added to the day-ahead price to form the price a customer pays per
-kWh, such as a supplier markup, network charges, levies or VAT.
-_Avoid_: Grid price, fee (unqualified)
+A named charge added to the day-ahead price to form the price a customer pays
+per kWh, such as a supplier markup, network charges, levies or VAT. Surcharges
+apply in their configured order, each to the running subtotal, and their values
+exclude VAT.
+_Avoid_: Grid price, fee (unqualified), price line, component, formula
+
+**Surcharge amount**:
+What one surcharge adds to the subtotal for one price interval. It is signed:
+a percentage applied to a negative subtotal yields a negative amount.
+_Avoid_: Segment, delta
+
+**Price breakdown**:
+A dynamic tariff for one price interval split into its day-ahead price and the
+surcharge amount of each surcharge, which sum exactly to the dynamic tariff.
+_Avoid_: Components, decomposition
 
 **Dynamic tariff**:
 The per-kWh price a customer pays for a price interval: that interval's
@@ -61,18 +73,18 @@ price horizon when no interval contains the present instant.
 _Avoid_: Last price, known-until time, forecast horizon
 
 **Current price**:
-The price of the interval containing the present instant. A previously fetched
-price is not current after that interval ends.
+The dynamic tariff of the interval containing the present instant. A previously
+fetched price is not current after that interval ends.
 _Avoid_: Latest fetched price
 
 **Next price**:
-The price of the interval starting immediately after the current interval,
-including across delivery-day boundaries when that interval is known.
+The dynamic tariff of the interval starting immediately after the current
+interval, including across delivery-day boundaries when that interval is known.
 _Avoid_: Next hour price
 
 **Daily average price**:
-The price averaged across a complete delivery day, weighted by each interval's
-elapsed duration.
+The dynamic tariff averaged across a complete delivery day, weighted by each
+interval's elapsed duration.
 _Avoid_: Simple point average
 
 **Tomorrow-data availability**:

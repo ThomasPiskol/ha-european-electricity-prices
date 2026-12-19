@@ -4,6 +4,7 @@ header:
   title: European Electricity Prices
   show_states: true
   colorize_states: true
+stacked: true
 graph_span: 48h
 span:
   start: day
@@ -13,15 +14,7 @@ now:
   label: Now
 apex_config:
   legend:
-    show: false
-  plotOptions:
-    bar:
-      columnWidth: 100%
-      colors:
-        ranges:
-          - from: -100000
-            to: -0.000001
-            color: "#e53935"
+    show: true
 series:
   - entity: sensor.european_electricity_prices_current_price
     name: Current price
@@ -33,12 +26,52 @@ series:
       in_chart: false
       legend_value: false
   - entity: sensor.european_electricity_prices_price_horizon
-    name: Price
-    type: column
+    name: Day-ahead price
+    type: area
+    curve: stepline
+    stroke_width: 0
     color: "#03a9f4"
+    color_threshold:
+      - value: 0
+        color: "#e53935"
+        opacity: 1
+      - value: 0
+        color: "#03a9f4"
+        opacity: 1
     float_precision: 2
     unit: ct/kWh
     show:
       in_header: false
       legend_value: false
-    data_generator: return (entity.attributes.prices || []).map((p) => [new Date(p.start).getTime(), p.price * 100]);
+    data_generator: |
+      return (entity.attributes.prices || []).flatMap((p, i, a) => [[new Date(p.start).getTime(), p.day_ahead_price * 100], ...(a[i + 1]?.start === p.end ? [] : [[new Date(p.end).getTime(), null]])]);
+  - entity: sensor.european_electricity_prices_price_horizon
+    name: All surcharges
+    type: area
+    curve: stepline
+    stroke_width: 0
+    color: "#ffb74d"
+    color_threshold:
+      - value: 0
+        color: "#ffb74d"
+        opacity: 1
+    float_precision: 2
+    unit: ct/kWh
+    show:
+      in_header: false
+      legend_value: false
+    data_generator: |
+      return (entity.attributes.prices || []).flatMap((p, i, a) => [[new Date(p.start).getTime(), (p.price - p.day_ahead_price) * 100], ...(a[i + 1]?.start === p.end ? [] : [[new Date(p.end).getTime(), null]])]);
+  - entity: sensor.european_electricity_prices_price_horizon
+    name: Dynamic tariff
+    type: line
+    curve: stepline
+    stroke_width: 2
+    color: "#212121"
+    float_precision: 2
+    unit: ct/kWh
+    show:
+      in_header: false
+      legend_value: false
+    data_generator: |
+      return (entity.attributes.prices || []).flatMap((p, i, a) => [[new Date(p.start).getTime(), p.price * 100], ...(a[i + 1]?.start === p.end ? [] : [[new Date(p.end).getTime(), null]])]);
