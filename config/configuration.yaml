@@ -9,4 +9,4 @@ homeassistant:
 logger:
   default: info
   logs:
-    custom_components.european_electricity_prices: debug
+    custom_components.german_electricity_prices: debug

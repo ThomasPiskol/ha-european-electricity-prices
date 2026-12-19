@@ -1,4 +1,4 @@
-"""Runtime types for European Electricity Prices."""
+"""Runtime types for German Electricity Prices."""
 
 from __future__ import annotations
 
@@ -26,7 +26,7 @@ type ElectricityPricesConfigEntry = ConfigEntry[ElectricityPricesData]
 
 @dataclass
 class ElectricityPricesData:
-    """Shared European Electricity Prices runtime data."""
+    """Shared German Electricity Prices runtime data."""
 
     client: EntsoePriceClient
     coordinator: ElectricityPricesDataUpdateCoordinator

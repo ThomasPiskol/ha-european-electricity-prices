@@ -13,7 +13,7 @@ import pytest
 from aiohttp import web
 from freezegun import freeze_time
 
-from custom_components.european_electricity_prices.price_client import (
+from custom_components.german_electricity_prices.price_client import (
     EntsoeAmbiguousDataError,
     EntsoeAuthenticationError,
     EntsoeCommunicationError,
@@ -23,7 +23,7 @@ from custom_components.european_electricity_prices.price_client import (
     EntsoeRequestError,
     EntsoeServerError,
 )
-from custom_components.european_electricity_prices.price_models import (
+from custom_components.german_electricity_prices.price_models import (
     DE_LU,
     Auction,
     PriceSchedule,
@@ -38,7 +38,7 @@ pytestmark = [
     pytest.mark.allow_hosts(["127.0.0.1"]),
 ]
 TEST_TOKEN = "synthetic-secret"  # noqa: S105 -- Synthetic credential, never sent externally.
-API_URL = "custom_components.european_electricity_prices.price_client.API_URL"
+API_URL = "custom_components.german_electricity_prices.price_client.API_URL"
 
 
 def price_document(series: str) -> str:

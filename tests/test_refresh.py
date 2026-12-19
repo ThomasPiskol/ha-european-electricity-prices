@@ -11,8 +11,8 @@ from homeassistant.config_entries import SOURCE_REAUTH, ConfigEntryState
 from homeassistant.const import STATE_UNAVAILABLE
 from homeassistant.util import dt as dt_util
 
-from custom_components.european_electricity_prices.const import CONF_AUCTION
-from custom_components.european_electricity_prices.price_client import (
+from custom_components.german_electricity_prices.const import CONF_AUCTION
+from custom_components.german_electricity_prices.price_client import (
     EntsoeAmbiguousDataError,
     EntsoeAuthenticationError,
     EntsoeCommunicationError,
@@ -21,11 +21,11 @@ from custom_components.european_electricity_prices.price_client import (
     EntsoeRequestError,
     EntsoeServerError,
 )
-from custom_components.european_electricity_prices.price_models import (
+from custom_components.german_electricity_prices.price_models import (
     Auction,
     ScheduleStatus,
 )
-from custom_components.european_electricity_prices.refresh import (
+from custom_components.german_electricity_prices.refresh import (
     backoff_delay,
     next_refresh,
 )
@@ -48,8 +48,8 @@ if TYPE_CHECKING:
 
 MINUTE = timedelta(minutes=1)
 DAY_AFTER = date(2026, 12, 9)
-JITTER = "custom_components.european_electricity_prices.refresh.random.uniform"
-HANDLER = "european_electricity_prices"
+JITTER = "custom_components.german_electricity_prices.refresh.random.uniform"
+HANDLER = "german_electricity_prices"
 NO_JITTER = patch(JITTER, return_value=0)
 
 
@@ -285,7 +285,7 @@ async def test_today_failure_does_not_discard_tomorrow_and_stops_after_rate_limi
     assert upstream.calls == [TODAY]
     assert price(hass) == 0.10
     tomorrow = hass.states.get(
-        "binary_sensor.european_electricity_prices_tomorrow_data_available"
+        "binary_sensor.german_electricity_prices_tomorrow_data_available"
     )
     assert tomorrow.state == "on"
 

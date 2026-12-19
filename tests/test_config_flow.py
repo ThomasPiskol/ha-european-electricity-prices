@@ -1,4 +1,4 @@
-"""Verify European Electricity Prices configuration through the flow seam."""
+"""Verify German Electricity Prices configuration through the flow seam."""
 
 import asyncio
 import json
@@ -22,17 +22,17 @@ if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant
     from pytest_homeassistant_custom_component.typing import WebSocketGenerator
 
-from custom_components.european_electricity_prices.const import (
+from custom_components.german_electricity_prices.const import (
     CONF_AUCTION,
     CONF_SECURITY_TOKEN,
     DOMAIN,
 )
-from custom_components.european_electricity_prices.price_client import (
+from custom_components.german_electricity_prices.price_client import (
     EntsoeAuthenticationError,
     EntsoeRateLimitError,
     EntsoeServerError,
 )
-from custom_components.european_electricity_prices.price_models import (
+from custom_components.german_electricity_prices.price_models import (
     DE_LU,
     Auction,
     PriceSchedule,
@@ -41,8 +41,8 @@ from custom_components.european_electricity_prices.price_models import (
 
 from .conftest import TODAY, TOMORROW, FakeUpstream, advance, day_schedule, setup_entry
 
-CURRENT = "sensor.european_electricity_prices_current_price"
-PACKAGE = "custom_components.european_electricity_prices"
+CURRENT = "sensor.german_electricity_prices_current_price"
+PACKAGE = "custom_components.german_electricity_prices"
 FETCH = f"{PACKAGE}.config_flow.async_fetch_delivery_days"
 SETUP_ENTRY = f"{PACKAGE}.async_setup_entry"
 
@@ -55,7 +55,7 @@ def test_domain_is_the_published_identity() -> None:
         Path(__file__).parent.parent / PACKAGE.replace(".", "/") / "manifest.json"
     )
 
-    assert DOMAIN == "european_electricity_prices"
+    assert DOMAIN == "german_electricity_prices"
     assert json.loads(manifest.read_text(encoding="utf-8"))["domain"] == DOMAIN
 
 
@@ -112,16 +112,16 @@ async def test_setup_reuses_the_prices_the_flow_verified(
 
     assert result["type"] is FlowResultType.CREATE_ENTRY
     assert sorted(upstream.calls) == [TODAY, TOMORROW]
-    status = hass.states.get("sensor.european_electricity_prices_refresh_status")
+    status = hass.states.get("sensor.german_electricity_prices_refresh_status")
     assert status.state == "ok"
-    price = hass.states.get("sensor.european_electricity_prices_current_price")
+    price = hass.states.get("sensor.german_electricity_prices_current_price")
     assert price.state != "unavailable"
     entry_id = result["result"].entry_id
     device = dr.async_get(hass).async_get_device_by_identifier(
         (DOMAIN, entry_id), entry_id
     )
     assert device is not None
-    assert device.name == "European Electricity Prices"
+    assert device.name == "German Electricity Prices"
 
 
 async def test_valid_no_data_creates_one_de_lu_entry(hass: HomeAssistant) -> None:
@@ -153,7 +153,7 @@ async def test_valid_no_data_creates_one_de_lu_entry(hass: HomeAssistant) -> Non
         )
 
     assert result["type"] is FlowResultType.CREATE_ENTRY
-    assert result["title"] == "European Electricity Prices"
+    assert result["title"] == "German Electricity Prices"
     assert result["result"].domain == DOMAIN
     assert result["data"] == {CONF_SECURITY_TOKEN: "synthetic-secret"}
     assert result["options"] == {CONF_AUCTION: "sdac"}

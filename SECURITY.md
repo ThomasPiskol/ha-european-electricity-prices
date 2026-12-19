@@ -2,7 +2,7 @@
 
 ## Supported versions
 
-Only the latest release of European Electricity Prices receives security fixes.
+Only the latest release of German Electricity Prices receives security fixes.
 
 ## Reporting a vulnerability
 

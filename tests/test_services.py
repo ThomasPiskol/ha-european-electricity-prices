@@ -15,11 +15,11 @@ from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import entity_registry as er
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
-from custom_components.european_electricity_prices.const import DOMAIN
-from custom_components.european_electricity_prices.price_client import (
+from custom_components.german_electricity_prices.const import DOMAIN
+from custom_components.german_electricity_prices.price_client import (
     EntsoeCommunicationError,
 )
-from custom_components.european_electricity_prices.price_models import ScheduleStatus
+from custom_components.german_electricity_prices.price_models import ScheduleStatus
 
 from .conftest import START, TODAY, TOKEN, TOMORROW, day_schedule, setup_entry
 
@@ -280,8 +280,8 @@ async def test_negative_day_ahead_interval_has_a_negative_vat_amount(
     assert record["surcharges"] == {"VAT": -0.0095}
 
 
-PRICE_HORIZON = "sensor.european_electricity_prices_price_horizon"
-CURRENT_PRICE = "sensor.european_electricity_prices_current_price"
+PRICE_HORIZON = "sensor.german_electricity_prices_price_horizon"
+CURRENT_PRICE = "sensor.german_electricity_prices_current_price"
 NETWORK = {"name": "Network", "kind": "fixed", "value": "0.12"}
 STROMSTEUER = {"name": "Stromsteuer", "kind": "fixed", "value": "0.0205"}
 VAT = {"name": "VAT", "kind": "percent_of_subtotal", "value": "0.19"}

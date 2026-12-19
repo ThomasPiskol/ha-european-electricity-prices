@@ -8,12 +8,12 @@ from typing import Any
 import pytest
 from homeassistant.helpers.typing import UNDEFINED
 
-from custom_components.european_electricity_prices import binary_sensor, sensor
+from custom_components.german_electricity_prices import binary_sensor, sensor
 
 TRANSLATIONS = (
     Path(__file__).parents[1]
     / "custom_components"
-    / "european_electricity_prices"
+    / "german_electricity_prices"
     / "translations"
 )
 PLACEHOLDER = re.compile(r"\{[^{}]*\}")

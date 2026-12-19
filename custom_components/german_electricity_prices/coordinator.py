@@ -1,4 +1,4 @@
-"""European Electricity Prices coordinator."""
+"""German Electricity Prices coordinator."""
 
 from __future__ import annotations
 

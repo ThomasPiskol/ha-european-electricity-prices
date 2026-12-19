@@ -1,4 +1,4 @@
-"""European Electricity Prices Home Assistant integration."""
+"""German Electricity Prices Home Assistant integration."""
 
 from __future__ import annotations
 
