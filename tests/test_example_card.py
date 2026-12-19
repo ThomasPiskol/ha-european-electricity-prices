@@ -50,20 +50,19 @@ def test_example_stacks_day_ahead_price_and_surcharges_under_the_tariff_line() -
     assert card["graph_span"] == "48h"
     assert card["now"]["show"] is True
     assert [(s["name"], s["type"]) for s in _plotted(card)] == [
-        ("Day-ahead price", "column"),
-        ("All surcharges", "column"),
+        ("Day-ahead price", "area"),
+        ("All surcharges", "area"),
         ("Dynamic tariff", "line"),
     ]
     assert {s["unit"] for s in card["series"]} == {"ct/kWh"}
-    tariff = _plotted(card)[-1]
-    assert tariff["curve"] == "stepline"
+    assert {s["curve"] for s in _plotted(card)} == {"stepline"}
     header = next(s for s in card["series"] if s not in _plotted(card))
     assert header["entity"] == "sensor.european_electricity_prices_current_price"
     assert header["show"].get("in_header", True)
 
 
 def test_example_series_read_the_documented_record_fields() -> None:
-    """Each column and the line draw their part of the price breakdown."""
+    """Each area and the line draw their part of the price breakdown."""
     card = yaml.safe_load(EXAMPLE.read_text(encoding="utf-8"))
     day_ahead, surcharges, tariff = (s["data_generator"] for s in _plotted(card))
 

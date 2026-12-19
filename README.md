@@ -350,9 +350,10 @@ intervals:
 ## The `european_electricity_prices.get_chart_card` action
 
 Returns a ready-to-paste [apexcharts-card](#price-chart-with-apexcharts) as YAML
-text in the response field `card`. The card stacks one column for the
-day-ahead price and **one column per configured surcharge**, in the order they
-are applied and named after the surcharge, under a line for the dynamic tariff.
+text in the response field `card`. The card stacks one stepped area for the
+day-ahead price and **one stepped area per configured surcharge**, in the order
+they are applied and named after the surcharge, under a line for the dynamic
+tariff.
 It has the style of the [example card](#price-chart-with-apexcharts): 48 hours,
 a "Now" marker, the current price in the header, negative values in red and
 everything in ct/kWh. It reads only the cache and never contacts ENTSO-E.
@@ -519,10 +520,10 @@ Notes:
 ## Price chart with ApexCharts
 
 The [apexcharts-card](https://github.com/RomRider/apexcharts-card) draws a
-stacked column chart of today's and tomorrow's price schedule from the `prices`
+stacked chart of today's and tomorrow's price schedule from the `prices`
 attribute of the price horizon sensor: the day-ahead price and all surcharges
-are stacked, and the dynamic tariff is drawn as a line on top. It shows the
-cached schedule, not a forecast.
+are stacked as stepped areas, and the dynamic tariff is drawn as a line on top.
+It shows the cached schedule, not a forecast.
 
 Prerequisites:
 
@@ -555,14 +556,6 @@ now:
 apex_config:
   legend:
     show: true
-  plotOptions:
-    bar:
-      columnWidth: 100%
-      colors:
-        ranges:
-          - from: -100000
-            to: -0.000001
-            color: "#e53935"
 series:
   - entity: sensor.european_electricity_prices_current_price
     name: Current price
@@ -575,24 +568,41 @@ series:
       legend_value: false
   - entity: sensor.european_electricity_prices_price_horizon
     name: Day-ahead price
-    type: column
+    type: area
+    curve: stepline
+    stroke_width: 0
     color: "#03a9f4"
+    color_threshold:
+      - value: 0
+        color: "#e53935"
+        opacity: 1
+      - value: 0
+        color: "#03a9f4"
+        opacity: 1
     float_precision: 2
     unit: ct/kWh
     show:
       in_header: false
       legend_value: false
-    data_generator: return (entity.attributes.prices || []).map((p) => [new Date(p.start).getTime(), p.day_ahead_price * 100]);
+    data_generator: |
+      return (entity.attributes.prices || []).flatMap((p, i, a) => [[new Date(p.start).getTime(), p.day_ahead_price * 100], ...(a[i + 1]?.start === p.end ? [] : [[new Date(p.end).getTime(), null]])]);
   - entity: sensor.european_electricity_prices_price_horizon
     name: All surcharges
-    type: column
+    type: area
+    curve: stepline
+    stroke_width: 0
     color: "#ffb74d"
+    color_threshold:
+      - value: 0
+        color: "#ffb74d"
+        opacity: 1
     float_precision: 2
     unit: ct/kWh
     show:
       in_header: false
       legend_value: false
-    data_generator: return (entity.attributes.prices || []).map((p) => [new Date(p.start).getTime(), (p.price - p.day_ahead_price) * 100]);
+    data_generator: |
+      return (entity.attributes.prices || []).flatMap((p, i, a) => [[new Date(p.start).getTime(), (p.price - p.day_ahead_price) * 100], ...(a[i + 1]?.start === p.end ? [] : [[new Date(p.end).getTime(), null]])]);
   - entity: sensor.european_electricity_prices_price_horizon
     name: Dynamic tariff
     type: line
@@ -604,20 +614,22 @@ series:
     show:
       in_header: false
       legend_value: false
-    data_generator: return (entity.attributes.prices || []).map((p) => [new Date(p.start).getTime(), p.price * 100]);
+    data_generator: |
+      return (entity.attributes.prices || []).flatMap((p, i, a) => [[new Date(p.start).getTime(), p.price * 100], ...(a[i + 1]?.start === p.end ? [] : [[new Date(p.end).getTime(), null]])]);
 ```
 
 The chart starts at the beginning of today and spans 48 hours, marks the
 current time, shows the current price (the dynamic tariff) in the header, and
-draws negative day-ahead prices in red, all in ct/kWh. The blue columns are the
-day-ahead prices, the orange columns the sum of all surcharges, and the black
-line the dynamic tariff, which is the top of the stack. With no surcharges the
-orange columns are zero and the line follows the blue columns.
+draws negative day-ahead prices in red, all in ct/kWh. The blue area is the
+day-ahead price, the orange area the sum of all surcharges, and the black line
+the dynamic tariff. The orange area is stacked on the day-ahead price and
+always ends on the line, so it never reaches above it. With no surcharges the
+orange area is empty and the line follows the blue area.
 
-- **One column per surcharge.** To show each surcharge on its own, use the
+- **One area per surcharge.** To show each surcharge on its own, use the
   [`get_chart_card` action](#the-european_electricity_pricesget_chart_card-action),
-  which generates this card with one column per configured surcharge. To do it
-  by hand, replace the "All surcharges" series by one column series per
+  which generates this card with one area per configured surcharge. To do it
+  by hand, replace the "All surcharges" series by one area series per
   surcharge, in the order they are applied. Each reads its amount by name from
   the `surcharges` mapping of the record:
 
@@ -626,14 +638,17 @@ orange columns are zero and the line follows the blue columns.
   ```
 
   The complete `data_generator` of such a series is
-  `return (entity.attributes.prices || []).map((p) => [new Date(p.start).getTime(), (p.surcharges["Name"] ?? 0) * 100]);`.
+  `return (entity.attributes.prices || []).flatMap((p, i, a) => [[new Date(p.start).getTime(), (p.surcharges["Name"] ?? 0) * 100], ...(a[i + 1]?.start === p.end ? [] : [[new Date(p.end).getTime(), null]])]);`.
   Use the surcharge's name exactly as you entered it, and escape quotes and
   backslashes in it for JavaScript.
-- **Negative amounts.** A negative day-ahead price and a surcharge below zero
-  are drawn below the axis in red, and everything positive is stacked above
-  it, so the line is the net of the two.
+- **Negative amounts.** The parts are stacked in order, each on the sum of
+  the ones before it whatever its sign, so the stack always ends on the line.
+  A negative day-ahead price is drawn below the axis in red, on top of the
+  surcharges that make up for it. This is why the series are areas:
+  apexcharts-card stacks negative columns apart from the positive ones, so the
+  surcharges would start at zero and reach above the line.
 - **Axis height.** apexcharts-card sizes the Y axis for the sum of all three
-  series, which counts the dynamic tariff line on top of the columns it
+  series, which counts the dynamic tariff line on top of the areas it
   already equals. The chart therefore has headroom above the line. You can
   tighten it by adding this to the card, and
   `yaxis_id: price` to every series:
@@ -653,8 +668,8 @@ orange columns are zero and the line follows the blue columns.
 - **Time zones.** The chart's day boundaries follow your **browser's** time
   zone, while delivery days are Berlin days. In another time zone the chart
   does not start at a delivery day's start.
-- **Gaps.** Intervals that are not cached appear as missing columns, never as
-  zero. With no cached prices at all the card shows apexcharts-card's
+- **Gaps.** Intervals that are not cached are left empty, never drawn as
+  zero or bridged. With no cached prices at all the card shows apexcharts-card's
   "Loading..." placeholder.
 
 ## Long-term statistics

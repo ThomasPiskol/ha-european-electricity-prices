@@ -243,8 +243,8 @@ and in **Developer tools > Actions**, call
 ## Step 5 - The example card (US-05)
 
 Reload `http://localhost:8123/lovelace/0`. Expected: a legend with "Day-ahead
-price", "All surcharges" and "Dynamic tariff"; blue and orange columns stacked
-and a black stepped line on top of the stack; the "Now" marker; the header
+price", "All surcharges" and "Dynamic tariff"; blue and orange stepped areas
+stacked, with the orange ending on the black stepped line; the "Now" marker; the header
 showing the current tariff in ct/kWh (for example 36.16 for 0.361558); the
 header series does not add to the line. The Y axis has headroom above the line
 (documented in the README).
@@ -255,10 +255,10 @@ In **Developer tools > Actions** call
 `european_electricity_prices.get_chart_card` with the entry. Copy the `card`
 text into `$DEMO/generated-card.yaml`, change the include in
 `ui-lovelace.yaml` to `!include /tmp/eep-demo/generated-card.yaml`, `touch`
-the dashboard file and reload. Expected: one column per surcharge, named after
-it, in the order they are applied, plus the day-ahead column and the line.
+the dashboard file and reload. Expected: one stepped area per surcharge, named
+after it, in the order they are applied, plus the day-ahead area and the line.
 Try a surcharge named `Netz "Nord": 12\` (add it as in step 2): the card is
-valid YAML and its column shows 12 ct/kWh.
+valid YAML and its area shows 12 ct/kWh.
 
 ## Step 7 - Outage, negative prices and recovery (US-02, US-05)
 
@@ -272,8 +272,8 @@ python scripts/demo-drive states | grep -E "current|minimum|maximum|average|refr
 Expected: `refresh_status` is `error` with `communication`, the cache serves
 synthetic prices, and the minimum tariff is `0.083895` with the three
 surcharges (day-ahead `-0.07`: `(-0.07 + 0.12 + 0.0205) * 1.19`). The
-dashboard card shows red columns below zero, the orange surcharges above, and
-the line at the net.
+dashboard card shows the negative day-ahead prices in red below zero and the
+orange surcharges stacked on them, ending on the line, never above it.
 
 Change a surcharge while ENTSO-E is unreachable:
 
@@ -399,13 +399,26 @@ and are deleted.
 | 2 | [05](screenshots/05-add-surcharge-kind.png) | Kind selector with its description |
 | 2 | [06](screenshots/06-percentage-out-of-range-error.png) | 1001 % rejected on the field, no preview |
 | 2 | [07](screenshots/07-vat-preview.png) | VAT 19 % with the preview |
-| 5 | [08](screenshots/08-example-card-with-surcharges.png) | Example card with three surcharges, header 36.17 ct/kWh |
-| 6 | [09](screenshots/09-generated-card-one-column-per-surcharge.png) | Generated card, one column per surcharge, including `Netz "Nord": 12\` |
-| 7 | [10](screenshots/10-example-card-negative-prices-with-surcharges.png) | Outage, negative day-ahead prices (red), surcharges stacked above |
-| 7 | [11](screenshots/11-example-card-negative-prices-no-surcharges.png) | The same prices without surcharges: the line follows the columns |
+| 5 | [08](screenshots/08-example-card-with-surcharges.png) | Example card with three surcharges, header 26.88 ct/kWh; the uncached hours 08:00-11:00 stay empty |
+| 6 | [09](screenshots/09-generated-card-one-area-per-surcharge.png) | Generated card, one area per surcharge, including `Netz "Nord": 12\`, header 38.88 ct/kWh |
+| 7 | [10](screenshots/10-example-card-negative-prices-with-surcharges.png) | Outage, negative day-ahead prices (red), surcharges stacked on them and ending on the line, header 10.30 ct/kWh |
+| 7 | [11](screenshots/11-example-card-negative-prices-no-surcharges.png) | The same prices without surcharges: the line follows the blue and red area, header -5.39 ct/kWh |
 | 9 | [12](screenshots/12-german-options-menu.png), [13](screenshots/13-german-add-surcharge-kinds.png), [14](screenshots/14-german-add-surcharge-with-preview.png) | German menu, kinds and form; preview "Aktueller Preis 0,29962 EUR/kWh" |
 
-One capture (shot 10) had to be redone. The first version showed the header
+**Chart screenshots 08 to 11 were taken again on 2026-12-19** after the chart
+changed from stacked columns to stepped areas, so that the surcharges end on
+the tariff line when the day-ahead price is negative. They come from a fresh
+instance set up as in step 0 (apexcharts-card v3.0.0) with the three
+surcharges of step 2, `image_upload:` added to the configuration so that the
+browser could store full-size `page.screenshot()` captures in the instance.
+ENTSO-E had no prices for that day (`no_data`), so the cache was seeded
+offline as in step 7: `demo-seed-cache gap` for 08 and 09 (synthetic prices,
+08:00-11:00 Berlin missing today), `demo-seed-cache negative` for 10 and 11.
+Readings: 08 current price 0.268773 = (0.08536 + 0.1405) × 1.19; 09 with
+`Netz "Nord": 12\` added last, 0.388773; 10 after removing it, 0.10303 with
+the minimum tariff 0.083895 of step 7; 11 without surcharges, -0.05392.
+
+One capture (shot 10) had to be redone in the first run. The first version showed the header
 with the surcharges (37.19 ct/kWh) but a chart without the orange column. The
 `prices` attribute read through the API was correct, including after another
 restart, and a fresh page load after the restart drew the correct chart, so

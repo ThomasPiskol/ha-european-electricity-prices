@@ -310,7 +310,7 @@ async def generated_card(hass: HomeAssistant, entry: MockConfigEntry) -> dict[st
     return yaml.safe_load(response["card"])
 
 
-async def test_card_without_surcharges_has_only_the_day_ahead_column_and_the_line(
+async def test_card_without_surcharges_has_only_the_day_ahead_area_and_the_line(
     hass: HomeAssistant,
     entry: MockConfigEntry,
     upstream: FakeUpstream,
@@ -322,13 +322,12 @@ async def test_card_without_surcharges_has_only_the_day_ahead_column_and_the_lin
     response = await get_chart_card(hass, config_entry_id=entry.entry_id)
     card = yaml.safe_load(response["card"])
 
-    assert "to: -0.000001\n" in response["card"]
     assert card["type"] == "custom:apexcharts-card"
     assert card["stacked"] is True
     assert card["graph_span"] == "48h"
     assert card["now"]["show"] is True
     assert [(s["name"], s["type"]) for s in plotted(card)] == [
-        ("Day-ahead price", "column"),
+        ("Day-ahead price", "area"),
         ("Dynamic tariff", "line"),
     ]
     assert {s["unit"] for s in card["series"]} == {"ct/kWh"}
@@ -340,7 +339,7 @@ async def test_card_without_surcharges_has_only_the_day_ahead_column_and_the_lin
     assert upstream.calls == []
 
 
-async def test_card_has_one_column_per_surcharge_in_configured_order(
+async def test_card_has_one_area_per_surcharge_in_configured_order(
     hass: HomeAssistant,
     entry: MockConfigEntry,
     upstream: FakeUpstream,  # noqa: ARG001
@@ -354,13 +353,14 @@ async def test_card_has_one_column_per_surcharge_in_configured_order(
     card = await generated_card(hass, entry)
 
     assert [(s["name"], s["type"]) for s in plotted(card)] == [
-        ("Day-ahead price", "column"),
-        ("Network", "column"),
-        ("Stromsteuer", "column"),
-        ("VAT", "column"),
+        ("Day-ahead price", "area"),
+        ("Network", "area"),
+        ("Stromsteuer", "area"),
+        ("VAT", "area"),
         ("Dynamic tariff", "line"),
     ]
     assert 'p.surcharges["VAT"]' in plotted(card)[3]["data_generator"]
+    assert {s["curve"] for s in plotted(card)} == {"stepline"}
     assert len({s["color"] for s in plotted(card)[:-1]}) == 4
 
 
