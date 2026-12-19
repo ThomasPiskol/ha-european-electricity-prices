@@ -486,10 +486,11 @@ def plotted(card: dict[str, Any]) -> list[dict[str, Any]]:
 
 
 async def generated_card(hass: HomeAssistant, entry: MockConfigEntry) -> dict[str, Any]:
-    """Return the parsed YAML of the card generated for an entry."""
+    """Return the card generated for an entry, ready to paste as it is."""
     response = await get_chart_card(hass, config_entry_id=entry.entry_id)
-    assert set(response) == {"card"}
-    return yaml.safe_load(response["card"])
+    assert response["type"] == "custom:apexcharts-card"
+    assert "card" not in response
+    return response
 
 
 async def test_card_without_surcharges_has_only_the_day_ahead_area_and_the_line(
@@ -501,13 +502,17 @@ async def test_card_without_surcharges_has_only_the_day_ahead_area_and_the_line(
     await setup_entry(hass, entry)
     upstream.calls.clear()
 
-    response = await get_chart_card(hass, config_entry_id=entry.entry_id)
-    card = yaml.safe_load(response["card"])
+    card = await get_chart_card(hass, config_entry_id=entry.entry_id)
 
     assert card["type"] == "custom:apexcharts-card"
     assert card["stacked"] is True
     assert card["graph_span"] == "48h"
     assert card["now"]["show"] is True
+    axis = card["yaxis"][0]
+    assert axis["id"] == "price"
+    assert f'states["{PRICE_HORIZON}"]' in axis["max"]
+    assert "Math.floor" in axis["min"]
+    assert "Math.ceil" in axis["max"]
     assert [(s["name"], s["type"]) for s in plotted(card)] == [
         ("Day-ahead price", "area"),
         ("Dynamic tariff", "line"),
@@ -617,6 +622,10 @@ async def test_special_characters_in_names_give_valid_yaml_and_a_safe_generator(
     assert literal is not None
     assert json.loads(literal.group(1)) == name
     assert "\u2028" not in series["data_generator"]
+    for bound in (card["yaxis"][0]["min"], card["yaxis"][0]["max"]):
+        # Only the closing marker may contain "]]]", whatever the name
+        assert bound[:-3].count("]]]") == 0
+        assert bound.endswith("]]]")
 
 
 async def test_chart_card_rejects_unknown_foreign_and_unloaded_entries(

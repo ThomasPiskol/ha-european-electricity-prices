@@ -12,6 +12,28 @@ update_interval: 5min
 now:
   show: true
   label: Now
+yaxis:
+  - id: price
+    min: |
+      [[[
+        const tops = [0];
+        for (const p of states['sensor.german_electricity_prices_price_horizon']?.attributes.prices ?? []) {
+          tops.push(p.day_ahead_price * 100, p.price * 100);
+        }
+        const m = Math.min(...tops);
+        const s = 10 ** Math.floor(Math.log10(Math.abs(m) || 1));
+        return Math.floor(m / s) * s;
+      ]]]
+    max: |
+      [[[
+        const tops = [0];
+        for (const p of states['sensor.german_electricity_prices_price_horizon']?.attributes.prices ?? []) {
+          tops.push(p.day_ahead_price * 100, p.price * 100);
+        }
+        const m = Math.max(...tops);
+        const s = 10 ** Math.floor(Math.log10(Math.abs(m) || 1));
+        return Math.ceil(m / s) * s;
+      ]]]
 apex_config:
   legend:
     show: true

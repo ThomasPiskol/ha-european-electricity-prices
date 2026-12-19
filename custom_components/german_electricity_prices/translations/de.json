@@ -209,7 +209,7 @@
         },
         "get_chart_card": {
             "name": "Diagrammkarte abrufen",
-            "description": "Gibt eine einsatzbereite apexcharts-card als YAML-Text zurück, die den kombinierten Preis darstellt, mit einer gestapelten Fläche je konfiguriertem Aufschlag in der Reihenfolge ihrer Anwendung und einer Linie für den dynamischen Tarif. Die Entity-IDs stammen aus den kombinierten Sensoren des Eintrags, umbenannte Entitäten funktionieren also. Keine Datenquelle wird abgefragt. Die Antwort enthält card.",
+            "description": "Gibt eine einsatzbereite apexcharts-card zurück, die den kombinierten Preis darstellt, mit einer gestapelten Fläche je konfiguriertem Aufschlag in der Reihenfolge ihrer Anwendung und einer Linie für den dynamischen Tarif. Die Entity-IDs stammen aus den kombinierten Sensoren des Eintrags, umbenannte Entitäten funktionieren also. Keine Datenquelle wird abgefragt. Die Antwort ist die Karte selbst, sie lässt sich unverändert kopieren.",
             "fields": {
                 "config_entry_id": {
                     "name": "Eintrag",

@@ -324,12 +324,10 @@ def chart_card() -> None:
         "/api/services/german_electricity_prices/get_chart_card?return_response",
         {"config_entry_id": _entry_id()},
     )
-    card = result["service_response"]["card"]  # type: ignore[index]
-    print(f"lines={len(card.splitlines())}")
-    for line in card.splitlines():
-        stripped = line.strip().lstrip("- ")
-        if stripped.startswith(("type: custom:", "entity:", "name:")):
-            print(line)
+    card = result["service_response"]  # type: ignore[index]
+    print(f"type={card['type']}")
+    for series in card["series"]:
+        print(f"entity={series['entity']} name={series['name']}")
 
 
 def reload() -> None:
