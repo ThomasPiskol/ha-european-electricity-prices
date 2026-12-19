@@ -6,8 +6,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import TYPE_CHECKING
 
-from .const import CONF_AUCTION, CONF_SURCHARGES, DOMAIN
-from .price_models import Auction, PriceSchedule
+from .const import CONF_SURCHARGES, DOMAIN
 from .refresh import RetryState
 from .tariff import surcharges_from_options
 
@@ -18,6 +17,7 @@ if TYPE_CHECKING:
 
     from .coordinator import ElectricityPricesDataUpdateCoordinator
     from .price_client import EntsoePriceClient
+    from .price_models import PriceSchedule
     from .tariff import Surcharge
 
 
@@ -32,11 +32,6 @@ class ElectricityPricesData:
     coordinator: ElectricityPricesDataUpdateCoordinator
     integration: Integration
     surcharges: tuple[Surcharge, ...]
-
-
-def entry_auction(entry: ConfigEntry) -> Auction:
-    """Return the entry's selected auction, SDAC unless chosen otherwise."""
-    return Auction(entry.options.get(CONF_AUCTION, Auction.SDAC))
 
 
 def entry_surcharges(entry: ConfigEntry) -> tuple[Surcharge, ...]:
@@ -54,48 +49,36 @@ VERIFIED_KEY = "verified"
 PREFETCH_MAX_AGE = timedelta(minutes=2)
 
 
-def _store(
-    hass: HomeAssistant,
-    key: str,
-    auction: Auction,
-    schedules: tuple[PriceSchedule, ...],
-) -> None:
-    hass.data.setdefault(DOMAIN, {})[key] = (auction, datetime.now(UTC), schedules)
+def _store(hass: HomeAssistant, key: str, schedules: tuple[PriceSchedule, ...]) -> None:
+    hass.data.setdefault(DOMAIN, {})[key] = (datetime.now(UTC), schedules)
 
 
-def _pop(hass: HomeAssistant, key: str, auction: Auction) -> tuple[PriceSchedule, ...]:
-    """Return fresh schedules of this auction, once."""
+def _pop(hass: HomeAssistant, key: str) -> tuple[PriceSchedule, ...]:
+    """Return fresh schedules, once."""
     stored = hass.data.setdefault(DOMAIN, {}).pop(key, None)
     if stored is None:
         return ()
-    stored_auction, stored_at, schedules = stored
-    if (
-        stored_auction is not auction
-        or datetime.now(UTC) - stored_at > PREFETCH_MAX_AGE
-    ):
+    stored_at, schedules = stored
+    if datetime.now(UTC) - stored_at > PREFETCH_MAX_AGE:
         return ()
     return schedules
 
 
-def store_prefetched(
-    hass: HomeAssistant, auction: Auction, schedules: tuple[PriceSchedule, ...]
-) -> None:
+def store_prefetched(hass: HomeAssistant, schedules: tuple[PriceSchedule, ...]) -> None:
     """Keep schedules the config flow just verified so setup need not refetch."""
-    _store(hass, PREFETCH_KEY, auction, schedules)
+    _store(hass, PREFETCH_KEY, schedules)
 
 
-def pop_prefetched(hass: HomeAssistant, auction: Auction) -> tuple[PriceSchedule, ...]:
-    """Return fresh verified schedules of this auction, once."""
-    return _pop(hass, PREFETCH_KEY, auction)
+def pop_prefetched(hass: HomeAssistant) -> tuple[PriceSchedule, ...]:
+    """Return fresh verified schedules, once."""
+    return _pop(hass, PREFETCH_KEY)
 
 
-def store_verified(
-    hass: HomeAssistant, auction: Auction, schedules: tuple[PriceSchedule, ...]
-) -> None:
+def store_verified(hass: HomeAssistant, schedules: tuple[PriceSchedule, ...]) -> None:
     """Keep what this process already verified across a reload of the entry."""
-    _store(hass, VERIFIED_KEY, auction, schedules)
+    _store(hass, VERIFIED_KEY, schedules)
 
 
-def pop_verified(hass: HomeAssistant, auction: Auction) -> tuple[PriceSchedule, ...]:
+def pop_verified(hass: HomeAssistant) -> tuple[PriceSchedule, ...]:
     """Return schedules verified before a reload, once and only while fresh."""
-    return _pop(hass, VERIFIED_KEY, auction)
+    return _pop(hass, VERIFIED_KEY)

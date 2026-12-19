@@ -15,7 +15,6 @@ from .coordinator import ElectricityPricesDataUpdateCoordinator
 from .data import (
     ElectricityPricesConfigEntry,
     ElectricityPricesData,
-    entry_auction,
     entry_retry_state,
     entry_surcharges,
     pop_prefetched,
@@ -51,11 +50,9 @@ async def async_setup_entry(
     except SurchargeError as error:
         msg = f"The stored surcharges are invalid ({error})"
         raise ConfigEntryError(msg) from error
-    auction = entry_auction(entry)
     client = EntsoePriceClient(
         entry.data[CONF_SECURITY_TOKEN],
         session=async_get_clientsession(hass),
-        auction=auction,
     )
     coordinator = ElectricityPricesDataUpdateCoordinator(
         hass=hass,
@@ -63,7 +60,7 @@ async def async_setup_entry(
         name=DOMAIN,
         config_entry=entry,
         client=client,
-        cache=PriceCache(hass, entry.entry_id, auction),
+        cache=PriceCache(hass, entry.entry_id),
         retry=entry_retry_state(hass, entry),
     )
     entry.runtime_data = ElectricityPricesData(
@@ -74,8 +71,8 @@ async def async_setup_entry(
     )
 
     await coordinator.async_restore()
-    coordinator.resume(pop_verified(hass, auction))
-    await coordinator.async_adopt(pop_prefetched(hass, auction))
+    coordinator.resume(pop_verified(hass))
+    await coordinator.async_adopt(pop_prefetched(hass))
     # https://developers.home-assistant.io/docs/integration_fetching_data#coordinated-single-api-poll-for-data-for-all-entities
     await coordinator.async_config_entry_first_refresh()
 
@@ -101,9 +98,7 @@ async def async_unload_entry(
         # The reload that follows recalculates from the cache, so ENTSO-E need
         # not verify again what this process has already verified.
         runtime = entry.runtime_data
-        store_verified(
-            hass, runtime.client.auction, runtime.coordinator.verified_schedules()
-        )
+        store_verified(hass, runtime.coordinator.verified_schedules())
     return unloaded
 
 

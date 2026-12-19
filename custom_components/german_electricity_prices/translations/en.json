@@ -2,13 +2,9 @@
     "config": {
         "step": {
             "user": {
-                "description": "Enter an ENTSO-E security token for Germany/Luxembourg. You need an ENTSO-E Transparency Platform account with RESTful API access: email transparency@entsoe.eu with the subject \"RESTful API access\", then generate the token under My Account Settings on [transparency.entsoe.eu]({transparency_url}). **Submitting makes a live request to ENTSO-E to check the token and auction. It takes around 20 seconds; please wait until it finishes.**",
+                "description": "Enter an ENTSO-E security token for Germany/Luxembourg. You need an ENTSO-E Transparency Platform account with RESTful API access: email transparency@entsoe.eu with the subject \"RESTful API access\", then generate the token under My Account Settings on [transparency.entsoe.eu]({transparency_url}). **Submitting makes a live request to ENTSO-E to check the token. It takes around 20 seconds; please wait until it finishes.**",
                 "data": {
-                    "security_token": "ENTSO-E security token",
-                    "auction": "Day-ahead auction"
-                },
-                "data_description": {
-                    "auction": "SDAC is the coupled European auction. EXAA is a separate earlier auction with different prices."
+                    "security_token": "ENTSO-E security token"
                 }
             },
             "reauth_confirm": {
@@ -34,17 +30,10 @@
             "init": {
                 "description": "Choose what to change. Surcharges turn the day-ahead price into your dynamic tariff.",
                 "menu_options": {
-                    "auction": "Auction",
                     "add_surcharge": "Add surcharge",
                     "edit_surcharge": "Edit surcharge",
                     "remove_surcharge": "Remove surcharge",
                     "reorder_surcharges": "Reorder surcharges"
-                }
-            },
-            "auction": {
-                "description": "Select the day-ahead auction whose prices are shown. **Submitting makes a live request to ENTSO-E to check the choice. It takes around 20 seconds; please wait until it finishes.**",
-                "data": {
-                    "auction": "Day-ahead auction"
                 }
             },
             "add_surcharge": {
@@ -136,12 +125,6 @@
         }
     },
     "selector": {
-        "auction": {
-            "options": {
-                "sdac": "SDAC (coupled, 12:00)",
-                "exaa": "EXAA (10:15)"
-            }
-        },
         "day": {
             "options": {
                 "today": "Today",
@@ -209,9 +192,6 @@
             "current_price": {
                 "name": "Current price",
                 "state_attributes": {
-                    "auction": {
-                        "name": "Auction"
-                    },
                     "day_ahead_price": {
                         "name": "Day-ahead price"
                     },

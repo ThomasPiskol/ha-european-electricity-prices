@@ -12,15 +12,11 @@ from homeassistant.config_entries import ConfigEntryState
 from homeassistant.const import STATE_UNAVAILABLE
 from homeassistant.helpers.storage import Store
 
-from custom_components.german_electricity_prices.const import CONF_AUCTION
 from custom_components.german_electricity_prices.price_client import (
     EntsoeCommunicationError,
     EntsoeRateLimitError,
 )
-from custom_components.german_electricity_prices.price_models import (
-    Auction,
-    ScheduleStatus,
-)
+from custom_components.german_electricity_prices.price_models import ScheduleStatus
 
 from .conftest import (
     START,
@@ -268,23 +264,38 @@ async def test_expired_cache_is_discarded(
     assert price(hass) is None
 
 
-async def test_auction_change_requests_it_and_never_serves_the_old_auction(
+async def test_stored_auction_option_is_ignored(
     hass: HomeAssistant,
     entry: MockConfigEntry,
     upstream: FakeUpstream,
+    clock: FrozenDateTimeFactory,
 ) -> None:
-    """Cached SDAC prices are not shown as EXAA prices after a switch."""
+    """An auction option from an earlier version neither empties nor changes prices."""
     await setup_entry(hass, entry)
-    assert set(upstream.auctions) == {Auction.SDAC}
     await hass.config_entries.async_unload(entry.entry_id)
 
-    hass.config_entries.async_update_entry(entry, options={CONF_AUCTION: "exaa"})
+    hass.config_entries.async_update_entry(entry, options={"auction": "exaa"})
+    clock.tick(timedelta(hours=3))
     upstream.fail_all(EntsoeCommunicationError("offline"))
-    upstream.auctions.clear()
+    assert await setup_entry(hass, entry) is ConfigEntryState.LOADED
+
+    assert price(hass) == 0.10
+
+
+async def test_cache_of_another_auction_is_never_served(
+    hass: HomeAssistant,
+    hass_storage: dict[str, Any],
+    entry: MockConfigEntry,
+    upstream: FakeUpstream,
+) -> None:
+    """Prices an earlier version cached for EXAA are not shown as SDAC prices."""
+    data = await _saved_valid_cache(hass, entry, hass_storage)
+    data["auction"] = "exaa"
+
+    upstream.fail_all(EntsoeCommunicationError("offline"))
     assert await setup_entry(hass, entry) is ConfigEntryState.SETUP_RETRY
 
     assert price(hass) is None
-    assert set(upstream.auctions) == {Auction.EXAA}
 
 
 async def test_invalid_stored_surcharges_fail_setup_without_contacting_entsoe(

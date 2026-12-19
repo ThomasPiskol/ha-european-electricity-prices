@@ -85,15 +85,13 @@ def onboard() -> None:
     print("onboarded")
 
 
-def _flow(token: str, auction: str | None) -> dict:
+def _flow(token: str) -> dict:
     flow = _call(
         "POST",
         "/api/config/config_entries/flow",
         {"handler": "german_electricity_prices"},
     )
     answer = {"security_token": token}
-    if auction:
-        answer["auction"] = auction
     return _call(  # type: ignore[return-value]
         "POST",
         f"/api/config/config_entries/flow/{flow['flow_id']}",
@@ -101,10 +99,10 @@ def _flow(token: str, auction: str | None) -> dict:
     )
 
 
-def setup(auction: str | None) -> None:
+def setup() -> None:
     """Add the integration with the operator's real token."""
     token = os.environ["ENTSOE_SECURITY_TOKEN"]
-    result = _flow(token, auction)
+    result = _flow(token)
     print(
         f"type={result['type']} errors={result.get('errors')} "
         f"title={result.get('title')}"
@@ -113,7 +111,7 @@ def setup(auction: str | None) -> None:
 
 def bad_token() -> None:
     """Show that a rejected token is reported and no entry is created."""
-    result = _flow("invalid-demo-token", None)
+    result = _flow("invalid-demo-token")
     print(f"type={result['type']} errors={result.get('errors')}")
 
 
@@ -134,8 +132,7 @@ def states() -> None:
     entry_id = _entry_id()
     template = (
         "{% for e in integration_entities('german_electricity_prices') %}"
-        "{{ e }}|{{ states(e) }}|{{ state_attr(e, 'error_category') }}|"
-        "{{ state_attr(e, 'auction') }}\n{% endfor %}"
+        "{{ e }}|{{ states(e) }}|{{ state_attr(e, 'error_category') }}\n{% endfor %}"
     )
     req = urllib.request.Request(
         BASE + "/api/template",
@@ -187,7 +184,7 @@ def remove() -> None:
 
 COMMANDS = {
     "onboard": lambda _: onboard(),
-    "setup": lambda a: setup(a[0] if a else None),
+    "setup": lambda _: setup(),
     "bad-token": lambda _: bad_token(),
     "states": lambda _: states(),
     "prices": lambda a: prices(a[0]),

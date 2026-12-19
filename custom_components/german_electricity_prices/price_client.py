@@ -16,7 +16,6 @@ import aiohttp
 
 from .price_models import (
     DE_LU,
-    Auction,
     BiddingZone,
     PriceInterval,
     PriceSchedule,
@@ -28,6 +27,8 @@ if TYPE_CHECKING:
 
 API_URL = "https://web-api.tp.entsoe.eu/api"
 SEQUENCE_FIELD = "classificationSequence_AttributeInstanceComponent.position"
+# ENTSO-E classifies the SDAC day-ahead auction as sequence 1; 2 is EXAA.
+SDAC_SEQUENCE = "1"
 MAX_RESPONSE_BYTES = 5 * 1024 * 1024
 MAX_DELIVERY_DAYS = 2
 MAX_SERIES = 100
@@ -188,7 +189,6 @@ def _period_intervals(
 def _series_intervals(
     series: ET.Element,
     zone: BiddingZone,
-    auction: Auction,
     start: datetime,
     end: datetime,
 ) -> list[PriceInterval]:
@@ -197,7 +197,7 @@ def _series_intervals(
         _text(series, "in_Domain.mRID") != zone.eic
         or _text(series, "out_Domain.mRID") != zone.eic
         or _text(series, "contract_MarketAgreement.type") != "A01"
-        or _text(series, SEQUENCE_FIELD) != auction.sequence
+        or _text(series, SEQUENCE_FIELD) != SDAC_SEQUENCE
         or _text(series, "price_Measure_Unit.name") != "MWH"
         or _text(series, "currency_Unit.name") != zone.currency
         or curve not in ("A01", "A03")
@@ -215,11 +215,10 @@ def _series_intervals(
     ]
 
 
-def _decode_schedule(  # noqa: PLR0913, PLR0917 -- Decoding needs the full request identity.
+def _decode_schedule(
     body: bytes,
     status: int,
     zone: BiddingZone,
-    auction: Auction,
     start: datetime,
     end: datetime,
 ) -> PriceSchedule:
@@ -267,7 +266,7 @@ def _decode_schedule(  # noqa: PLR0913, PLR0917 -- Decoding needs the full reque
         raise EntsoeInvalidDocumentError(msg)
     all_intervals: list[PriceInterval] = []
     for series in series_list:
-        all_intervals.extend(_series_intervals(series, zone, auction, start, end))
+        all_intervals.extend(_series_intervals(series, zone, start, end))
     intervals = sorted(set(all_intervals), key=lambda interval: interval.start)
     if any(left.end > right.start for left, right in pairwise(intervals)):
         msg = "Conflicting price series coverage"
@@ -292,16 +291,10 @@ def _decode_schedule(  # noqa: PLR0913, PLR0917 -- Decoding needs the full reque
 class EntsoePriceClient:
     """Retrieve price schedules using a caller-owned HTTP session."""
 
-    def __init__(
-        self,
-        token: str,
-        session: aiohttp.ClientSession,
-        auction: Auction = Auction.SDAC,
-    ) -> None:
+    def __init__(self, token: str, session: aiohttp.ClientSession) -> None:
         """Keep credentials private and reuse the supplied session."""
         self._token = token
         self._session = session
-        self.auction = auction
 
     async def _async_request(self, params: dict[str, str]) -> tuple[bytes, int]:
         try:
@@ -416,9 +409,7 @@ class EntsoePriceClient:
             "contract_MarketAgreement.type": "A01",
             "periodStart": start.strftime("%Y%m%d%H%M"),
             "periodEnd": end.strftime("%Y%m%d%H%M"),
-            SEQUENCE_FIELD: self.auction.sequence,
+            SEQUENCE_FIELD: SDAC_SEQUENCE,
         }
         body, status = await self._async_request(params)
-        return await asyncio.to_thread(
-            _decode_schedule, body, status, zone, self.auction, start, end
-        )
+        return await asyncio.to_thread(_decode_schedule, body, status, zone, start, end)

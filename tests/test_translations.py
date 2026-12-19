@@ -119,7 +119,7 @@ def test_price_breakdown_attributes_have_translated_names(language: str) -> None
     strings = _strings(TRANSLATIONS / f"{language}.json")
     prefix = "entity.sensor.current_price.state_attributes"
 
-    for attribute in ("auction", "day_ahead_price", "surcharges"):
+    for attribute in ("day_ahead_price", "surcharges"):
         assert strings[f"{prefix}.{attribute}.name"].strip()
 
 

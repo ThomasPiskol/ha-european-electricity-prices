@@ -14,7 +14,6 @@ from homeassistant.helpers.storage import Store
 from .const import DOMAIN
 from .price_models import (
     DE_LU,
-    Auction,
     PriceInterval,
     PriceSchedule,
     ScheduleStatus,
@@ -26,6 +25,7 @@ if TYPE_CHECKING:
 STORAGE_VERSION = 1
 PRICE_UNIT = "kWh"
 MAX_SCHEDULES = 2
+LEGACY_SDAC = "sdac"
 
 
 class InvalidCacheError(Exception):
@@ -124,14 +124,8 @@ def _deserialize(raw: dict[str, Any]) -> PriceSchedule:
 class PriceCache:
     """Persist the current and next delivery-day schedules of one config entry."""
 
-    def __init__(
-        self,
-        hass: HomeAssistant,
-        entry_id: str,
-        auction: Auction = Auction.SDAC,
-    ) -> None:
-        """Bind the cache to the entry-owned storage key and selected auction."""
-        self._auction = auction
+    def __init__(self, hass: HomeAssistant, entry_id: str) -> None:
+        """Bind the cache to the entry-owned storage key."""
         self._store: Store[dict[str, Any]] = Store(
             hass, STORAGE_VERSION, f"{DOMAIN}.{entry_id}"
         )
@@ -147,9 +141,10 @@ class PriceCache:
         except HomeAssistantError, NotImplementedError:
             msg = "Unsupported or unreadable storage"
             raise InvalidCacheError(msg) from None
-        # Prices of another auction are outdated rather than untrusted.
+        # Versions that offered EXAA stored the auction; its prices are outdated
+        # rather than untrusted, and absent means SDAC.
         if raw is None or (
-            isinstance(raw, dict) and raw.get("auction") != self._auction.value
+            isinstance(raw, dict) and raw.get("auction", LEGACY_SDAC) != LEGACY_SDAC
         ):
             return None
         try:
@@ -196,7 +191,6 @@ class PriceCache:
         """
         relevant = _relevant_days(now)
         payload = {
-            "auction": self._auction.value,
             "last_successful_refresh": (
                 None
                 if last_successful_refresh is None

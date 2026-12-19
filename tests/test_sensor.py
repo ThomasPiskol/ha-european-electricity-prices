@@ -13,7 +13,7 @@ from homeassistant.components.recorder.db_schema import MAX_STATE_ATTRS_BYTES
 from homeassistant.const import STATE_UNAVAILABLE
 from homeassistant.helpers import entity_registry as er
 
-from custom_components.german_electricity_prices.const import CONF_AUCTION, DOMAIN
+from custom_components.german_electricity_prices.const import DOMAIN
 from custom_components.german_electricity_prices.price_client import (
     EntsoeCommunicationError,
 )
@@ -74,25 +74,6 @@ def test_sensor_switches_at_exact_interval_boundary() -> None:
 
     with freeze_time("2026-12-07T01:00:00Z"):
         assert sensor.native_value is None
-
-
-@pytest.mark.parametrize(
-    ("options", "auction"),
-    [({}, "sdac"), ({CONF_AUCTION: "exaa"}, "exaa")],
-)
-async def test_price_sensor_names_its_auction(
-    hass: HomeAssistant,
-    entry: MockConfigEntry,
-    upstream: FakeUpstream,  # noqa: ARG001
-    options: dict[str, Any],
-    auction: str,
-) -> None:
-    """Users can see which day-ahead auction the price comes from."""
-    hass.config_entries.async_update_entry(entry, options=options)
-    await setup_entry(hass, entry)
-
-    current = hass.states.get(CURRENT)
-    assert current.attributes["auction"] == auction
 
 
 CURRENT = "sensor.german_electricity_prices_current_price"
@@ -661,7 +642,7 @@ async def test_current_price_attributes_show_the_breakdown_of_its_interval(
     await setup_entry(hass, entry)
 
     attributes = hass.states.get(CURRENT).attributes
-    assert attributes["auction"] == "sdac"
+    assert "auction" not in attributes
     assert attributes["day_ahead_price"] == -0.05
     assert attributes["surcharges"] == {"VAT": -0.0095}
     assert value(hass, CURRENT) == -0.0595
