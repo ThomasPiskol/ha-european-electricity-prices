@@ -70,7 +70,8 @@ d() { python scripts/demo-drive "$@"; }
 
 `d` is short for `scripts/demo-drive`. Its commands: `onboard`, `setup-form`,
 `setup [sources]`, `bad-token`, `options-menu`, `options-sources <sources> [bad]`,
-`options-priority <source> <position>`, `files`, `states`, `attributions`,
+`options-priority <source> <position>`, `add-surcharge <kind> <name> <value>`,
+`files`, `states`, `attributions`,
 `prices <day> [source]`, `chart-card`, `reload`, `remove`. Sources are a comma
 list of `entsoe`, `smard`, `energy_charts`. The token is read from the
 environment and is never printed.
@@ -256,6 +257,58 @@ Expected:
   **combined** `sensor.german_electricity_prices_current_price` and
   `sensor.german_electricity_prices_price_horizon` (and no per-source entity),
   with series "Day-ahead price" and "Dynamic tariff".
+
+### Render the chart cards (US-09)
+
+This sub-step needs a browser and the latest
+[apexcharts-card](https://github.com/RomRider/apexcharts-card) (v3.2.0 when
+recorded). It uses a dashboard in YAML mode on the disposable instance, so
+nothing is installed through HACS:
+
+```bash
+gh release download -R RomRider/apexcharts-card -p apexcharts-card.js -D "$DEMO/config/www"
+cp examples/apexcharts-price-chart.yaml "$DEMO/config/card.yaml"
+d add-surcharge fixed "Grid fees" 8.5
+d add-surcharge percent_of_subtotal "VAT" 19
+```
+
+Add these to `$DEMO/config/configuration.yaml` before the first start (and
+restart if Home Assistant is already running):
+
+```yaml
+lovelace:
+  mode: yaml
+  resources:
+    - url: /local/apexcharts-card.js
+      type: module
+```
+
+and create `$DEMO/config/ui-lovelace.yaml` with one view per card; for the
+generated card save the `card` string that `get_chart_card` returns as
+`$DEMO/config/card2.yaml`:
+
+```yaml
+title: Demo
+views:
+  - title: Prices
+    path: prices
+    cards:
+      - !include card.yaml
+  - title: Generated
+    path: generated
+    cards:
+      - !include card2.yaml
+```
+
+Open `http://localhost:8123/lovelace/prices` and `/lovelace/generated`.
+Expected: both cards render, titled "German Electricity Prices", with the
+current dynamic tariff in the header (30.51 ct/kWh on the recorded run, the
+same as `sensor.german_electricity_prices_current_price` times 100), a "Now"
+marker, today's and tomorrow's prices, and the dynamic tariff as a line on top
+of the stacked areas. The example card has "Day-ahead price" and "All
+surcharges"; the generated card has one area per surcharge ("Grid fees",
+"VAT"). Screenshots 16 and 17 show them. Home Assistant may ask you to
+confirm the HTTP port when it runs behind the screenshot proxy; confirm.
 
 ## Step 7 - One source down, the others healthy (US-07, shared requirements)
 
@@ -498,10 +551,16 @@ values differ from the table above because the prices move every 15 minutes.
 | 7 | [13](screenshots/13-one-source-down-history.png) | History: Energy-Charts refresh status turns from OK to error while SMARD stays OK and the combined price stays at 0.17139 |
 | 9 | [14](screenshots/14-options-confirm-remove-source.png) | Removal confirmation for SMARD: entities and stored prices are deleted |
 | 9 | [15](screenshots/15-after-removing-smard.png) | After confirming: 11 entities, no SMARD entities, the combined entities intact |
+| 6 | [16](screenshots/16-example-chart-card.png) | The [example chart card](../../examples/apexcharts-price-chart.yaml) rendered with apexcharts-card v3.2.0 on live prices from Energy-Charts with two surcharges (Grid fees 8.5 ct/kWh, VAT 19 %): header 30.51 ct/kWh, "Now" marker, day-ahead and surcharge areas under the dynamic tariff line |
+| 6 | [17](screenshots/17-generated-chart-card.png) | The card from `get_chart_card`: one area per surcharge ("Grid fees", "VAT") under the dynamic tariff line, same prices |
 
-Not captured as screenshots: the services (Step 6) and the live check (Step 10)
-have no screen of their own; their output is in the table above. The chart card
-needs apexcharts-card (see below).
+Screenshots 16 and 17 were taken in a third run (16:10 to 16:15 UTC) on a fresh
+instance with only SMARD and Energy-Charts selected, the combined price coming
+from Energy-Charts because SMARD had no data for today.
+
+Not captured as screenshots: the services' responses (Step 6) and the live
+check (Step 10) have no screen of their own; their output is in the table
+above.
 
 ## Awaiting operator verification
 
@@ -509,8 +568,6 @@ needs apexcharts-card (see below).
   [screenshots](#screenshots) in English only. The German texts are checked for
   parity and placeholders by `tests/test_translations.py`; a native-speaker
   review of them in the UI is still open.
-- **The generated chart card in a browser** with apexcharts-card v3.0.0 or later
-  (Step 6 checks only the card's text and entities).
 - **Reauthentication in the UI** for an ENTSO-E token that is rejected later;
   it needs a token that can be revoked and cannot be triggered through the REST
   API. The logic is covered by tests.

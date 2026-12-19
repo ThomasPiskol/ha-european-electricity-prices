@@ -696,7 +696,7 @@ It shows the cached schedule, not a forecast.
 Prerequisites:
 
 - apexcharts-card **v3.0.0 or later** installed through HACS (rendered with
-  v3.0.0). Other charting cards are not supported.
+  v3.2.0). Other charting cards are not supported.
 - The `sensor.german_electricity_prices_price_horizon` and `sensor.german_electricity_prices_current_price`
   entities enabled, with the default entity IDs (see [Entities](#entities)).
 

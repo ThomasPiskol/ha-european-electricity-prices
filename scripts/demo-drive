@@ -206,6 +206,18 @@ def options_priority(source: str, position: str) -> None:
     print(_describe(result))  # type: ignore[arg-type]
 
 
+def add_surcharge(kind: str, name: str, value: str) -> None:
+    """Add a surcharge: kind is fixed, percent_of_day_ahead or percent_of_subtotal."""
+    flow = _options_flow("add_surcharge")
+    form = _call("POST", f"{OPTIONS_FLOW}/{flow['flow_id']}", {"kind": kind})
+    result = _call(
+        "POST",
+        f"{OPTIONS_FLOW}/{form['flow_id']}",  # type: ignore[index]
+        {"name": name, "value": float(value)},
+    )
+    print(_describe(result))  # type: ignore[arg-type]
+
+
 def files() -> None:
     """Show the stored sources, whether a token is stored, and the cache files."""
     config = STATE.parent / "config" / ".storage"
@@ -340,6 +352,7 @@ COMMANDS = {
     "options-menu": lambda _: options_menu(),
     "options-sources": lambda a: options_sources(*a),
     "options-priority": lambda a: options_priority(*a),
+    "add-surcharge": lambda a: add_surcharge(*a),
     "files": lambda _: files(),
     "states": lambda _: states(),
     "attributions": lambda _: attributions(),
