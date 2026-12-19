@@ -42,7 +42,7 @@ flowchart TB
 | 🟢 [T-09: Change data sources in options](tasks/T-09-change-data-sources-in-options.md) | T-08 | `d26427a` |
 | 🟢 [T-10: Services, chart card and preview](tasks/T-10-services-chart-card-preview.md) | T-08 | `f807f1c` |
 | 🟢 [T-11: Document and live-check data sources](tasks/T-11-document-and-live-check.md) | T-09, T-10 | `b3cfafc` |
-| 🟢 [T-12: Rename the GitHub repository](tasks/T-12-rename-github-repository.md) | T-11 | `TASK12` |
+| 🟢 [T-12: Rename the GitHub repository](tasks/T-12-rename-github-repository.md) | T-11 | `110138b` |
 
 ## Epic
 
