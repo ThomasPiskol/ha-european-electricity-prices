@@ -1,6 +1,6 @@
 # T-11: Document and live-check data sources
 
-Status: open
+Status: claimed
 
 - **ID:** T-11
 - **Stories:** US-10
