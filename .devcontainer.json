@@ -1,5 +1,5 @@
 {
-    "name": "ThomasPiskol/ha-european-electricity-prices",
+    "name": "ThomasPiskol/ha-german-electricity-prices",
     "image": "mcr.microsoft.com/devcontainers/base:debian",
     "postCreateCommand": "scripts/setup",
     "forwardPorts": [

@@ -1,0 +1,334 @@
+{
+    "config": {
+        "step": {
+            "user": {
+                "description": "Wähle, woher die Day-Ahead-Preise für Deutschland/Luxemburg kommen. SMARD und Energy-Charts brauchen keine Zugangsdaten. ENTSO-E braucht ein persönliches Sicherheitstoken, das im nächsten Schritt abgefragt wird. Die Quellen haben diese Rangfolge: ENTSO-E, dann SMARD, dann Energy-Charts.",
+                "data": {
+                    "data_sources": "Datenquellen"
+                },
+                "data_description": {
+                    "data_sources": "Wähle mindestens eine Datenquelle."
+                }
+            },
+            "token": {
+                "description": "Gib ein ENTSO-E-Sicherheitstoken für die Gebotszone Deutschland/Luxemburg ein. Du brauchst ein Konto auf der ENTSO-E Transparency Platform mit Zugang zur RESTful API: Schreibe eine E-Mail an transparency@entsoe.eu mit dem Betreff \"RESTful API access\" und erzeuge das Token anschließend unter „My Account Settings“ auf [transparency.entsoe.eu]({transparency_url}). **Beim Absenden wird live bei ENTSO-E geprüft, ob das Token gültig ist. Das dauert etwa 20 Sekunden; bitte warte, bis die Prüfung abgeschlossen ist.**",
+                "data": {
+                    "security_token": "ENTSO-E-Sicherheitstoken"
+                }
+            },
+            "reauth_confirm": {
+                "description": "Ersetze das ENTSO-E-Sicherheitstoken. Erzeuge ein neues Token unter „My Account Settings“ auf [transparency.entsoe.eu]({transparency_url}); für dein Konto muss der API-Zugang freigeschaltet sein. **Beim Absenden wird live bei ENTSO-E geprüft, ob das Token gültig ist. Das dauert etwa 20 Sekunden; bitte warte, bis die Prüfung abgeschlossen ist.**",
+                "data": {
+                    "security_token": "ENTSO-E-Sicherheitstoken"
+                }
+            }
+        },
+        "error": {
+            "no_data_source": "Wähle mindestens eine Datenquelle.",
+            "auth": "Das ENTSO-E-Sicherheitstoken wurde abgelehnt.",
+            "connection": "ENTSO-E ist vorübergehend nicht erreichbar. Bitte versuche es später erneut.",
+            "rate_limit": "ENTSO-E begrenzt vorübergehend die Anzahl der Anfragen.",
+            "invalid_data": "ENTSO-E hat unbrauchbare Preisdaten geliefert.",
+            "unknown": "ENTSO-E hat die Preisanfrage abgelehnt."
+        },
+        "abort": {
+            "already_configured": "Die Day-Ahead-Preise für DE-LU sind bereits eingerichtet.",
+            "reauth_not_applicable": "Dieser Eintrag nutzt ENTSO-E nicht, daher gibt es kein Sicherheitstoken zu ersetzen."
+        }
+    },
+    "options": {
+        "step": {
+            "init": {
+                "description": "Wähle, was du ändern möchtest. Datenquellen und ihre Rangfolge bestimmen, woher die Preise kommen. Aufschläge machen aus dem Day-Ahead-Preis deinen dynamischen Tarif.",
+                "menu_options": {
+                    "data_sources": "Datenquellen",
+                    "source_priority": "Rangfolge der Datenquellen",
+                    "add_surcharge": "Aufschlag hinzufügen",
+                    "edit_surcharge": "Aufschlag bearbeiten",
+                    "remove_surcharge": "Aufschlag entfernen",
+                    "reorder_surcharges": "Aufschläge neu anordnen"
+                }
+            },
+            "data_sources": {
+                "description": "Wähle die Datenquellen, aus denen die Preise kommen. SMARD und Energy-Charts brauchen keine Zugangsdaten. Wenn du ENTSO-E auswählst, wird ein Sicherheitstoken abgefragt. Eine hinzugefügte Quelle steht an letzter Stelle; ändere das unter Rangfolge der Datenquellen. Das Entfernen einer Quelle löscht ihre Entitäten und ihre gespeicherten Preise.",
+                "data": {
+                    "data_sources": "Datenquellen"
+                },
+                "data_description": {
+                    "data_sources": "Wähle mindestens eine Datenquelle."
+                }
+            },
+            "confirm_remove_sources": {
+                "description": "Diese Datenquellen entfernen: {sources}? Ihre Entitäten und gespeicherten Preise werden gelöscht, und beim Entfernen von ENTSO-E wird auch das gespeicherte Sicherheitstoken gelöscht. Sende das Formular zum Bestätigen ab oder schließe den Dialog, um sie zu behalten."
+            },
+            "token": {
+                "description": "Gib ein ENTSO-E-Sicherheitstoken für die Gebotszone Deutschland/Luxemburg ein. Erzeuge es unter „My Account Settings“ auf [transparency.entsoe.eu]({transparency_url}); für dein Konto muss der API-Zugang freigeschaltet sein. **Beim Absenden wird live bei ENTSO-E geprüft, ob das Token gültig ist. Das dauert etwa 20 Sekunden; bitte warte, bis die Prüfung abgeschlossen ist.**",
+                "data": {
+                    "security_token": "ENTSO-E-Sicherheitstoken"
+                }
+            },
+            "source_priority": {
+                "description": "Der kombinierte Preis nimmt für jeden Zeitpunkt den Preis der ersten Datenquelle in dieser Reihenfolge, die ihn kennt. Wähle eine Datenquelle und ihre neue Position.",
+                "data": {
+                    "source": "Datenquelle",
+                    "position": "Position"
+                },
+                "data_description": {
+                    "position": "1 ist die bevorzugte Quelle."
+                }
+            },
+            "add_surcharge": {
+                "description": "Wähle die Art des Aufschlags, der hinzugefügt werden soll. Er wird nach den vorhandenen Aufschlägen angewendet.",
+                "data": {
+                    "kind": "Art"
+                },
+                "data_description": {
+                    "kind": "Ein fester Betrag addiert ct/kWh. Ein Prozentsatz des Day-Ahead-Preises addiert einen Anteil des Börsenpreises. Ein Prozentsatz der Zwischensumme addiert einen Anteil des bisherigen Preises, zum Beispiel die Umsatzsteuer."
+                }
+            },
+            "surcharge_fixed": {
+                "description": "Ein fester Betrag in ct/kWh. Er darf negativ sein. Er wird zum bisherigen Preis addiert.",
+                "data": {
+                    "name": "Name",
+                    "value": "Betrag"
+                },
+                "data_description": {
+                    "name": "Wird in der Preisaufschlüsselung angezeigt. Namen müssen sich unterscheiden, ohne Beachtung der Groß- und Kleinschreibung.",
+                    "value": "In ct/kWh. Dezimalzahlen wie 2,05 sind erlaubt."
+                }
+            },
+            "surcharge_percent_of_day_ahead": {
+                "description": "Ein Prozentsatz des Day-Ahead-Preises, addiert zum bisherigen Preis. Ein negativer Day-Ahead-Preis ergibt einen negativen Betrag, außer du verwendest den Absolutwert.",
+                "data": {
+                    "name": "Name",
+                    "value": "Prozentsatz",
+                    "absolute": "Absoluten Day-Ahead-Preis verwenden"
+                },
+                "data_description": {
+                    "name": "Wird in der Preisaufschlüsselung angezeigt. Namen müssen sich unterscheiden, ohne Beachtung der Groß- und Kleinschreibung.",
+                    "value": "In %. Dezimalzahlen sind erlaubt, von -100 bis 1000.",
+                    "absolute": "Wendet den Prozentsatz auf den Day-Ahead-Preis ohne Vorzeichen an, sodass ein negativer Preis einen positiven Betrag ergibt."
+                }
+            },
+            "surcharge_percent_of_subtotal": {
+                "description": "Ein Prozentsatz des bisherigen Preises, einschließlich aller Aufschläge davor. Verwende das für die Umsatzsteuer und setze sie ans Ende.",
+                "data": {
+                    "name": "Name",
+                    "value": "Prozentsatz"
+                },
+                "data_description": {
+                    "name": "Wird in der Preisaufschlüsselung angezeigt. Namen müssen sich unterscheiden, ohne Beachtung der Groß- und Kleinschreibung.",
+                    "value": "In %. Dezimalzahlen sind erlaubt, von -100 bis 1000."
+                }
+            },
+            "edit_surcharge": {
+                "description": "Wähle den Aufschlag, der bearbeitet werden soll. Seine Art lässt sich nicht ändern; entferne ihn dafür und lege einen neuen an.",
+                "data": {
+                    "surcharge": "Aufschlag"
+                }
+            },
+            "remove_surcharge": {
+                "description": "Wähle die Aufschläge, die entfernt werden sollen.",
+                "data": {
+                    "surcharges": "Aufschläge"
+                }
+            },
+            "confirm_remove": {
+                "description": "Diese Aufschläge entfernen: {names}? Sende das Formular zum Bestätigen ab oder schließe den Dialog, um sie zu behalten."
+            },
+            "reorder_surcharges": {
+                "description": "Aufschläge werden der Reihe nach angewendet, jeder auf den bisherigen Preis. Wähle einen Aufschlag und seine neue Position.",
+                "data": {
+                    "surcharge": "Aufschlag",
+                    "position": "Position"
+                },
+                "data_description": {
+                    "position": "1 wird zuerst angewendet."
+                }
+            }
+        },
+        "error": {
+            "no_data_source": "Wähle mindestens eine Datenquelle aus.",
+            "auth": "Das ENTSO-E-Sicherheitstoken wurde abgelehnt.",
+            "connection": "ENTSO-E ist vorübergehend nicht erreichbar. Bitte versuche es später erneut.",
+            "rate_limit": "ENTSO-E begrenzt vorübergehend die Anzahl der Anfragen.",
+            "invalid_data": "ENTSO-E hat unbrauchbare Preisdaten geliefert.",
+            "unknown": "ENTSO-E hat die Preisanfrage abgelehnt.",
+            "empty_name": "Gib einen Namen ein.",
+            "duplicate_name": "Ein anderer Aufschlag hat bereits diesen Namen.",
+            "invalid_value": "Gib eine endliche Zahl ein.",
+            "percentage_out_of_range": "Ein Prozentsatz muss zwischen -100 % und 1000 % liegen.",
+            "nothing_selected": "Wähle mindestens einen Aufschlag aus.",
+            "invalid_surcharges": "Die gespeicherten Aufschläge sind ungültig.",
+            "no_current_price": "Es ist noch kein aktueller Preis bekannt."
+        },
+        "abort": {
+            "too_many_surcharges": "Es gibt bereits 20 Aufschläge, das Maximum. Entferne einen, bevor du einen weiteren hinzufügst."
+        }
+    },
+    "selector": {
+        "data_source": {
+            "options": {
+                "entsoe": "ENTSO-E",
+                "smard": "SMARD",
+                "energy_charts": "Energy-Charts"
+            }
+        },
+        "day": {
+            "options": {
+                "today": "Heute",
+                "tomorrow": "Morgen"
+            }
+        },
+        "surcharge_kind": {
+            "options": {
+                "fixed": "Fester Betrag (ct/kWh)",
+                "percent_of_day_ahead": "Prozentsatz des Day-Ahead-Preises",
+                "percent_of_subtotal": "Prozentsatz der Zwischensumme (zum Beispiel Umsatzsteuer)"
+            }
+        }
+    },
+    "services": {
+        "get_prices": {
+            "name": "Preise abrufen",
+            "description": "Gibt den zwischengespeicherten Day-Ahead-Preisverlauf eines Liefertags (Berliner Zeit) zurück, ohne eine Datenquelle abzufragen. Standardmäßig ist das der kombinierte Preisverlauf aller Datenquellen des Eintrags; mit einer Datenquelle erhältst du nur deren eigenen Preisverlauf. Die Antwort enthält zone, delivery_date, timezone, currency, unit, status (complete, partial oder no_data), data_sources und intervals, eine nach Beginn sortierte Liste. data_sources listet den Aktualisierungszustand jeder Quelle der Antwort in der Reihenfolge ihrer Priorität: data_source, refresh_status (ok, pending oder error), last_successful_refresh und error_category. Jedes Intervall enthält start und end (UTC), price (der dynamische Tarif nach allen Aufschlägen), day_ahead_price und surcharges, eine Zuordnung jedes Aufschlagnamens zu seinem Betrag in der konfigurierten Reihenfolge, und im kombinierten Preisverlauf die data_source, aus der es stammt. Alle Preise und Beträge sind in EUR/kWh.",
+            "fields": {
+                "config_entry_id": {
+                    "name": "Eintrag",
+                    "description": "Der Eintrag von German Electricity Prices, der gelesen werden soll."
+                },
+                "day": {
+                    "name": "Tag",
+                    "description": "Der Liefertag (Berliner Zeit), der zurückgegeben werden soll."
+                },
+                "data_source": {
+                    "name": "Datenquelle",
+                    "description": "Gibt nur den Preisverlauf und den Aktualisierungszustand dieser Datenquelle statt des kombinierten Preisverlaufs zurück. Die Datenquelle muss vom Eintrag verwendet werden."
+                }
+            }
+        },
+        "get_chart_card": {
+            "name": "Diagrammkarte abrufen",
+            "description": "Gibt eine einsatzbereite apexcharts-card als YAML-Text zurück, die den kombinierten Preis darstellt, mit einer gestapelten Fläche je konfiguriertem Aufschlag in der Reihenfolge ihrer Anwendung und einer Linie für den dynamischen Tarif. Die Entity-IDs stammen aus den kombinierten Sensoren des Eintrags, umbenannte Entitäten funktionieren also. Keine Datenquelle wird abgefragt. Die Antwort enthält card.",
+            "fields": {
+                "config_entry_id": {
+                    "name": "Eintrag",
+                    "description": "Der Eintrag von German Electricity Prices, für den die Karte erzeugt wird."
+                }
+            }
+        }
+    },
+    "exceptions": {
+        "entry_not_found": {
+            "message": "Der ausgewählte Eintrag ist kein Eintrag von German Electricity Prices."
+        },
+        "entry_not_loaded": {
+            "message": "Der ausgewählte Eintrag von German Electricity Prices ist nicht geladen."
+        },
+        "invalid_day": {
+            "message": "Der Tag muss heute oder morgen sein."
+        },
+        "no_schedule": {
+            "message": "Für den {delivery_date} sind keine geprüften Preise zwischengespeichert."
+        },
+        "data_source_not_selected": {
+            "message": "Dieser Eintrag verwendet die Datenquelle {data_source} nicht."
+        },
+        "chart_entities_not_found": {
+            "message": "Die Sensoren für Preishorizont und aktuellen Preis dieses Eintrags wurden nicht gefunden. Lade den Eintrag neu."
+        }
+    },
+    "entity": {
+        "binary_sensor": {
+            "tomorrow_data_available": {
+                "name": "Daten für morgen verfügbar"
+            }
+        },
+        "sensor": {
+            "current_price": {
+                "name": "Aktueller Preis",
+                "state_attributes": {
+                    "day_ahead_price": {
+                        "name": "Day-Ahead-Preis"
+                    },
+                    "surcharges": {
+                        "name": "Aufschläge"
+                    },
+                    "data_source": {
+                        "name": "Datenquelle"
+                    }
+                }
+            },
+            "source_current_price": {
+                "name": "{data_source} aktueller Preis",
+                "state_attributes": {
+                    "day_ahead_price": {
+                        "name": "Day-Ahead-Preis"
+                    },
+                    "surcharges": {
+                        "name": "Aufschläge"
+                    }
+                }
+            },
+            "next_price": {
+                "name": "Nächster Preis",
+                "state_attributes": {
+                    "data_source": {
+                        "name": "Datenquelle"
+                    }
+                }
+            },
+            "today_minimum_price": {
+                "name": "Tiefstpreis heute"
+            },
+            "today_maximum_price": {
+                "name": "Höchstpreis heute"
+            },
+            "today_average_price": {
+                "name": "Durchschnittspreis heute"
+            },
+            "price_horizon": {
+                "name": "Preishorizont",
+                "state_attributes": {
+                    "prices": {
+                        "name": "Preise"
+                    }
+                }
+            },
+            "source_price_horizon": {
+                "name": "{data_source} Preishorizont",
+                "state_attributes": {
+                    "prices": {
+                        "name": "Preise"
+                    }
+                }
+            },
+            "refresh_status": {
+                "name": "{data_source} Aktualisierungsstatus",
+                "state": {
+                    "ok": "OK",
+                    "pending": "Ausstehend",
+                    "error": "Fehler"
+                },
+                "state_attributes": {
+                    "error_category": {
+                        "name": "Fehlerkategorie",
+                        "state": {
+                            "authentication": "Das Sicherheitstoken wurde abgelehnt",
+                            "rate_limit": "Von der Datenquelle begrenzt",
+                            "communication": "Die Datenquelle war nicht erreichbar",
+                            "server": "Die Datenquelle meldete einen Serverfehler",
+                            "invalid_data": "Die Datenquelle hat unbrauchbare Preisdaten geliefert",
+                            "ambiguous_data": "Die Datenquelle hat widersprüchliche Preisdaten geliefert",
+                            "request_rejected": "Die Datenquelle hat die Preisanfrage abgelehnt",
+                            "storage": "Zwischengespeicherte Preise konnten nicht gelesen oder gespeichert werden"
+                        }
+                    }
+                }
+            },
+            "last_successful_refresh": {
+                "name": "{data_source} letzte erfolgreiche Aktualisierung"
+            }
+        }
+    }
+}

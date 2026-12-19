@@ -95,17 +95,37 @@ test CI job runs the full suite (`python -m pytest -q`) with the same pinned
 development tooling; run it locally before opening a pull request.
 Documentation/configuration-only tickets use their stated non-test checks.
 
-Client tests use synthetic ENTSO-E XML through localhost HTTP fixtures. They
+ENTSO-E client tests use synthetic XML through localhost HTTP fixtures. They
 require no security token and permit sockets only to `127.0.0.1`; upstream requests
 must not be enabled. Suppress fixture-server access logs because the API
-credentials are query parameters.
+credentials are query parameters. SMARD and Energy-Charts client tests use
+`aioclient_mock` with recorded responses under `tests/fixtures/`. No test
+contacts a real API.
+
+Refresh, retry and cache behavior is tested for any data source with the
+scripted `FakeUpstream` in `tests/conftest.py`, which implements the
+`PriceSource` interface (`custom_components/german_electricity_prices/price_source.py`).
+A data source's client raises only the `PriceSourceError` hierarchy; HTTP
+decoding is tested in the client's own tests. The `sources` fixture replaces
+the request boundary of all three clients with one `FakeUpstream` each, so
+config-flow and entry-setup tests choose which data sources work or fail; the
+`upstream` fixture is the ENTSO-E one.
+
+The options flow for data sources and their priority is tested in
+`tests/test_options_sources.py` through `hass.config_entries.options`, the
+entity registry, `hass_storage` and `hass.states` after the reload.
+
+Entities are tested through `hass.states` with the `sources` fixture
+(`tests/test_source_entities.py`): a data source's entities read only its own
+coordinator, and the combined entities read the combined price schedule
+(`ElectricityPricesData.combined_schedules`) and listen to every coordinator.
+Entities of a source take the source's name from the `{data_source}` translation
+placeholder.
 
 For DE-LU, test both live-response parsing and cache restoration against the
 zone's EUR currency. No-data schedules have no currency. When testing reloads,
 verify each cached day independently: a failed day must not cause a completed
-day to be fetched again. Auction changes and refreshes share the entry's
-request lock and rate-limit deadline; exercise both directions with a frozen
-clock.
+day to be fetched again.
 
 ### Development secrets
 
@@ -135,15 +155,21 @@ test -n "$ENTSOE_SECURITY_TOKEN" && echo set || echo missing
 ```
 
 An unset or empty token does not affect building the container, running Home
-Assistant or the test suite; only the live smoke check fails, with a clear
-message.
+Assistant or the test suite; the live smoke check skips ENTSO-E and says so.
 
-- **Local Home Assistant** (`scripts/develop`): paste the token into the
-  integration's config flow. It is stored in `config/.storage`, which is
+- **Local Home Assistant** (`scripts/develop`): select ENTSO-E in the
+  integration's config flow and paste the token into its token step. It is stored in `config/.storage`, which is
   gitignored and survives container rebuilds; re-enter it only after deleting
   `config/`.
-- **Live smoke check** (introduced by T-03): reads `ENTSOE_SECURITY_TOKEN` and
-  prints only a shape summary and status/reason codes, never prices, the token,
+- **Live smoke check** (`scripts/live-check`, run it from the repository root
+  with `python scripts/live-check`): checks every data source against its real
+  API through the integration's own clients and reports, for today and tomorrow,
+  the status, the number of intervals, the nulls (missing intervals) and the
+  resolution of each. Energy-Charts requests are spaced to stay within its limit
+  of 2 requests per minute, so the run takes about a minute. ENTSO-E is checked
+  only with `ENTSOE_SECURITY_TOKEN`, which it reads from the environment, and is
+  otherwise skipped and marked as awaiting operator verification. It prints only
+  counts, status/reason codes and a shape summary, never prices, the token,
   token-bearing URLs or raw bodies.
 
 Never print the token, dump `env`, or run token-handling commands under

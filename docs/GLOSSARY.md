@@ -1,8 +1,8 @@
-# European Electricity Prices
+# German Electricity Prices
 
-Language for an integration that exposes wholesale electricity prices for a
-selected bidding zone and compares what metered consumption costs under a
-dynamic tariff with a fixed tariff.
+Language for an integration that exposes wholesale electricity prices for the
+Germany/Luxembourg bidding zone from several data sources and compares what
+metered consumption costs under a dynamic tariff with a fixed tariff.
 
 ## Language
 
@@ -50,10 +50,10 @@ transitions.
 _Avoid_: UTC day, fixed 24-hour day
 
 **Day-ahead auction**:
-The auction whose results define a day-ahead price. For a bidding zone there may
-be several: SDAC, the coupled European auction with gate closure at 12:00, and
-EXAA, a separate auction at 10:15. Their prices differ and are never mixed in
-one price schedule.
+The auction whose results define a day-ahead price. The integration uses only
+SDAC, the coupled European auction with gate closure at 12:00. EXAA, a separate
+auction at 10:15 with different prices, is not used and never mixed in. See
+[ADR-0010](adr/0010-sdac-only.md).
 _Avoid_: Sequence, classification position, market
 
 **Price interval**:
@@ -65,6 +65,13 @@ _Avoid_: Hourly price, slot number
 An ordered collection of price intervals for a delivery day. A complete schedule
 covers that entire day without gaps or conflicting overlaps.
 _Avoid_: Price array, 24 prices, price forecast
+
+**Combined price schedule**:
+The price schedule formed by taking, for each instant, the price of the
+highest-priority data source that has a price interval containing that instant.
+Its intervals can come from different data sources, even within one delivery
+day.
+_Avoid_: Merged prices, fallback price, best price
 
 **Price horizon**:
 The end of the uninterrupted run of price intervals that starts with the current
@@ -93,10 +100,38 @@ or partial publication is not a zero-price schedule.
 _Avoid_: API availability
 
 **Expected publication time**:
-The local time, on the day before delivery, after which a day-ahead auction's
+The local time, on the day before delivery, after which the SDAC day-ahead
 prices are normally available: one hour after its gate closure. It guides when
 to look, never whether prices are valid; actual publication can be later.
 _Avoid_: Publication deadline, release hour
+
+**Data source**:
+A publisher from which the integration retrieves the day-ahead prices of one
+bidding zone: ENTSO-E, SMARD or Energy-Charts. For DE-LU all three publish the
+same SDAC result; they differ in availability and timing, not in price. Each
+has its own cache, retry state and refresh health.
+_Avoid_: Provider, API, feed
+
+**Data source entities**:
+The entities of one selected data source: its current price, price horizon,
+refresh status and last successful refresh. They show only that source's
+prices and refresh health and are named with the source, for example "SMARD
+current price".
+_Avoid_: Provider sensors
+
+**Combined entities**:
+The entities that use the combined price schedule: current price, next price,
+daily statistics, price horizon and tomorrow-data availability. The current and
+next price, and each interval of the price horizon's schedule, name the data
+source the price comes from. They have no refresh health of their own.
+_Avoid_: Main entities, merged entities
+
+**Source priority**:
+The operator's ordering of the selected data sources, from most to least
+preferred. At setup it is the selected sources in the order ENTSO-E, SMARD,
+Energy-Charts. The options change the selection and reorder it; an added
+source ranks last. A source is selected exactly when it is in the list.
+_Avoid_: Fallback chain, source ranking
 
 **Security token**:
 The operator's personal ENTSO-E credential that authorizes price requests. Each
@@ -104,7 +139,8 @@ operator uses their own; it is never shared, published or redistributed.
 _Avoid_: API key, project token
 
 **Refresh health**:
-Whether the latest refresh, covering every requested delivery day, succeeded.
+Whether the latest refresh of one data source, covering every requested
+delivery day, succeeded.
 It is distinct from whether previously retrieved intervals still cover the
 present time.
 _Avoid_: Price validity

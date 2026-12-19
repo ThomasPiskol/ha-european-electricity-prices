@@ -1,0 +1,35 @@
+get_prices:
+  fields:
+    config_entry_id:
+      required: true
+      example: 1a2b3c4d5e6f
+      selector:
+        config_entry:
+          integration: german_electricity_prices
+    day:
+      required: true
+      example: today
+      selector:
+        select:
+          translation_key: day
+          options:
+            - today
+            - tomorrow
+    data_source:
+      required: false
+      example: smard
+      selector:
+        select:
+          translation_key: data_source
+          options:
+            - entsoe
+            - smard
+            - energy_charts
+get_chart_card:
+  fields:
+    config_entry_id:
+      required: true
+      example: 1a2b3c4d5e6f
+      selector:
+        config_entry:
+          integration: german_electricity_prices

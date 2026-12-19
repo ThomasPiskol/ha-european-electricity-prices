@@ -1,0 +1,334 @@
+{
+    "config": {
+        "step": {
+            "user": {
+                "description": "Choose where the day-ahead prices for Germany/Luxembourg come from. SMARD and Energy-Charts need no credentials. ENTSO-E needs a personal security token, which is requested next. The sources rank in the order listed: ENTSO-E, then SMARD, then Energy-Charts.",
+                "data": {
+                    "data_sources": "Data sources"
+                },
+                "data_description": {
+                    "data_sources": "Select at least one data source."
+                }
+            },
+            "token": {
+                "description": "Enter an ENTSO-E security token for Germany/Luxembourg. You need an ENTSO-E Transparency Platform account with RESTful API access: email transparency@entsoe.eu with the subject \"RESTful API access\", then generate the token under My Account Settings on [transparency.entsoe.eu]({transparency_url}). **Submitting makes a live request to ENTSO-E to check the token. It takes around 20 seconds; please wait until it finishes.**",
+                "data": {
+                    "security_token": "ENTSO-E security token"
+                }
+            },
+            "reauth_confirm": {
+                "description": "Replace the ENTSO-E security token. Generate a new one under My Account Settings on [transparency.entsoe.eu]({transparency_url}); API access must be granted for your account. **Submitting makes a live request to ENTSO-E to check the token. It takes around 20 seconds; please wait until it finishes.**",
+                "data": {
+                    "security_token": "ENTSO-E security token"
+                }
+            }
+        },
+        "error": {
+            "no_data_source": "Select at least one data source.",
+            "auth": "The ENTSO-E security token was rejected.",
+            "connection": "ENTSO-E is temporarily unavailable. Please try again later.",
+            "rate_limit": "ENTSO-E is temporarily rate limiting requests.",
+            "invalid_data": "ENTSO-E returned unusable price data.",
+            "unknown": "ENTSO-E rejected the price request."
+        },
+        "abort": {
+            "already_configured": "DE-LU day-ahead prices are already configured.",
+            "reauth_not_applicable": "This entry does not use ENTSO-E, so there is no security token to replace."
+        }
+    },
+    "options": {
+        "step": {
+            "init": {
+                "description": "Choose what to change. Data sources and their priority decide where the prices come from. Surcharges turn the day-ahead price into your dynamic tariff.",
+                "menu_options": {
+                    "data_sources": "Data sources",
+                    "source_priority": "Source priority",
+                    "add_surcharge": "Add surcharge",
+                    "edit_surcharge": "Edit surcharge",
+                    "remove_surcharge": "Remove surcharge",
+                    "reorder_surcharges": "Reorder surcharges"
+                }
+            },
+            "data_sources": {
+                "description": "Select the data sources the prices come from. SMARD and Energy-Charts need no credentials. Selecting ENTSO-E asks for a security token. A source you add ranks last; change that under Source priority. Removing a source deletes its entities and its stored prices.",
+                "data": {
+                    "data_sources": "Data sources"
+                },
+                "data_description": {
+                    "data_sources": "Select at least one data source."
+                }
+            },
+            "confirm_remove_sources": {
+                "description": "Remove these data sources: {sources}? Their entities and stored prices are deleted, and removing ENTSO-E also deletes the stored security token. Submit to confirm, or close this dialog to keep them."
+            },
+            "token": {
+                "description": "Enter an ENTSO-E security token for Germany/Luxembourg. Generate it under My Account Settings on [transparency.entsoe.eu]({transparency_url}); API access must be granted for your account. **Submitting makes a live request to ENTSO-E to check the token. It takes around 20 seconds; please wait until it finishes.**",
+                "data": {
+                    "security_token": "ENTSO-E security token"
+                }
+            },
+            "source_priority": {
+                "description": "The combined price takes, for each moment, the price of the first data source in this order that knows it. Choose a data source and its new position.",
+                "data": {
+                    "source": "Data source",
+                    "position": "Position"
+                },
+                "data_description": {
+                    "position": "1 is the preferred source."
+                }
+            },
+            "add_surcharge": {
+                "description": "Choose the kind of surcharge to add. It is applied after the existing surcharges.",
+                "data": {
+                    "kind": "Kind"
+                },
+                "data_description": {
+                    "kind": "A fixed amount adds ct/kWh. A percentage of the day-ahead price adds a share of the wholesale price. A percentage of the subtotal adds a share of the price so far, for example VAT."
+                }
+            },
+            "surcharge_fixed": {
+                "description": "A fixed amount in ct/kWh. It may be negative. It is added to the price so far.",
+                "data": {
+                    "name": "Name",
+                    "value": "Amount"
+                },
+                "data_description": {
+                    "name": "Shown in the price breakdown. Names must differ, ignoring case.",
+                    "value": "In ct/kWh. Decimals such as 2.05 are allowed."
+                }
+            },
+            "surcharge_percent_of_day_ahead": {
+                "description": "A percentage of the day-ahead price, added to the price so far. A negative day-ahead price gives a negative amount unless the absolute price is used.",
+                "data": {
+                    "name": "Name",
+                    "value": "Percentage",
+                    "absolute": "Use the absolute day-ahead price"
+                },
+                "data_description": {
+                    "name": "Shown in the price breakdown. Names must differ, ignoring case.",
+                    "value": "In %. Decimals are allowed, from -100 to 1000.",
+                    "absolute": "Apply the percentage to the day-ahead price without its sign, so a negative price adds a positive amount."
+                }
+            },
+            "surcharge_percent_of_subtotal": {
+                "description": "A percentage of the price so far, including all surcharges above it in the order. Use this for VAT, and place it last.",
+                "data": {
+                    "name": "Name",
+                    "value": "Percentage"
+                },
+                "data_description": {
+                    "name": "Shown in the price breakdown. Names must differ, ignoring case.",
+                    "value": "In %. Decimals are allowed, from -100 to 1000."
+                }
+            },
+            "edit_surcharge": {
+                "description": "Choose the surcharge to edit. Its kind cannot be changed; remove it and add a new one for that.",
+                "data": {
+                    "surcharge": "Surcharge"
+                }
+            },
+            "remove_surcharge": {
+                "description": "Choose the surcharges to remove.",
+                "data": {
+                    "surcharges": "Surcharges"
+                }
+            },
+            "confirm_remove": {
+                "description": "Remove these surcharges: {names}? Submit to confirm, or close this dialog to keep them."
+            },
+            "reorder_surcharges": {
+                "description": "Surcharges apply in order, each one to the price so far. Choose a surcharge and its new position.",
+                "data": {
+                    "surcharge": "Surcharge",
+                    "position": "Position"
+                },
+                "data_description": {
+                    "position": "1 is applied first."
+                }
+            }
+        },
+        "error": {
+            "no_data_source": "Select at least one data source.",
+            "auth": "The ENTSO-E security token was rejected.",
+            "connection": "ENTSO-E is temporarily unavailable. Please try again later.",
+            "rate_limit": "ENTSO-E is temporarily rate limiting requests.",
+            "invalid_data": "ENTSO-E returned unusable price data.",
+            "unknown": "ENTSO-E rejected the price request.",
+            "empty_name": "Enter a name.",
+            "duplicate_name": "Another surcharge already has this name.",
+            "invalid_value": "Enter a finite number.",
+            "percentage_out_of_range": "A percentage must be between -100 % and 1000 %.",
+            "nothing_selected": "Select at least one surcharge.",
+            "invalid_surcharges": "The stored surcharges are invalid.",
+            "no_current_price": "No current price is known yet."
+        },
+        "abort": {
+            "too_many_surcharges": "There are already 20 surcharges, the maximum. Remove one before adding another."
+        }
+    },
+    "selector": {
+        "data_source": {
+            "options": {
+                "entsoe": "ENTSO-E",
+                "smard": "SMARD",
+                "energy_charts": "Energy-Charts"
+            }
+        },
+        "day": {
+            "options": {
+                "today": "Today",
+                "tomorrow": "Tomorrow"
+            }
+        },
+        "surcharge_kind": {
+            "options": {
+                "fixed": "Fixed amount (ct/kWh)",
+                "percent_of_day_ahead": "Percentage of the day-ahead price",
+                "percent_of_subtotal": "Percentage of the subtotal (for example VAT)"
+            }
+        }
+    },
+    "services": {
+        "get_prices": {
+            "name": "Get prices",
+            "description": "Returns the cached day-ahead price schedule of a Berlin delivery day without contacting a data source. By default it is the combined price schedule of all data sources the entry uses; choose a data source to get only its own schedule. The response contains zone, delivery_date, timezone, currency, unit, status (complete, partial or no_data), data_sources and intervals, a list sorted by start. data_sources lists the refresh health of each source in the response, in priority order: data_source, refresh_status (ok, pending or error), last_successful_refresh and error_category. Each interval has the UTC start and end, the price (the dynamic tariff after all surcharges), the day_ahead_price and surcharges, a mapping of each surcharge name to its amount in configured order, and in the combined schedule the data_source it comes from. All prices and amounts are in EUR/kWh.",
+            "fields": {
+                "config_entry_id": {
+                    "name": "Entry",
+                    "description": "The German Electricity Prices entry to read."
+                },
+                "day": {
+                    "name": "Day",
+                    "description": "The Berlin delivery day to return."
+                },
+                "data_source": {
+                    "name": "Data source",
+                    "description": "Return only this data source's schedule and refresh health instead of the combined price schedule. The data source must be one the entry uses."
+                }
+            }
+        },
+        "get_chart_card": {
+            "name": "Get chart card",
+            "description": "Returns a ready-to-paste apexcharts-card as YAML text that plots the combined price, with one stacked area per configured surcharge, in the order they are applied, and a line for the dynamic tariff. The entity IDs are those of the entry's combined sensors, so renamed entities work. It does not contact any data source. The response contains card.",
+            "fields": {
+                "config_entry_id": {
+                    "name": "Entry",
+                    "description": "The German Electricity Prices entry to build the card for."
+                }
+            }
+        }
+    },
+    "exceptions": {
+        "entry_not_found": {
+            "message": "The selected entry is not a German Electricity Prices entry."
+        },
+        "entry_not_loaded": {
+            "message": "The selected German Electricity Prices entry is not loaded."
+        },
+        "invalid_day": {
+            "message": "The day must be today or tomorrow."
+        },
+        "no_schedule": {
+            "message": "No verified prices are cached for {delivery_date}."
+        },
+        "data_source_not_selected": {
+            "message": "This entry does not use the data source {data_source}."
+        },
+        "chart_entities_not_found": {
+            "message": "The price horizon and current price sensors of this entry were not found. Reload the entry."
+        }
+    },
+    "entity": {
+        "binary_sensor": {
+            "tomorrow_data_available": {
+                "name": "Tomorrow data available"
+            }
+        },
+        "sensor": {
+            "current_price": {
+                "name": "Current price",
+                "state_attributes": {
+                    "day_ahead_price": {
+                        "name": "Day-ahead price"
+                    },
+                    "surcharges": {
+                        "name": "Surcharges"
+                    },
+                    "data_source": {
+                        "name": "Data source"
+                    }
+                }
+            },
+            "source_current_price": {
+                "name": "{data_source} current price",
+                "state_attributes": {
+                    "day_ahead_price": {
+                        "name": "Day-ahead price"
+                    },
+                    "surcharges": {
+                        "name": "Surcharges"
+                    }
+                }
+            },
+            "next_price": {
+                "name": "Next price",
+                "state_attributes": {
+                    "data_source": {
+                        "name": "Data source"
+                    }
+                }
+            },
+            "today_minimum_price": {
+                "name": "Minimum price today"
+            },
+            "today_maximum_price": {
+                "name": "Maximum price today"
+            },
+            "today_average_price": {
+                "name": "Average price today"
+            },
+            "price_horizon": {
+                "name": "Price horizon",
+                "state_attributes": {
+                    "prices": {
+                        "name": "Prices"
+                    }
+                }
+            },
+            "source_price_horizon": {
+                "name": "{data_source} price horizon",
+                "state_attributes": {
+                    "prices": {
+                        "name": "Prices"
+                    }
+                }
+            },
+            "refresh_status": {
+                "name": "{data_source} refresh status",
+                "state": {
+                    "ok": "OK",
+                    "pending": "Pending",
+                    "error": "Error"
+                },
+                "state_attributes": {
+                    "error_category": {
+                        "name": "Error category",
+                        "state": {
+                            "authentication": "The security token was rejected",
+                            "rate_limit": "Rate limited by the data source",
+                            "communication": "The data source could not be reached",
+                            "server": "The data source reported a server error",
+                            "invalid_data": "The data source returned unusable price data",
+                            "ambiguous_data": "The data source returned conflicting price data",
+                            "request_rejected": "The data source rejected the price request",
+                            "storage": "Cached prices could not be read or saved"
+                        }
+                    }
+                }
+            },
+            "last_successful_refresh": {
+                "name": "{data_source} last successful refresh"
+            }
+        }
+    }
+}

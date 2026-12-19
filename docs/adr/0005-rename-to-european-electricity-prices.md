@@ -1,6 +1,6 @@
 # Rename the integration to European Electricity Prices
 
-Status: accepted on 2026-12-13.
+Status: superseded by [ADR-0009](0009-rename-to-german-electricity-prices.md); accepted on 2026-12-13.
 
 The integration was named "Grid Price" (domain `grid_price`). It is renamed to
 **European Electricity Prices**, with the domain `european_electricity_prices`

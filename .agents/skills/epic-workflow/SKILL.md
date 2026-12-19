@@ -45,6 +45,7 @@ docs/
     │   └── T-01-<slug>.md
     ├── code-review.md
     ├── demo.md               (when operator-visible behavior changes)
+    ├── screenshots/          (numbered PNGs of the demo's UI steps)
     ├── …planning reviews…
     └── <feature-slug>/       (optional)
         ├── user-stories.md
@@ -268,7 +269,11 @@ failure or recovery path. Include the starting revision, prerequisites, test
 data and accounts, pasteable commands or precise UI steps, expected results at
 each checkpoint, and cleanup or reset steps. Define environment-specific
 values once. Run the guide from its documented starting conditions and record
-the tested revision and results. Mark steps blocked by unavailable access,
+the tested revision and results. Screenshots are mandatory for every
+operator-visible UI change: store them in `screenshots/` in the epic directory
+as numbered PNGs (capture method: `docs/agents/demo-screenshots.md`), take them during a run of the demo, and list each in the
+demo with its step and what it shows. A demo without screenshots of its UI
+steps is incomplete. Mark steps blocked by unavailable access,
 credentials, or hardware as awaiting operator verification and state what they
 require. Commit the review and demo.
 

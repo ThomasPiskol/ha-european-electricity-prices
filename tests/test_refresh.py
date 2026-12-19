@@ -6,26 +6,21 @@ from datetime import UTC, date, datetime, timedelta
 from typing import TYPE_CHECKING, Any
 from unittest.mock import patch
 
-import pytest
 from homeassistant.config_entries import SOURCE_REAUTH, ConfigEntryState
 from homeassistant.const import STATE_UNAVAILABLE
 from homeassistant.util import dt as dt_util
 
-from custom_components.european_electricity_prices.const import CONF_AUCTION
-from custom_components.european_electricity_prices.price_client import (
-    EntsoeAmbiguousDataError,
-    EntsoeAuthenticationError,
-    EntsoeCommunicationError,
-    EntsoeInvalidDocumentError,
-    EntsoeRateLimitError,
-    EntsoeRequestError,
-    EntsoeServerError,
+from custom_components.german_electricity_prices.price_models import ScheduleStatus
+from custom_components.german_electricity_prices.price_source import (
+    PriceAmbiguousDataError,
+    PriceAuthenticationError,
+    PriceCommunicationError,
+    PriceInvalidDataError,
+    PriceRateLimitError,
+    PriceRequestError,
+    PriceServerError,
 )
-from custom_components.european_electricity_prices.price_models import (
-    Auction,
-    ScheduleStatus,
-)
-from custom_components.european_electricity_prices.refresh import (
+from custom_components.german_electricity_prices.refresh import (
     backoff_delay,
     next_refresh,
 )
@@ -48,8 +43,8 @@ if TYPE_CHECKING:
 
 MINUTE = timedelta(minutes=1)
 DAY_AFTER = date(2026, 12, 9)
-JITTER = "custom_components.european_electricity_prices.refresh.random.uniform"
-HANDLER = "european_electricity_prices"
+JITTER = "custom_components.german_electricity_prices.refresh.random.uniform"
+HANDLER = "german_electricity_prices"
 NO_JITTER = patch(JITTER, return_value=0)
 
 
@@ -86,23 +81,14 @@ async def test_complete_days_wait_for_the_next_publication_across_midnight(
     assert upstream.calls == [DAY_AFTER]
 
 
-@pytest.mark.parametrize(
-    ("auction", "publication"),
-    [
-        (Auction.SDAC, datetime(2026, 12, 7, 12, tzinfo=UTC)),
-        (Auction.EXAA, datetime(2026, 12, 7, 10, 15, tzinfo=UTC)),
-    ],
-)
 async def test_missing_tomorrow_is_not_requested_before_publication(
     hass: HomeAssistant,
     entry: MockConfigEntry,
     upstream: FakeUpstream,
     clock: FrozenDateTimeFactory,
-    auction: Auction,
-    publication: datetime,
 ) -> None:
-    """Each auction's tomorrow is requested from one hour after its gate closure."""
-    hass.config_entries.async_update_entry(entry, options={CONF_AUCTION: auction})
+    """Tomorrow is requested from one hour after the SDAC gate closure."""
+    publication = datetime(2026, 12, 7, 12, tzinfo=UTC)
     clock.move_to(datetime(2026, 12, 7, 7, tzinfo=UTC))
     with NO_JITTER:
         await setup_entry(hass, entry)
@@ -122,7 +108,7 @@ async def test_publication_waits_are_jittered_by_at_most_five_minutes() -> None:
     schedules = {TODAY: day_schedule(TODAY)}
     publication = datetime(2026, 12, 7, 12, tzinfo=UTC)
     for _ in range(50):
-        when = next_refresh(schedules, now, Auction.SDAC)
+        when = next_refresh(schedules, now)
         assert publication <= when <= publication + 5 * MINUTE
 
 
@@ -187,7 +173,7 @@ async def test_transient_failures_back_off_exponentially_and_recover(
 ) -> None:
     """Delays double from one minute up to one hour and reset after a success."""
     await setup_awaiting_tomorrow(hass, entry, upstream)
-    upstream.fail_all(EntsoeServerError("down"))
+    upstream.fail_all(PriceServerError("down"))
 
     with patch(JITTER, return_value=0):
         await advance(hass, clock, 15 * MINUTE)
@@ -228,7 +214,7 @@ async def test_failed_refresh_keeps_covered_price_and_later_success_restores_hea
 ) -> None:
     """Known prices stay usable during a failure; recovery clears health."""
     await setup_awaiting_tomorrow(hass, entry, upstream)
-    upstream.fail_all(EntsoeCommunicationError("offline"))
+    upstream.fail_all(PriceCommunicationError("offline"))
     await advance(hass, clock, 15 * MINUTE)
 
     assert price(hass) == 0.10
@@ -250,7 +236,7 @@ async def test_rate_limit_blocks_every_request_until_the_advised_time(
 ) -> None:
     """A 20-minute advice stops scheduled and manual refreshes until it elapses."""
     await setup_awaiting_tomorrow(hass, entry, upstream)
-    upstream.responses[TOMORROW] = EntsoeRateLimitError(1200)
+    upstream.responses[TOMORROW] = PriceRateLimitError(1200)
     await advance(hass, clock, 15 * MINUTE)
     assert upstream.calls == [TOMORROW]
     assert health(hass) == ("error", "rate_limit")
@@ -276,7 +262,7 @@ async def test_today_failure_does_not_discard_tomorrow_and_stops_after_rate_limi
     """A rate-limited day ends the reload refresh without requesting the other."""
     await setup_entry(hass, entry)
     await hass.config_entries.async_unload(entry.entry_id)
-    upstream.responses[TODAY] = EntsoeRateLimitError(600)
+    upstream.responses[TODAY] = PriceRateLimitError(600)
     upstream.calls.clear()
 
     clock.tick(timedelta(hours=1))
@@ -285,7 +271,7 @@ async def test_today_failure_does_not_discard_tomorrow_and_stops_after_rate_limi
     assert upstream.calls == [TODAY]
     assert price(hass) == 0.10
     tomorrow = hass.states.get(
-        "binary_sensor.european_electricity_prices_tomorrow_data_available"
+        "binary_sensor.german_electricity_prices_tomorrow_data_available"
     )
     assert tomorrow.state == "on"
 
@@ -302,7 +288,7 @@ async def test_ambiguous_tomorrow_keeps_todays_update_and_cached_tomorrow(
     await setup_entry(hass, entry)
     await hass.config_entries.async_unload(entry.entry_id)
     upstream.responses[TODAY] = day_schedule(TODAY, "0.15")
-    upstream.responses[TOMORROW] = EntsoeAmbiguousDataError("conflict")
+    upstream.responses[TOMORROW] = PriceAmbiguousDataError("conflict")
     upstream.calls.clear()
 
     clock.tick(timedelta(hours=1))
@@ -331,7 +317,7 @@ async def test_reload_retries_only_failed_today(
     """A verified tomorrow stays final while cached today needs verification."""
     await setup_entry(hass, entry)
     await hass.config_entries.async_unload(entry.entry_id)
-    upstream.responses[TODAY] = EntsoeInvalidDocumentError("bad")
+    upstream.responses[TODAY] = PriceInvalidDataError("bad")
     await setup_entry(hass, entry)
     assert health(hass) == ("error", "invalid_data")
     upstream.calls.clear()
@@ -352,8 +338,8 @@ async def test_invalid_and_rejected_data_retry_hourly_without_backoff(
     await setup_awaiting_tomorrow(hass, entry, upstream)
     delay = 15 * MINUTE
     for error, category in (
-        (EntsoeInvalidDocumentError("bad"), "invalid_data"),
-        (EntsoeRequestError("no"), "request_rejected"),
+        (PriceInvalidDataError("bad"), "invalid_data"),
+        (PriceRequestError("no"), "request_rejected"),
     ):
         upstream.responses[TOMORROW] = error
         await advance(hass, clock, delay)
@@ -379,7 +365,7 @@ async def test_authentication_failure_starts_reauth_and_stops_requests(
 ) -> None:
     """Known prices stay valid, one reauth flow starts and requests stop."""
     await setup_awaiting_tomorrow(hass, entry, upstream)
-    upstream.responses[TOMORROW] = EntsoeAuthenticationError("denied")
+    upstream.responses[TOMORROW] = PriceAuthenticationError("denied")
 
     await advance(hass, clock, 15 * MINUTE)
 
@@ -402,7 +388,7 @@ async def test_authentication_failure_without_coverage_fails_setup_into_reauth(
     upstream: FakeUpstream,
 ) -> None:
     """With nothing known, a rejected token ends setup and asks for a new one."""
-    upstream.fail_all(EntsoeAuthenticationError("denied"))
+    upstream.fail_all(PriceAuthenticationError("denied"))
 
     assert await setup_entry(hass, entry) is ConfigEntryState.SETUP_ERROR
     assert upstream.calls == [TODAY]
@@ -422,7 +408,7 @@ async def test_price_lapses_without_fetch_and_returns_when_coverage_arrives(
     await setup_entry(hass, entry)
     assert price(hass) == 0.10
 
-    upstream.fail_all(EntsoeCommunicationError("offline"))
+    upstream.fail_all(PriceCommunicationError("offline"))
     # Partial coverage ends at 13:00 UTC (14:00 Berlin).
     await advance(hass, clock, 31 * MINUTE)
     assert hass.states.get(PRICE).state == STATE_UNAVAILABLE

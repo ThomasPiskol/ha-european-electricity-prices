@@ -8,8 +8,8 @@ import yaml
 ROOT = Path(__file__).parent.parent
 EXAMPLE = ROOT / "examples" / "apexcharts-price-chart.yaml"
 DEFAULT_ENTITY_IDS = {
-    "sensor.european_electricity_prices_current_price",
-    "sensor.european_electricity_prices_price_horizon",
+    "sensor.german_electricity_prices_current_price",
+    "sensor.german_electricity_prices_price_horizon",
 }
 
 
@@ -57,7 +57,7 @@ def test_example_stacks_day_ahead_price_and_surcharges_under_the_tariff_line() -
     assert {s["unit"] for s in card["series"]} == {"ct/kWh"}
     assert {s["curve"] for s in _plotted(card)} == {"stepline"}
     header = next(s for s in card["series"] if s not in _plotted(card))
-    assert header["entity"] == "sensor.european_electricity_prices_current_price"
+    assert header["entity"] == "sensor.german_electricity_prices_current_price"
     assert header["show"].get("in_header", True)
 
 

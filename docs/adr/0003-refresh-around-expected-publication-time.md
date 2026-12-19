@@ -15,9 +15,10 @@ ENTSO-E revisions exist to fix data errors, and we found no evidence that they
 happen routinely. A restart or reload refetches, which is how a rare correction
 would reach us. Each refresh requests only incomplete delivery days. An
 incomplete today is polled every 15 minutes. A missing tomorrow is not
-requested before the selected auction's expected publication time, one hour
-after its gate closure ([Article 12.1.D](https://transparencyplatform.zendesk.com/hc/en-us/articles/16647234190100-Energy-Prices-12-1-D)):
-13:00 Berlin for SDAC and 11:15 for EXAA. After that time it is polled every
+requested before the SDAC expected publication time, one hour after its gate
+closure ([Article 12.1.D](https://transparencyplatform.zendesk.com/hc/en-us/articles/16647234190100-Energy-Prices-12-1-D)):
+13:00 Berlin. EXAA, with 11:15, was dropped by
+[ADR-0010](0010-sdac-only.md). After that time it is polled every
 15 minutes, including through SDAC fallback delays up to 20:00. Clock-anchored
 refreshes get 0-5 minutes of random jitter. The day rollover at midnight is
 local and fetches nothing.

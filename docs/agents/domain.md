@@ -21,10 +21,11 @@ If any of these files don't exist, **proceed silently**. Don't flag their absenc
 │   ├── adr/                                  ← all ADRs
 │   ├── agents/                               ← these configuration files
 │   └── 2026-12-06-entsoe-day-ahead-prices/   ← epic
-│       ├── tickets.md                        ← plan index
-│       ├── tickets/                          ← one file per ticket
+│       ├── user-stories.md
+│       ├── tasks.md                          ← plan index
+│       ├── tasks/                            ← one file per task
 │       ├── reports/
-│       ├── <feature-slug>/                   ← optional feature: spec.md, tickets/
+│       ├── <feature-slug>/                   ← optional feature: user-stories.md, tasks/
 │       └── ...
 ├── custom_components/
 └── tests/
@@ -47,6 +48,5 @@ If your output contradicts an existing ADR, surface it explicitly rather than si
 
 ## Workflow constraints
 
-For epic work, use the existing checkout and integration branch sequentially. Never create, use,
-inspect, or clean up Git worktrees, and never create per-ticket branches. Do not invoke
-`implement-spec` or another skill that needs a worktree or per-ticket-branch workflow.
+Epic work follows the epic workflow skill, with parallel task worktrees and task branches created
+from the epic branch. See `AGENTS.md` and `docs/agents/issue-tracker.md`.

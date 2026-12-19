@@ -7,10 +7,10 @@ from hardcoded English names. Home Assistant derives the entity ID of a newly
 registered entity from the entity name in the system language when that
 language supports native entity IDs, which includes German. We accept this
 default: on a new installation with German as the system language, entity IDs
-are German, for example `sensor.european_electricity_prices_aktueller_preis`.
+are German, for example `sensor.german_electricity_prices_aktueller_preis`.
 Entity IDs already in the entity registry keep their value, because the
 registry tracks entities by unique ID. English names stay as they were. The
-device name "European Electricity Prices" is a brand name and is not
+device name "German Electricity Prices" is a brand name and is not
 translated, so the entity ID prefix is the same in every language.
 
 Documentation and examples show the English entity IDs and state that they

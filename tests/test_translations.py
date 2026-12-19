@@ -8,12 +8,13 @@ from typing import Any
 import pytest
 from homeassistant.helpers.typing import UNDEFINED
 
-from custom_components.european_electricity_prices import binary_sensor, sensor
+from custom_components.german_electricity_prices import binary_sensor, sensor
+from custom_components.german_electricity_prices.price_source import DataSource
 
 TRANSLATIONS = (
     Path(__file__).parents[1]
     / "custom_components"
-    / "european_electricity_prices"
+    / "german_electricity_prices"
     / "translations"
 )
 PLACEHOLDER = re.compile(r"\{[^{}]*\}")
@@ -117,10 +118,15 @@ def test_entity_names_come_from_the_translations() -> None:
 def test_price_breakdown_attributes_have_translated_names(language: str) -> None:
     """The current price and price horizon attributes are named in the UI."""
     strings = _strings(TRANSLATIONS / f"{language}.json")
-    prefix = "entity.sensor.current_price.state_attributes"
 
-    for attribute in ("auction", "day_ahead_price", "surcharges"):
-        assert strings[f"{prefix}.{attribute}.name"].strip()
+    for key, attributes in (
+        ("current_price", ("day_ahead_price", "surcharges", "data_source")),
+        ("source_current_price", ("day_ahead_price", "surcharges")),
+        ("next_price", ("data_source",)),
+    ):
+        for attribute in attributes:
+            prefix = f"entity.sensor.{key}.state_attributes"
+            assert strings[f"{prefix}.{attribute}.name"].strip()
 
 
 @pytest.mark.parametrize("language", ["en", "de"])
@@ -139,3 +145,61 @@ def test_every_surcharge_form_error_has_a_translated_message(language: str) -> N
     ):
         assert strings[f"options.error.{key}"].strip()
     assert strings["options.abort.too_many_surcharges"].strip()
+
+
+@pytest.mark.parametrize("language", ["en", "de"])
+def test_setup_flow_is_worded_in_every_language(language: str) -> None:
+    """Each setup step, field, source, error and abort the flow can show exists."""
+    strings = _strings(TRANSLATIONS / f"{language}.json")
+
+    keys = [
+        "config.step.user.description",
+        "config.step.user.data.data_sources",
+        "config.step.token.description",
+        "config.step.token.data.security_token",
+        "config.step.reauth_confirm.data.security_token",
+        "config.error.no_data_source",
+        "config.abort.reauth_not_applicable",
+        *(f"selector.data_source.options.{source.value}" for source in DataSource),
+    ]
+    assert [key for key in keys if not strings.get(key, "").strip()] == []
+
+
+@pytest.mark.parametrize("language", ["en", "de"])
+def test_source_options_are_worded_in_every_language(language: str) -> None:
+    """Each menu entry, step, field and error of the source options exists."""
+    strings = _strings(TRANSLATIONS / f"{language}.json")
+
+    keys = [
+        "options.step.init.menu_options.data_sources",
+        "options.step.init.menu_options.source_priority",
+        "options.step.data_sources.description",
+        "options.step.data_sources.data.data_sources",
+        "options.step.confirm_remove_sources.description",
+        "options.step.token.description",
+        "options.step.token.data.security_token",
+        "options.step.source_priority.description",
+        "options.step.source_priority.data.source",
+        "options.step.source_priority.data.position",
+        "options.error.no_data_source",
+    ]
+    assert [key for key in keys if not strings.get(key, "").strip()] == []
+
+
+@pytest.mark.parametrize("language", ["en", "de"])
+def test_the_actions_are_worded_in_every_language(language: str) -> None:
+    """The data source field and its error are described, without a fixed source."""
+    strings = _strings(TRANSLATIONS / f"{language}.json")
+
+    keys = [
+        "services.get_prices.fields.data_source.name",
+        "services.get_prices.fields.data_source.description",
+        "exceptions.data_source_not_selected.message",
+    ]
+    assert [key for key in keys if not strings.get(key, "").strip()] == []
+    assert "{data_source}" in strings["exceptions.data_source_not_selected.message"]
+    for key in (
+        "services.get_prices.description",
+        "services.get_chart_card.description",
+    ):
+        assert "ENTSO-E" not in strings[key]

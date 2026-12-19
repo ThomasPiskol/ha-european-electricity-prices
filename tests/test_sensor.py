@@ -4,30 +4,24 @@ import copy
 import json
 from datetime import UTC, date, datetime, time, timedelta
 from decimal import Decimal
-from types import SimpleNamespace
 from typing import TYPE_CHECKING, Any
 
 import pytest
-from freezegun import freeze_time
 from homeassistant.components.recorder.db_schema import MAX_STATE_ATTRS_BYTES
 from homeassistant.const import STATE_UNAVAILABLE
 from homeassistant.helpers import entity_registry as er
 
-from custom_components.european_electricity_prices.const import CONF_AUCTION, DOMAIN
-from custom_components.european_electricity_prices.price_client import (
-    EntsoeCommunicationError,
-)
-from custom_components.european_electricity_prices.price_models import (
+from custom_components.german_electricity_prices.const import DOMAIN
+from custom_components.german_electricity_prices.price_models import (
     DE_LU,
     PriceInterval,
     PriceSchedule,
     ScheduleStatus,
 )
-from custom_components.european_electricity_prices.price_stats import next_change
-from custom_components.european_electricity_prices.sensor import (
-    PRICE_DESCRIPTION,
-    ElectricityPricesSensor,
+from custom_components.german_electricity_prices.price_source import (
+    PriceCommunicationError,
 )
+from custom_components.german_electricity_prices.price_stats import next_change
 
 from .conftest import (
     START,
@@ -46,63 +40,14 @@ if TYPE_CHECKING:
     from .conftest import FakeUpstream
 
 
-def test_sensor_switches_at_exact_interval_boundary() -> None:
-    """The current sensor advances at the end/start boundary without a fetch."""
-    start = datetime(2026, 12, 6, 23, tzinfo=UTC)
-    first_end = datetime(2026, 12, 7, 0, tzinfo=UTC)
-    first = PriceInterval(start, first_end, Decimal("0.10"))
-    next_start = first_end
-    next_interval = PriceInterval(
-        next_start, next_start.replace(hour=1), Decimal("0.20")
-    )
-    schedule = PriceSchedule(
-        DE_LU,
-        start.astimezone(DE_LU.timezone).date(),
-        start,
-        start.replace(hour=23),
-        "EUR",
-        ScheduleStatus.COMPLETE,
-        (first, next_interval),
-    )
-    entry = SimpleNamespace(entry_id="entry", unique_id=DE_LU.eic, domain=DOMAIN)
-    coordinator = SimpleNamespace(config_entry=entry, data=(schedule,))
-
-    sensor = ElectricityPricesSensor(coordinator, PRICE_DESCRIPTION)
-
-    with freeze_time("2026-12-07T00:00:00Z"):
-        assert sensor.native_value == 0.20
-
-    with freeze_time("2026-12-07T01:00:00Z"):
-        assert sensor.native_value is None
-
-
-@pytest.mark.parametrize(
-    ("options", "auction"),
-    [({}, "sdac"), ({CONF_AUCTION: "exaa"}, "exaa")],
-)
-async def test_price_sensor_names_its_auction(
-    hass: HomeAssistant,
-    entry: MockConfigEntry,
-    upstream: FakeUpstream,  # noqa: ARG001
-    options: dict[str, Any],
-    auction: str,
-) -> None:
-    """Users can see which day-ahead auction the price comes from."""
-    hass.config_entries.async_update_entry(entry, options=options)
-    await setup_entry(hass, entry)
-
-    current = hass.states.get(CURRENT)
-    assert current.attributes["auction"] == auction
-
-
-CURRENT = "sensor.european_electricity_prices_current_price"
-NEXT = "sensor.european_electricity_prices_next_price"
-MINIMUM = "sensor.european_electricity_prices_minimum_price_today"
-MAXIMUM = "sensor.european_electricity_prices_maximum_price_today"
-AVERAGE = "sensor.european_electricity_prices_average_price_today"
-GERMAN_CURRENT = "sensor.european_electricity_prices_aktueller_preis"
-REFRESH_STATUS = "sensor.european_electricity_prices_refresh_status"
-LAST_REFRESH = "sensor.european_electricity_prices_last_successful_refresh"
+CURRENT = "sensor.german_electricity_prices_current_price"
+NEXT = "sensor.german_electricity_prices_next_price"
+MINIMUM = "sensor.german_electricity_prices_minimum_price_today"
+MAXIMUM = "sensor.german_electricity_prices_maximum_price_today"
+AVERAGE = "sensor.german_electricity_prices_average_price_today"
+GERMAN_CURRENT = "sensor.german_electricity_prices_aktueller_preis"
+REFRESH_STATUS = "sensor.german_electricity_prices_entso_e_refresh_status"
+LAST_REFRESH = "sensor.german_electricity_prices_entso_e_last_successful_refresh"
 SCALARS = (NEXT, MINIMUM, MAXIMUM, AVERAGE)
 
 
@@ -247,7 +192,7 @@ async def test_scalars_roll_over_at_berlin_midnight_offline(
     assert value(hass, MINIMUM) == 0.10
     assert value(hass, MAXIMUM) == 0.15
 
-    upstream.fail_all(EntsoeCommunicationError("offline"))
+    upstream.fail_all(PriceCommunicationError("offline"))
     await advance(hass, clock, timedelta(minutes=30))
 
     assert value(hass, CURRENT) == 0.30
@@ -293,7 +238,7 @@ def test_without_coverage_entities_still_wake_at_berlin_midnight(
     assert next_change((), now) == midnight
 
 
-HORIZON = "sensor.european_electricity_prices_price_horizon"
+HORIZON = "sensor.german_electricity_prices_price_horizon"
 
 
 def prices_of(hass: HomeAssistant) -> list[dict[str, Any]]:
@@ -321,6 +266,7 @@ async def test_price_horizon_lists_both_days_and_ends_with_the_schedule(
         "price": 0.1,
         "day_ahead_price": 0.1,
         "surcharges": {},
+        "data_source": "entsoe",
     }
     assert prices[-1]["end"] == "2026-12-08T23:00:00+00:00"
     assert [p["start"] for p in prices] == sorted(p["start"] for p in prices)
@@ -382,7 +328,7 @@ async def test_price_horizon_rolls_over_at_berlin_midnight_offline(
     await setup_entry(hass, entry)
     assert len(prices_of(hass)) == 48
 
-    upstream.fail_all(EntsoeCommunicationError("offline"))
+    upstream.fail_all(PriceCommunicationError("offline"))
     upstream.calls.clear()
     await advance(hass, clock, timedelta(minutes=30))
 
@@ -452,7 +398,7 @@ async def test_german_system_names_new_entities_in_german(
     )
     assert entity_id == GERMAN_CURRENT
     state = hass.states.get(entity_id)
-    assert state.name == "European Electricity Prices Aktueller Preis"
+    assert state.name == "German Electricity Prices Aktueller Preis"
     assert registry.async_get(entity_id).device_id is not None
 
 
@@ -473,7 +419,7 @@ async def test_registered_entity_keeps_its_entity_id_in_a_german_system(
     assert registry.async_get(CURRENT).unique_id.endswith("-current_price")
     assert registry.async_get(GERMAN_CURRENT) is None
     assert hass.states.get(CURRENT).name == (
-        "European Electricity Prices Aktueller Preis"
+        "German Electricity Prices Aktueller Preis"
     )
 
 
@@ -599,7 +545,7 @@ async def test_changed_surcharges_recalculate_every_cached_interval_offline(
     )
     await setup_entry(hass, entry)
     assert value(hass, MINIMUM) == 0.05
-    cache_key = f"european_electricity_prices.{entry.entry_id}"
+    cache_key = f"german_electricity_prices.{entry.entry_id}.entsoe"
     cached = copy.deepcopy(hass_storage[cache_key]["data"]["schedules"])
     upstream.calls.clear()
 
@@ -643,6 +589,7 @@ async def test_prices_attribute_holds_the_breakdown_of_every_interval(
         "start": "2026-12-06T23:00:00+00:00",
         "end": "2026-12-07T00:00:00+00:00",
         **WORKED_BREAKDOWN,
+        "data_source": "entsoe",
     }
     assert list(first["surcharges"]) == ["Network", "Stromsteuer", "VAT"]
     for record in prices_of(hass):
@@ -661,7 +608,7 @@ async def test_current_price_attributes_show_the_breakdown_of_its_interval(
     await setup_entry(hass, entry)
 
     attributes = hass.states.get(CURRENT).attributes
-    assert attributes["auction"] == "sdac"
+    assert "auction" not in attributes
     assert attributes["day_ahead_price"] == -0.05
     assert attributes["surcharges"] == {"VAT": -0.0095}
     assert value(hass, CURRENT) == -0.0595

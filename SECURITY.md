@@ -2,7 +2,7 @@
 
 ## Supported versions
 
-Only the latest release of European Electricity Prices receives security fixes.
+Only the latest release of German Electricity Prices receives security fixes.
 
 ## Reporting a vulnerability
 
@@ -10,7 +10,7 @@ Please report vulnerabilities **privately**, not in a public issue, discussion
 or pull request.
 
 Use GitHub's private vulnerability reporting: open the repository's
-[Security tab](https://github.com/ThomasPiskol/ha-european-electricity-prices/security)
+[Security tab](https://github.com/ThomasPiskol/ha-german-electricity-prices/security)
 and choose **Report a vulnerability**.
 
 Include:

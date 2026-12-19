@@ -1,6 +1,6 @@
 # Select the day-ahead auction explicitly
 
-Status: accepted on 2026-12-12.
+Status: superseded by [ADR-0010](0010-sdac-only.md); accepted on 2026-12-12.
 
 ENTSO-E publishes DE-LU day-ahead prices for two auctions: SDAC as sequence 1
 and EXAA as sequence 2. An unfiltered request returns both, with different

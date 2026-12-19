@@ -4,11 +4,14 @@
 Operator-run helper that writes synthetic prices into a disposable instance.
 
 Stop Home Assistant first, run this, then start it with the offline flag set so
-the seeded cache is used instead of ENTSO-E (see the demo). The synthetic data
-never leaves the disposable instance; it is not market data.
+the seeded caches are used instead of the data sources (see the demo). The
+synthetic data never leaves the disposable instance; it is not market data.
+Every selected data source's cache is written.
 
-Scenarios: negative (two complete days with negative midday prices) and gap
-(today has a hole in the morning, tomorrow is complete).
+Scenarios: negative (two complete days with negative midday prices), gap
+(today has a hole in the morning, tomorrow is complete) and distinct (two
+complete days whose level differs per data source: ENTSO-E 0.10, SMARD 0.20,
+Energy-Charts 0.30 EUR/kWh around the daily curve).
 """
 
 from __future__ import annotations
@@ -24,8 +27,9 @@ from zoneinfo import ZoneInfo
 BERLIN = ZoneInfo("Europe/Berlin")
 EIC = "10Y1001A1001A82H"
 QUARTER = timedelta(minutes=15)
+LEVELS = {"entsoe": 0.10, "smard": 0.20, "energy_charts": 0.30}
 CONFIG = (
-    Path(os.environ.get("EEP_DEMO_DIR", "/tmp/european-electricity-prices-demo"))  # noqa: S108
+    Path(os.environ.get("GEP_DEMO_DIR", "/tmp/german-electricity-prices-demo"))  # noqa: S108
     / "config"
 )
 
@@ -37,13 +41,21 @@ def _bounds(day: date) -> tuple[datetime, datetime]:
     )
 
 
-def _price(slot: int, *, negative: bool) -> str:
+def _price(slot: int, *, negative: bool, level: float | None = None) -> str:
     """Return a smooth daily curve in EUR/kWh, dipping below zero at midday."""
     middle, swing = (0.05, 0.12) if negative else (0.12, 0.04)
+    if level is not None:
+        middle, swing = level, 0.02
     return f"{middle - swing * cos(2 * pi * (slot / 4 - 13) / 24):.5f}"
 
 
-def _schedule(day: date, *, negative: bool = False, hole: range = range(0)) -> dict:
+def _schedule(
+    day: date,
+    *,
+    negative: bool = False,
+    hole: range = range(0),
+    level: float | None = None,
+) -> dict:
     start, end = _bounds(day)
     intervals = []
     slots = int((end - start) / QUARTER)
@@ -55,7 +67,7 @@ def _schedule(day: date, *, negative: bool = False, hole: range = range(0)) -> d
             [
                 begin.isoformat(),
                 (begin + QUARTER).isoformat(),
-                _price(slot, negative=negative),
+                _price(slot, negative=negative, level=level),
             ]
         )
     return {
@@ -68,39 +80,42 @@ def _schedule(day: date, *, negative: bool = False, hole: range = range(0)) -> d
     }
 
 
-def _scenario(name: str, today: date) -> list[dict]:
+def _scenario(name: str, today: date, source: str) -> list[dict]:
     tomorrow = today + timedelta(days=1)
     if name == "negative":
         return [_schedule(today, negative=True), _schedule(tomorrow, negative=True)]
     if name == "gap":
         # 08:00-11:00 Berlin time is missing today.
         return [_schedule(today, hole=range(32, 44)), _schedule(tomorrow)]
-    sys.exit("usage: demo-seed-cache {negative|gap}")
+    if name == "distinct":
+        level = LEVELS[source]
+        return [_schedule(today, level=level), _schedule(tomorrow, level=level)]
+    sys.exit("usage: demo-seed-cache {negative|gap|distinct}")
 
 
 def main() -> None:
-    """Replace the cached schedules of the demo instance's price entry."""
+    """Replace the cached schedules of every data source of the entry."""
     name = sys.argv[1] if len(sys.argv) > 1 else ""
     entries = json.loads((CONFIG / ".storage" / "core.config_entries").read_text())
-    entry_id = next(
-        e["entry_id"]
+    entry = next(
+        e
         for e in entries["data"]["entries"]
-        if e["domain"] == "european_electricity_prices"
+        if e["domain"] == "german_electricity_prices"
     )
     now = datetime.now(UTC)
-    key = f"european_electricity_prices.{entry_id}"
-    document = {
-        "version": 1,
-        "minor_version": 1,
-        "key": key,
-        "data": {
-            "auction": "sdac",
-            "last_successful_refresh": now.isoformat(),
-            "schedules": _scenario(name, now.astimezone(BERLIN).date()),
-        },
-    }
-    (CONFIG / ".storage" / key).write_text(json.dumps(document))
-    print(f"seeded {name}")
+    for source in entry["data"]["source_priority"]:
+        key = f"german_electricity_prices.{entry['entry_id']}.{source}"
+        document = {
+            "version": 1,
+            "minor_version": 1,
+            "key": key,
+            "data": {
+                "last_successful_refresh": now.isoformat(),
+                "schedules": _scenario(name, now.astimezone(BERLIN).date(), source),
+            },
+        }
+        (CONFIG / ".storage" / key).write_text(json.dumps(document))
+    print(f"seeded {name} for {entry['data']['source_priority']}")
 
 
 if __name__ == "__main__":

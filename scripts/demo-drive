@@ -17,9 +17,9 @@ import urllib.parse
 import urllib.request
 from pathlib import Path
 
-BASE = os.environ.get("EEP_DEMO_URL", "http://localhost:8123")
+BASE = os.environ.get("GEP_DEMO_URL", "http://localhost:8123")
 STATE = (
-    Path(os.environ.get("EEP_DEMO_DIR", "/tmp/european-electricity-prices-demo"))  # noqa: S108
+    Path(os.environ.get("GEP_DEMO_DIR", "/tmp/german-electricity-prices-demo"))  # noqa: S108
     / "auth.json"
 )
 CLIENT_ID = f"{BASE}/"
@@ -85,58 +85,168 @@ def onboard() -> None:
     print("onboarded")
 
 
-def _flow(token: str, auction: str | None) -> dict:
-    flow = _call(
+ALL_SOURCES = "entsoe,smard,energy_charts"
+FLOW = "/api/config/config_entries/flow"
+OPTIONS_FLOW = "/api/config/config_entries/options/flow"
+
+
+def _sources(text: str) -> list[str]:
+    return [s for s in text.split(",") if s]
+
+
+def _describe(result: dict) -> str:
+    """Summarize a flow result without echoing anything the operator typed."""
+    parts = [f"type={result['type']}"]
+    for key in ("step_id", "errors", "reason", "title"):
+        if result.get(key) is not None:
+            parts.append(f"{key}={result[key]}")
+    if result.get("menu_options"):
+        parts.append(f"menu={result['menu_options']}")
+    return " ".join(parts)
+
+
+def _flow(sources: list[str], token: str) -> dict:
+    flow = _call("POST", FLOW, {"handler": "german_electricity_prices"})
+    if flow["type"] != "form":  # type: ignore[index]
+        return flow  # type: ignore[return-value]
+    result = _call(
         "POST",
-        "/api/config/config_entries/flow",
-        {"handler": "european_electricity_prices"},
+        f"{FLOW}/{flow['flow_id']}",  # type: ignore[index]
+        {"data_sources": sources},
     )
-    answer = {"security_token": token}
-    if auction:
-        answer["auction"] = auction
+    if result["type"] == "form" and result["step_id"] == "token":  # type: ignore[index]
+        result = _call(
+            "POST",
+            f"{FLOW}/{flow['flow_id']}",  # type: ignore[index]
+            {"security_token": token},
+        )
+    if result["type"] == "form":  # type: ignore[index]
+        _call("DELETE", f"{FLOW}/{flow['flow_id']}")  # type: ignore[index]
+    return result  # type: ignore[return-value]
+
+
+def setup(sources: str = ALL_SOURCES) -> None:
+    """Add the integration; the real token is used only if ENTSO-E is selected."""
+    token = os.environ.get("ENTSOE_SECURITY_TOKEN", "")
+    print(_describe(_flow(_sources(sources), token)))
+
+
+def bad_token(sources: str = "entsoe") -> None:
+    """Show that a rejected token is reported and no entry is created."""
+    print(_describe(_flow(_sources(sources), "invalid-demo-token")))
+
+
+def setup_form() -> None:
+    """Print the fields of the first setup form, then drop the flow."""
+    flow = _call("POST", FLOW, {"handler": "german_electricity_prices"})
+    print(_describe(flow))  # type: ignore[arg-type]
+    for field in flow["data_schema"]:  # type: ignore[index]
+        select = field.get("selector", {}).get("select", {})
+        print(
+            f"field={field['name']} default={field.get('default')} "
+            f"options={select.get('options')} multiple={select.get('multiple')}"
+        )
+    _call("DELETE", f"{FLOW}/{flow['flow_id']}")  # type: ignore[index]
+
+
+def _options_flow(step: str) -> dict:
+    flow = _call("POST", OPTIONS_FLOW, {"handler": _entry_id()})
+    if step == "init":
+        return flow  # type: ignore[return-value]
     return _call(  # type: ignore[return-value]
         "POST",
-        f"/api/config/config_entries/flow/{flow['flow_id']}",
-        answer,  # type: ignore[index]
+        f"{OPTIONS_FLOW}/{flow['flow_id']}",  # type: ignore[index]
+        {"next_step_id": step},
     )
 
 
-def setup(auction: str | None) -> None:
-    """Add the integration with the operator's real token."""
-    token = os.environ["ENTSOE_SECURITY_TOKEN"]
-    result = _flow(token, auction)
-    print(
-        f"type={result['type']} errors={result.get('errors')} "
-        f"title={result.get('title')}"
+def options_menu() -> None:
+    """Print the options menu, then drop the flow."""
+    flow = _options_flow("init")
+    print(_describe(flow))
+    _call("DELETE", f"{OPTIONS_FLOW}/{flow['flow_id']}")
+
+
+def options_sources(sources: str, token_mode: str = "real") -> None:
+    """
+    Change the selected data sources through the options flow.
+
+    Answers the confirmation of a removal, and the token step of an added
+    ENTSO-E with the real token (or an invalid one with `bad`).
+    """
+    flow = _options_flow("data_sources")
+    url = f"{OPTIONS_FLOW}/{flow['flow_id']}"
+    result = _call("POST", url, {"data_sources": _sources(sources)})
+    if result["type"] == "form" and result["step_id"] == "confirm_remove_sources":  # type: ignore[index]
+        print(f"confirm placeholders={result['description_placeholders']}")  # type: ignore[index]
+        result = _call("POST", url, {})
+    if result["type"] == "form" and result["step_id"] == "token":  # type: ignore[index]
+        value = (
+            "invalid-demo-token"
+            if token_mode == "bad"
+            else os.environ.get("ENTSOE_SECURITY_TOKEN", "")
+        )
+        result = _call("POST", url, {"security_token": value})
+    print(_describe(result))  # type: ignore[arg-type]
+    if result["type"] == "form":  # type: ignore[index]
+        _call("DELETE", url)
+
+
+def options_priority(source: str, position: str) -> None:
+    """Move one data source to a new position in the source priority."""
+    flow = _options_flow("source_priority")
+    options = flow["data_schema"][0]["selector"]["select"]["options"]
+    labels = [o["label"] for o in options]
+    print(f"dropdown={labels}")
+    result = _call(
+        "POST",
+        f"{OPTIONS_FLOW}/{flow['flow_id']}",
+        {"source": source, "position": int(position)},
     )
+    print(_describe(result))  # type: ignore[arg-type]
 
 
-def bad_token() -> None:
-    """Show that a rejected token is reported and no entry is created."""
-    result = _flow("invalid-demo-token", None)
-    print(f"type={result['type']} errors={result.get('errors')}")
+def add_surcharge(kind: str, name: str, value: str) -> None:
+    """Add a surcharge: kind is fixed, percent_of_day_ahead or percent_of_subtotal."""
+    flow = _options_flow("add_surcharge")
+    form = _call("POST", f"{OPTIONS_FLOW}/{flow['flow_id']}", {"kind": kind})
+    result = _call(
+        "POST",
+        f"{OPTIONS_FLOW}/{form['flow_id']}",  # type: ignore[index]
+        {"name": name, "value": float(value)},
+    )
+    print(_describe(result))  # type: ignore[arg-type]
+
+
+def files() -> None:
+    """Show the stored sources, whether a token is stored, and the cache files."""
+    config = STATE.parent / "config" / ".storage"
+    entries = json.loads((config / "core.config_entries").read_text())["data"]
+    for entry in entries["entries"]:
+        if entry["domain"] == "german_electricity_prices":
+            print(
+                f"source_priority={entry['data'].get('source_priority')} "
+                f"token_stored={'security_token' in entry['data']} "
+                f"options_keys={sorted(entry['options'])}"
+            )
+    prefix = "german_electricity_prices."
+    for path in sorted(config.glob(prefix + "*")):
+        print(f"cache={path.name.removeprefix(prefix).split('.', 1)[-1]}")
 
 
 def _entry_id() -> str:
     entries = [
         e
         for e in _call("GET", "/api/config/config_entries/entry")  # type: ignore[union-attr]
-        if e["domain"] == "european_electricity_prices"
+        if e["domain"] == "german_electricity_prices"
     ]
     if not entries:
-        print("no european_electricity_prices entry")
+        print("no german_electricity_prices entry")
         sys.exit(1)
     return entries[0]["entry_id"]
 
 
-def states() -> None:
-    """Print the state of every European Electricity Prices entity."""
-    entry_id = _entry_id()
-    template = (
-        "{% for e in integration_entities('european_electricity_prices') %}"
-        "{{ e }}|{{ states(e) }}|{{ state_attr(e, 'error_category') }}|"
-        "{{ state_attr(e, 'auction') }}\n{% endfor %}"
-    )
+def _template(template: str) -> str:
     req = urllib.request.Request(
         BASE + "/api/template",
         data=json.dumps({"template": template}).encode(),
@@ -146,17 +256,42 @@ def states() -> None:
         },
     )
     with urllib.request.urlopen(req, timeout=60) as response:
-        print(f"entry_id_present={bool(entry_id)}")
-        print(response.read().decode().strip())
+        return response.read().decode().strip()
 
 
-def prices(day: str) -> None:
-    """Call european_electricity_prices.get_prices and print a response summary."""
+def states() -> None:
+    """Print state, error category and data source of every entity."""
+    entry_id = _entry_id()
+    print(f"entry_id_present={bool(entry_id)}")
+    print(
+        _template(
+            "{% for e in integration_entities('german_electricity_prices') %}"
+            "{{ e }}|{{ states(e) }}|{{ state_attr(e, 'error_category') }}"
+            "|{{ state_attr(e, 'data_source') }}\n{% endfor %}"
+        )
+    )
+
+
+def attributions() -> None:
+    """Print the attribution of every entity."""
+    print(
+        _template(
+            "{% for e in integration_entities('german_electricity_prices') %}"
+            "{{ e }}|{{ state_attr(e, 'attribution') }}\n{% endfor %}"
+        )
+    )
+
+
+def prices(day: str, source: str | None = None) -> None:
+    """Call german_electricity_prices.get_prices and print a response summary."""
+    body = {"config_entry_id": _entry_id(), "day": day}
+    if source:
+        body["data_source"] = source
     try:
         result = _call(
             "POST",
-            "/api/services/european_electricity_prices/get_prices?return_response",
-            {"config_entry_id": _entry_id(), "day": day},
+            "/api/services/german_electricity_prices/get_prices?return_response",
+            body,
         )
     except SystemExit:
         return
@@ -164,13 +299,37 @@ def prices(day: str) -> None:
     intervals = data["intervals"]
     print(
         f"day={day} delivery_date={data['delivery_date']} status={data['status']} "
-        f"refresh_status={data['refresh_status']} "
-        f"error_category={data['error_category']} "
-        f"last_successful_refresh={data['last_successful_refresh']} "
         f"zone={data['zone']} unit={data['unit']} intervals={len(intervals)}"
     )
+    for health in data["data_sources"]:
+        print(
+            f"source={health['data_source']} "
+            f"refresh_status={health['refresh_status']} "
+            f"error_category={health['error_category']} "
+            f"last_successful_refresh={health['last_successful_refresh']}"
+        )
+    counts: dict[str, int] = {}
+    for interval in intervals:
+        name = interval.get("data_source", "(none: own schedule)")
+        counts[name] = counts.get(name, 0) + 1
+    print(f"intervals_by_data_source={counts}")
     if intervals:
         print(f"first={intervals[0]['start']} last_end={intervals[-1]['end']}")
+
+
+def chart_card() -> None:
+    """Call get_chart_card and print the entities and series of the card."""
+    result = _call(
+        "POST",
+        "/api/services/german_electricity_prices/get_chart_card?return_response",
+        {"config_entry_id": _entry_id()},
+    )
+    card = result["service_response"]["card"]  # type: ignore[index]
+    print(f"lines={len(card.splitlines())}")
+    for line in card.splitlines():
+        stripped = line.strip().lstrip("- ")
+        if stripped.startswith(("type: custom:", "entity:", "name:")):
+            print(line)
 
 
 def reload() -> None:
@@ -187,10 +346,18 @@ def remove() -> None:
 
 COMMANDS = {
     "onboard": lambda _: onboard(),
-    "setup": lambda a: setup(a[0] if a else None),
-    "bad-token": lambda _: bad_token(),
+    "setup-form": lambda _: setup_form(),
+    "setup": lambda a: setup(*a),
+    "bad-token": lambda a: bad_token(*a),
+    "options-menu": lambda _: options_menu(),
+    "options-sources": lambda a: options_sources(*a),
+    "options-priority": lambda a: options_priority(*a),
+    "add-surcharge": lambda a: add_surcharge(*a),
+    "files": lambda _: files(),
     "states": lambda _: states(),
-    "prices": lambda a: prices(a[0]),
+    "attributions": lambda _: attributions(),
+    "prices": lambda a: prices(*a),
+    "chart-card": lambda _: chart_card(),
     "reload": lambda _: reload(),
     "remove": lambda _: remove(),
 }
