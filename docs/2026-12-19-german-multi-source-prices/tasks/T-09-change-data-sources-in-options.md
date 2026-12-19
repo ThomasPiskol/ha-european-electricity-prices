@@ -1,6 +1,6 @@
 # T-09: Change data sources in options
 
-Status: claimed
+Status: resolved
 
 - **ID:** T-09
 - **Stories:** US-04

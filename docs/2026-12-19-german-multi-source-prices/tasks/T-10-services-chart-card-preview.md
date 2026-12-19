@@ -1,6 +1,6 @@
 # T-10: Services, chart card and preview
 
-Status: open
+Status: claimed
 
 - **ID:** T-10
 - **Stories:** US-09
