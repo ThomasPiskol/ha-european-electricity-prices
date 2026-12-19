@@ -26,9 +26,10 @@ SMARD, Energy-Charts and ENTSO-E APIs. Nothing here touches your development
 - `ENTSOE_SECURITY_TOKEN` (see the [README](../../README.md#get-an-entso-e-token)).
   Never print or paste it. Every check below that has to prove token safety
   uses `grep -qF` and prints only `clean`.
-- A browser at `http://localhost:8123` is **not** needed: the REST helper
-  `scripts/demo-drive` makes the calls the dialogs make. The visual rendering of
-  the dialogs is listed under [Awaiting operator verification](#awaiting-operator-verification).
+- A browser at `http://localhost:8123` is **not** needed to run the steps: the
+  REST helper `scripts/demo-drive` makes the calls the dialogs make. To
+  reproduce the [screenshots](#screenshots) you need one, and the capture
+  method in [docs/agents/demo-screenshots.md](../agents/demo-screenshots.md).
 
 What the live data looks like decides some expected values. The recorded run
 was on Saturday 2026-12-19 afternoon, when ENTSO-E and SMARD had **not**
@@ -469,14 +470,45 @@ orders of magnitude and the exact structure.
 
 Cleanup was run at the end: Home Assistant stopped and `/tmp/gep-demo` removed.
 
+### Screenshots
+
+Taken on 2026-12-19, 16:00 to 16:07 UTC, in a second, UI-driven run on a fresh
+instance with the integrated browser, at the same code as above (the commits in
+between change documentation, the screenshot proxy and the agent rules only).
+The method is in [docs/agents/demo-screenshots.md](../agents/demo-screenshots.md).
+They are stored in [screenshots/](screenshots/). Only SMARD and Energy-Charts
+were set up; the ENTSO-E token step is shown with a deliberately invalid
+placeholder token, and the real token was never typed into the browser. The
+values differ from the table above because the prices move every 15 minutes.
+
+| Step | Screenshot | Shows |
+|---|---|---|
+| 2 | [01](screenshots/01-setup-data-sources.png) | Setup form: **Data sources** multi-select, all three preselected, no auction field |
+| 2 | [02](screenshots/02-setup-no-source-error.png) | Nothing selected: "Select at least one data source." |
+| 2 | [03](screenshots/03-setup-created-without-token.png) | SMARD and Energy-Charts only: the entry is created with no token step (the "Name and assign" dialog follows) |
+| 3 | [04](screenshots/04-integration-page.png) | Integration page: one device, 15 entities |
+| 3 | [05](screenshots/05-device-entities.png) | Device with combined entities (Current price 0.17139 EUR/kWh, Tomorrow data available On) and per-source entities; "SMARD current price" Unavailable while the combined price follows Energy-Charts |
+| 3 | [11](screenshots/11-current-price-attributes.png) | Combined current price attributes: `data_source: energy_charts` and the combined attribution of both sources |
+| 4 | [06](screenshots/06-options-menu.png) | Options menu: **Data sources**, **Source priority**, **Add surcharge**, no auction |
+| 4 | [07](screenshots/07-options-data-sources.png) | **Data sources** form with SMARD and Energy-Charts selected |
+| 4 | [08](screenshots/08-options-add-entsoe-token-step.png) | Selecting ENTSO-E asks for the token |
+| 4 | [09](screenshots/09-options-invalid-token-error.png) | An invalid token (masked): "The ENTSO-E security token was rejected." |
+| 5 | [10](screenshots/10-options-source-priority.png) | **Source priority**: data source and position, "1 is the preferred source." |
+| 7 | [12](screenshots/12-one-source-down-device.png) | Energy-Charts blocked and reloaded: its refresh status Error in the activity, SMARD refresh status OK, combined prices unchanged |
+| 7 | [13](screenshots/13-one-source-down-history.png) | History: Energy-Charts refresh status turns from OK to error while SMARD stays OK and the combined price stays at 0.17139 |
+| 9 | [14](screenshots/14-options-confirm-remove-source.png) | Removal confirmation for SMARD: entities and stored prices are deleted |
+| 9 | [15](screenshots/15-after-removing-smard.png) | After confirming: 11 entities, no SMARD entities, the combined entities intact |
+
+Not captured as screenshots: the services (Step 6) and the live check (Step 10)
+have no screen of their own; their output is in the table above. The chart card
+needs apexcharts-card (see below).
+
 ## Awaiting operator verification
 
-- **Dialog rendering in a browser.** This demo drives the same REST calls the
-  dialogs make and does not show the screens: the multi-select list at setup
-  and in **Data sources**, the *Source priority* dropdown and position box, the
-  removal confirmation, the token form text, and the **English and German**
-  texts (parity and placeholders are checked by `tests/test_translations.py`;
-  a native-speaker review of the German texts is still open).
+- **German dialog texts.** The dialogs are now shown in
+  [screenshots](#screenshots) in English only. The German texts are checked for
+  parity and placeholders by `tests/test_translations.py`; a native-speaker
+  review of them in the UI is still open.
 - **The generated chart card in a browser** with apexcharts-card v3.0.0 or later
   (Step 6 checks only the card's text and entities).
 - **Reauthentication in the UI** for an ENTSO-E token that is rejected later;

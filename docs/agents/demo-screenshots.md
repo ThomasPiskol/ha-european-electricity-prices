@@ -67,10 +67,40 @@ approach that works and was checked on 2026-12-19.
 5. Clean up: stop the proxy and Home Assistant with `kill <pid>`, and delete
    `/tmp/gep-shots` and the demo directory.
 
+## Driving the Home Assistant UI
+
+Found while taking the screenshots of this epic's demo:
+
+- Dialogs are web components; `getByRole('dialog')` does not match. Use
+  role/name locators on controls (`getByRole('checkbox', { name: 'SMARD' })`,
+  `getByRole('textbox', { name: 'ENTSO-E security token*' })`) and
+  `getByRole('button', { name: 'Submit' })`, which pierce shadow DOM.
+- A normal click is often intercepted by an overlay (`step-flow-menu`,
+  `wa-icon`). Click through the DOM instead: `locator.evaluate(el => el.click())`.
+  Use it for menu entries (`page.locator('step-flow-menu ha-list-item')
+  .filter({ hasText: 'Data sources' })`), checkboxes and Submit.
+  Check afterwards that the state changed (`isChecked()`): a click that did not
+  register submits the previous state silently.
+- `page.getByRole('textbox').first()` can be the page's search box, not the
+  form field; name the field.
+- Open a flow directly: `page.goto('/config/integrations/dashboard/add?domain=<domain>')`
+  (do this with `page.goto`, not `navigatePage`, which rewrites the query).
+  The options dialog is the **Configure** button on
+  `/config/integrations/integration/<domain>`.
+- `runPlaywrightCode` appends the whole page snapshot to its result, which can
+  be tens of kilobytes. Do several steps and screenshots in one call, and
+  return only short strings.
+- The harness screenshot is taken at its own size; `page.setViewportSize` can
+  leave an empty band, so check each PNG with the `view` tool before keeping it.
+- Typing a real token into the browser would show it in the call; use an
+  invalid placeholder in screenshots (the field is masked) and describe the
+  real-token run from the command line.
+
 ## Checked
 
 On 2026-12-19, with the proxy on 8123 and Home Assistant on 8125,
 `runPlaywrightCode` took a screenshot of the Home Assistant login page and
 posted it: the proxy answered `saved 00-test 32851` and the file is a valid
 PNG. Posting before Home Assistant had moved to 8125 failed with
-`404: Not Found`, because Home Assistant itself still held port 8123.
+`404: Not Found`, because Home Assistant itself still held port 8123. Fifteen
+screenshots of the German multi-source prices demo were taken this way.
