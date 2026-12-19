@@ -31,6 +31,7 @@ from .conftest import (
     advance,
     day_schedule,
     setup_entry,
+    wait_until_loaded,
 )
 
 if TYPE_CHECKING:
@@ -378,6 +379,7 @@ async def test_setup_without_coverage_retries_and_honors_rate_limit(
 
     upstream.responses[TODAY] = day_schedule(TODAY)
     await advance(hass, clock, timedelta(minutes=6))
+    await wait_until_loaded(hass, entry)
     assert entry.state is ConfigEntryState.LOADED
     assert price(hass) == 0.10
 

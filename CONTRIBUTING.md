@@ -91,7 +91,8 @@ python -m pytest -q tests/test_price_client.py
 
 Use one invocation with multiple test files when a change spans boundaries.
 Do not treat pytest's "no tests collected" exit as a passing test suite. The
-client-test CI job runs this selector with the same pinned development tooling.
+test CI job runs the full suite (`python -m pytest -q`) with the same pinned
+development tooling; run it locally before opening a pull request.
 Documentation/configuration-only tickets use their stated non-test checks.
 
 Client tests use synthetic ENTSO-E XML through localhost HTTP fixtures. They

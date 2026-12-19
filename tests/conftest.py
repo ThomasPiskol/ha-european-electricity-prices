@@ -2,12 +2,14 @@
 
 from __future__ import annotations
 
+import threading
 from datetime import UTC, date, datetime, time, timedelta
 from decimal import Decimal
 from typing import TYPE_CHECKING
 from unittest.mock import patch
 
 import pytest
+from homeassistant.config_entries import ConfigEntryState
 from pytest_homeassistant_custom_component.common import (
     MockConfigEntry,
     async_fire_time_changed,
@@ -32,7 +34,6 @@ if TYPE_CHECKING:
     from collections.abc import Generator
 
     from freezegun.api import FrozenDateTimeFactory
-    from homeassistant.config_entries import ConfigEntryState
     from homeassistant.core import HomeAssistant
 
 START = datetime(2026, 12, 7, 12, 30, tzinfo=UTC)
@@ -155,3 +156,14 @@ async def advance(
     clock.tick(delta)
     async_fire_time_changed(hass)
     await hass.async_block_till_done()
+
+
+async def wait_until_loaded(hass: HomeAssistant, entry: MockConfigEntry) -> None:
+    """Wait for a setup that is still doing executor work to finish."""
+    # async_block_till_done ignores executor work, so a setup first reaching its
+    # platforms late can still be running when it returns.
+    for _ in range(500):
+        await hass.async_block_till_done()
+        if entry.state is not ConfigEntryState.SETUP_IN_PROGRESS:
+            return
+        await hass.async_add_executor_job(threading.Event().wait, 0.01)
