@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import threading
+from contextlib import ExitStack
 from datetime import UTC, date, datetime, time, timedelta
 from decimal import Decimal
 from typing import TYPE_CHECKING
@@ -19,6 +20,9 @@ from custom_components.german_electricity_prices.const import (
     CONF_SECURITY_TOKEN,
     DOMAIN,
 )
+from custom_components.german_electricity_prices.energy_charts_client import (
+    EnergyChartsPriceClient,
+)
 from custom_components.german_electricity_prices.price_client import (
     EntsoePriceClient,
 )
@@ -30,9 +34,10 @@ from custom_components.german_electricity_prices.price_models import (
     ScheduleStatus,
 )
 from custom_components.german_electricity_prices.price_source import DataSource
+from custom_components.german_electricity_prices.smard_client import SmardPriceClient
 
 if TYPE_CHECKING:
-    from collections.abc import Generator
+    from collections.abc import Awaitable, Callable, Generator
 
     from freezegun.api import FrozenDateTimeFactory
     from homeassistant.core import HomeAssistant
@@ -119,17 +124,37 @@ def clock(freezer: FrozenDateTimeFactory) -> FrozenDateTimeFactory:
 
 
 @pytest.fixture
-def upstream(clock: FrozenDateTimeFactory) -> Generator[FakeUpstream]:  # noqa: ARG001
-    """Replace the ENTSO-E request boundary."""
-    fake = FakeUpstream()
+def sources(
+    clock: FrozenDateTimeFactory,  # noqa: ARG001
+) -> Generator[dict[DataSource, FakeUpstream]]:
+    """Replace the request boundary of every data source with a scripted one."""
+    fakes = {source: FakeUpstream(source) for source in DataSource}
+    clients = {
+        DataSource.ENTSOE: EntsoePriceClient,
+        DataSource.SMARD: SmardPriceClient,
+        DataSource.ENERGY_CHARTS: EnergyChartsPriceClient,
+    }
 
-    async def fetch_day(
-        _client: EntsoePriceClient, zone: BiddingZone, day: date
-    ) -> PriceSchedule:
-        return await fake.async_fetch_day(zone, day)
+    def scripted(source: DataSource) -> Callable[..., Awaitable[PriceSchedule]]:
+        async def fetch_day(
+            _client: object, zone: BiddingZone, day: date
+        ) -> PriceSchedule:
+            return await fakes[source].async_fetch_day(zone, day)
 
-    with patch.object(EntsoePriceClient, "async_fetch_day", fetch_day):
-        yield fake
+        return fetch_day
+
+    with ExitStack() as stack:
+        for source, client in clients.items():
+            stack.enter_context(
+                patch.object(client, "async_fetch_day", scripted(source))
+            )
+        yield fakes
+
+
+@pytest.fixture
+def upstream(sources: dict[DataSource, FakeUpstream]) -> FakeUpstream:
+    """Provide the scripted ENTSO-E source."""
+    return sources[DataSource.ENTSOE]
 
 
 @pytest.fixture

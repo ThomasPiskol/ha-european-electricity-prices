@@ -6,7 +6,8 @@ from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import TYPE_CHECKING
 
-from .const import CONF_SURCHARGES, DOMAIN
+from .const import CONF_SOURCE_PRIORITY, CONF_SURCHARGES, DOMAIN
+from .price_source import DataSource
 from .refresh import RetryState
 from .tariff import surcharges_from_options
 
@@ -17,7 +18,6 @@ if TYPE_CHECKING:
 
     from .coordinator import ElectricityPricesDataUpdateCoordinator
     from .price_models import PriceSchedule
-    from .price_source import DataSource
     from .tariff import Surcharge
 
 
@@ -41,6 +41,25 @@ class ElectricityPricesData:
 def entry_surcharges(entry: ConfigEntry) -> tuple[Surcharge, ...]:
     """Return the entry's validated surcharges in configured order, if any."""
     return surcharges_from_options(entry.options.get(CONF_SURCHARGES))
+
+
+def entry_source_priority(entry: ConfigEntry) -> tuple[DataSource, ...]:
+    """
+    Return the entry's data sources, most preferred first.
+
+    An entry without a stored source priority predates the choice of data
+    sources and uses ENTSO-E only. Unknown or repeated stored values are
+    ignored, so the result is empty only if the stored list holds no data source.
+    """
+    stored = entry.data.get(CONF_SOURCE_PRIORITY)
+    if stored is None:
+        return (DataSource.ENTSOE,)
+    known = {source.value: source for source in DataSource}
+    return tuple(
+        dict.fromkeys(known[value] for value in stored if value in known)
+        if isinstance(stored, list)
+        else ()
+    )
 
 
 def entry_retry_state(

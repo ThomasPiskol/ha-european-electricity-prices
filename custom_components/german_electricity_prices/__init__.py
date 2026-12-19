@@ -5,7 +5,11 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from homeassistant.const import Platform
-from homeassistant.exceptions import ConfigEntryError
+from homeassistant.exceptions import (
+    ConfigEntryAuthFailed,
+    ConfigEntryError,
+    ConfigEntryNotReady,
+)
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.loader import async_get_loaded_integration
@@ -16,15 +20,18 @@ from .data import (
     ElectricityPricesConfigEntry,
     ElectricityPricesData,
     entry_retry_state,
+    entry_source_priority,
     entry_surcharges,
     pop_prefetched,
     pop_verified,
     store_verified,
 )
+from .energy_charts_client import EnergyChartsPriceClient
 from .price_cache import PriceCache, async_remove_caches
 from .price_client import EntsoePriceClient
-from .price_source import SOURCE_PRIORITY
+from .price_source import DataSource
 from .services import async_setup_services
+from .smard_client import SmardPriceClient
 from .tariff import SurchargeError
 
 if TYPE_CHECKING:
@@ -74,27 +81,73 @@ async def async_setup_entry(
         await coordinator.async_restore()
         coordinator.resume(pop_verified(hass, data_source))
         await coordinator.async_adopt(pop_prefetched(hass, data_source))
-        # https://developers.home-assistant.io/docs/integration_fetching_data#coordinated-single-api-poll-for-data-for-all-entities
-        await coordinator.async_config_entry_first_refresh()
+    outcomes = [await _async_first_refresh(coordinator) for coordinator in coordinators]
+    await _async_settle_failed_first_refreshes(hass, entry, coordinators, outcomes)
 
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
 
     return True
 
 
+async def _async_first_refresh(
+    coordinator: ElectricityPricesDataUpdateCoordinator,
+) -> ConfigEntryNotReady | ConfigEntryAuthFailed | None:
+    """Run the first refresh of one data source and return how it failed, if so."""
+    try:
+        # https://developers.home-assistant.io/docs/integration_fetching_data#coordinated-single-api-poll-for-data-for-all-entities
+        await coordinator.async_config_entry_first_refresh()
+    except (ConfigEntryNotReady, ConfigEntryAuthFailed) as error:
+        return error
+    return None
+
+
+async def _async_settle_failed_first_refreshes(
+    hass: HomeAssistant,
+    entry: ElectricityPricesConfigEntry,
+    coordinators: tuple[ElectricityPricesDataUpdateCoordinator, ...],
+    outcomes: list[ConfigEntryNotReady | ConfigEntryAuthFailed | None],
+) -> None:
+    """
+    Fail setup only when no data source works, so sources stay independent.
+
+    A failed data source keeps retrying on its own; a rejected ENTSO-E token
+    starts reauth while the other data sources keep running.
+    """
+    failures = [error for error in outcomes if error is not None]
+    if not failures:
+        return
+    if len(failures) == len(coordinators):
+        auth = [error for error in failures if isinstance(error, ConfigEntryAuthFailed)]
+        raise (auth or failures)[0]
+    for coordinator, error in zip(coordinators, outcomes, strict=True):
+        if error is not None:
+            coordinator.retry_after_failed_setup()
+    if any(isinstance(error, ConfigEntryAuthFailed) for error in failures):
+        entry.async_start_reauth(hass)
+
+
 def _price_sources(
     hass: HomeAssistant, entry: ElectricityPricesConfigEntry
 ) -> tuple[PriceSource, ...]:
-    """Return the entry's data sources in source-priority order."""
-    sources: list[PriceSource] = [
-        EntsoePriceClient(
-            entry.data[CONF_SECURITY_TOKEN],
-            session=async_get_clientsession(hass),
-        )
-    ]
-    return tuple(
-        sorted(sources, key=lambda source: SOURCE_PRIORITY.index(source.data_source))
-    )
+    """Return a client per data source of the entry, most preferred first."""
+    priority = entry_source_priority(entry)
+    if not priority:
+        msg = "The stored data sources are invalid"
+        raise ConfigEntryError(msg)
+    session = async_get_clientsession(hass)
+    sources: list[PriceSource] = []
+    for data_source in priority:
+        if data_source is DataSource.ENTSOE:
+            token = entry.data.get(CONF_SECURITY_TOKEN)
+            if not token:
+                msg = "The ENTSO-E security token is missing"
+                raise ConfigEntryAuthFailed(msg)
+            sources.append(EntsoePriceClient(token, session))
+        elif data_source is DataSource.SMARD:
+            sources.append(SmardPriceClient(session))
+        else:
+            sources.append(EnergyChartsPriceClient(session))
+    return tuple(sources)
 
 
 def _surcharges_changed(entry: ElectricityPricesConfigEntry) -> bool:

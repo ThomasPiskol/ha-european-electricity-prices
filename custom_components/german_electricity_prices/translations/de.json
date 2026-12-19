@@ -2,6 +2,15 @@
     "config": {
         "step": {
             "user": {
+                "description": "Wähle, woher die Day-Ahead-Preise für Deutschland/Luxemburg kommen. SMARD und Energy-Charts brauchen keine Zugangsdaten. ENTSO-E braucht ein persönliches Sicherheitstoken, das im nächsten Schritt abgefragt wird. Die Quellen haben diese Rangfolge: ENTSO-E, dann SMARD, dann Energy-Charts.",
+                "data": {
+                    "data_sources": "Datenquellen"
+                },
+                "data_description": {
+                    "data_sources": "Wähle mindestens eine Datenquelle."
+                }
+            },
+            "token": {
                 "description": "Gib ein ENTSO-E-Sicherheitstoken für die Gebotszone Deutschland/Luxemburg ein. Du brauchst ein Konto auf der ENTSO-E Transparency Platform mit Zugang zur RESTful API: Schreibe eine E-Mail an transparency@entsoe.eu mit dem Betreff \"RESTful API access\" und erzeuge das Token anschließend unter „My Account Settings“ auf [transparency.entsoe.eu]({transparency_url}). **Beim Absenden wird live bei ENTSO-E geprüft, ob das Token gültig ist. Das dauert etwa 20 Sekunden; bitte warte, bis die Prüfung abgeschlossen ist.**",
                 "data": {
                     "security_token": "ENTSO-E-Sicherheitstoken"
@@ -15,6 +24,7 @@
             }
         },
         "error": {
+            "no_data_source": "Wähle mindestens eine Datenquelle.",
             "auth": "Das ENTSO-E-Sicherheitstoken wurde abgelehnt.",
             "connection": "ENTSO-E ist vorübergehend nicht erreichbar. Bitte versuche es später erneut.",
             "rate_limit": "ENTSO-E begrenzt vorübergehend die Anzahl der Anfragen.",
@@ -22,7 +32,8 @@
             "unknown": "ENTSO-E hat die Preisanfrage abgelehnt."
         },
         "abort": {
-            "already_configured": "Die Day-Ahead-Preise für DE-LU sind bereits eingerichtet."
+            "already_configured": "Die Day-Ahead-Preise für DE-LU sind bereits eingerichtet.",
+            "reauth_not_applicable": "Dieser Eintrag nutzt ENTSO-E nicht, daher gibt es kein Sicherheitstoken zu ersetzen."
         }
     },
     "options": {
@@ -125,6 +136,13 @@
         }
     },
     "selector": {
+        "data_source": {
+            "options": {
+                "entsoe": "ENTSO-E",
+                "smard": "SMARD",
+                "energy_charts": "Energy-Charts"
+            }
+        },
         "day": {
             "options": {
                 "today": "Heute",

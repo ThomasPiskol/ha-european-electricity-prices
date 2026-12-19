@@ -114,7 +114,8 @@ _Avoid_: Provider, API, feed
 
 **Source priority**:
 The operator's ordering of the selected data sources, from most to least
-preferred.
+preferred. At setup it is the selected sources in the order ENTSO-E, SMARD,
+Energy-Charts.
 _Avoid_: Fallback chain, source ranking
 
 **Security token**:

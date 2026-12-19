@@ -70,6 +70,7 @@ class ElectricityPricesDataUpdateCoordinator(
         self._awaiting_first_refresh = True
         self._pending_verification: set[date] = set()
         self._auth_failed = False
+        self._deferred_retry: datetime | None = None
         self._storage_failed = False
         self._failure: ErrorCategory | None = None
         self.refresh_status = RefreshStatus.PENDING
@@ -148,6 +149,18 @@ class ElectricityPricesDataUpdateCoordinator(
         self._pending_verification.difference_update(adopted)
         self.data = self._known_schedules()
         await self._async_record_success(now)
+
+    def retry_after_failed_setup(self) -> None:
+        """
+        Keep refreshing on schedule although the first refresh failed.
+
+        Setup normally abandons a coordinator whose first refresh fails, and
+        with it the retry. When the entry loads on other data sources, this
+        coordinator must still retry on its own.
+        """
+        if self._deferred_retry is not None:
+            self._schedule_refresh_at(self._deferred_retry)
+            self._deferred_retry = None
 
     async def async_shutdown(self) -> None:
         """Cancel the scheduled refresh and ignore new runs."""
@@ -280,6 +293,8 @@ class ElectricityPricesDataUpdateCoordinator(
             self._retry.rate_limited = False
         if schedule:
             self._schedule_refresh_at(when)
+        else:
+            self._deferred_retry = when
 
     async def _async_record_success(self, now: datetime) -> None:
         self.refresh_status = RefreshStatus.OK
