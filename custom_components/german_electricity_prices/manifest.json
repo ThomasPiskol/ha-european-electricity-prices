@@ -1,6 +1,7 @@
 {
   "domain": "german_electricity_prices",
   "name": "German Electricity Prices",
+  "categories": ["energy.energy_prices"],
   "codeowners": ["@ThomasPiskol"],
   "config_flow": true,
   "documentation": "https://github.com/ThomasPiskol/ha-german-electricity-prices",
