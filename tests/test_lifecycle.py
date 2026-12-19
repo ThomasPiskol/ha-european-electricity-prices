@@ -11,8 +11,10 @@ import pytest
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.const import STATE_UNAVAILABLE
 from homeassistant.helpers.storage import Store
+from homeassistant.loader import async_get_integration
 
-from custom_components.european_electricity_prices.const import CONF_AUCTION
+from custom_components.european_electricity_prices import PLATFORMS
+from custom_components.european_electricity_prices.const import CONF_AUCTION, DOMAIN
 from custom_components.european_electricity_prices.price_client import (
     EntsoeCommunicationError,
     EntsoeRateLimitError,
@@ -367,6 +369,10 @@ async def test_setup_without_coverage_retries_and_honors_rate_limit(
     clock: FrozenDateTimeFactory,
 ) -> None:
     """No cache and no prices: setup retries, but not before the rate limit ends."""
+    # The first setup never reaches the platforms; import them up front so the
+    # late setup is not left waiting on a real executor thread.
+    integration = await async_get_integration(hass, DOMAIN)
+    await integration.async_get_platforms(PLATFORMS)
     upstream.fail_all(EntsoeRateLimitError(1200))
 
     assert await setup_entry(hass, entry) is ConfigEntryState.SETUP_RETRY
