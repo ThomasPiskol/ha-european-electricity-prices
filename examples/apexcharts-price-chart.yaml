@@ -1,7 +1,7 @@
 type: custom:apexcharts-card
 header:
   show: true
-  title: European Electricity Prices
+  title: German Electricity Prices
   show_states: true
   colorize_states: true
 stacked: true
@@ -16,7 +16,7 @@ apex_config:
   legend:
     show: true
 series:
-  - entity: sensor.european_electricity_prices_current_price
+  - entity: sensor.german_electricity_prices_current_price
     name: Current price
     type: line
     float_precision: 2
@@ -25,7 +25,7 @@ series:
     show:
       in_chart: false
       legend_value: false
-  - entity: sensor.european_electricity_prices_price_horizon
+  - entity: sensor.german_electricity_prices_price_horizon
     name: Day-ahead price
     type: area
     curve: stepline
@@ -45,7 +45,7 @@ series:
       legend_value: false
     data_generator: |
       return (entity.attributes.prices || []).flatMap((p, i, a) => [[new Date(p.start).getTime(), p.day_ahead_price * 100], ...(a[i + 1]?.start === p.end ? [] : [[new Date(p.end).getTime(), null]])]);
-  - entity: sensor.european_electricity_prices_price_horizon
+  - entity: sensor.german_electricity_prices_price_horizon
     name: All surcharges
     type: area
     curve: stepline
@@ -62,7 +62,7 @@ series:
       legend_value: false
     data_generator: |
       return (entity.attributes.prices || []).flatMap((p, i, a) => [[new Date(p.start).getTime(), (p.price - p.day_ahead_price) * 100], ...(a[i + 1]?.start === p.end ? [] : [[new Date(p.end).getTime(), null]])]);
-  - entity: sensor.european_electricity_prices_price_horizon
+  - entity: sensor.german_electricity_prices_price_horizon
     name: Dynamic tariff
     type: line
     curve: stepline

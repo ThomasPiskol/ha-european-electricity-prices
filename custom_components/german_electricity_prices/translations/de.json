@@ -163,7 +163,7 @@
             "fields": {
                 "config_entry_id": {
                     "name": "Eintrag",
-                    "description": "Der Eintrag von European Electricity Prices, der gelesen werden soll."
+                    "description": "Der Eintrag von German Electricity Prices, der gelesen werden soll."
                 },
                 "day": {
                     "name": "Tag",
@@ -177,17 +177,17 @@
             "fields": {
                 "config_entry_id": {
                     "name": "Eintrag",
-                    "description": "Der Eintrag von European Electricity Prices, für den die Karte erzeugt wird."
+                    "description": "Der Eintrag von German Electricity Prices, für den die Karte erzeugt wird."
                 }
             }
         }
     },
     "exceptions": {
         "entry_not_found": {
-            "message": "Der ausgewählte Eintrag ist kein Eintrag von European Electricity Prices."
+            "message": "Der ausgewählte Eintrag ist kein Eintrag von German Electricity Prices."
         },
         "entry_not_loaded": {
-            "message": "Der ausgewählte Eintrag von European Electricity Prices ist nicht geladen."
+            "message": "Der ausgewählte Eintrag von German Electricity Prices ist nicht geladen."
         },
         "invalid_day": {
             "message": "Der Tag muss heute oder morgen sein."

@@ -1,4 +1,4 @@
-"""European Electricity Prices binary sensors."""
+"""German Electricity Prices binary sensors."""
 
 from __future__ import annotations
 

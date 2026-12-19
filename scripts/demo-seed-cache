@@ -25,7 +25,7 @@ BERLIN = ZoneInfo("Europe/Berlin")
 EIC = "10Y1001A1001A82H"
 QUARTER = timedelta(minutes=15)
 CONFIG = (
-    Path(os.environ.get("EEP_DEMO_DIR", "/tmp/european-electricity-prices-demo"))  # noqa: S108
+    Path(os.environ.get("GEP_DEMO_DIR", "/tmp/german-electricity-prices-demo"))  # noqa: S108
     / "config"
 )
 
@@ -85,10 +85,10 @@ def main() -> None:
     entry_id = next(
         e["entry_id"]
         for e in entries["data"]["entries"]
-        if e["domain"] == "european_electricity_prices"
+        if e["domain"] == "german_electricity_prices"
     )
     now = datetime.now(UTC)
-    key = f"european_electricity_prices.{entry_id}"
+    key = f"german_electricity_prices.{entry_id}"
     document = {
         "version": 1,
         "minor_version": 1,

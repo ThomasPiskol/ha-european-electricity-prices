@@ -1,4 +1,4 @@
-"""European Electricity Prices actions."""
+"""German Electricity Prices actions."""
 
 from __future__ import annotations
 

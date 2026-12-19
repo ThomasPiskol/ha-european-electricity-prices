@@ -17,9 +17,9 @@ import urllib.parse
 import urllib.request
 from pathlib import Path
 
-BASE = os.environ.get("EEP_DEMO_URL", "http://localhost:8123")
+BASE = os.environ.get("GEP_DEMO_URL", "http://localhost:8123")
 STATE = (
-    Path(os.environ.get("EEP_DEMO_DIR", "/tmp/european-electricity-prices-demo"))  # noqa: S108
+    Path(os.environ.get("GEP_DEMO_DIR", "/tmp/german-electricity-prices-demo"))  # noqa: S108
     / "auth.json"
 )
 CLIENT_ID = f"{BASE}/"
@@ -89,7 +89,7 @@ def _flow(token: str, auction: str | None) -> dict:
     flow = _call(
         "POST",
         "/api/config/config_entries/flow",
-        {"handler": "european_electricity_prices"},
+        {"handler": "german_electricity_prices"},
     )
     answer = {"security_token": token}
     if auction:
@@ -121,19 +121,19 @@ def _entry_id() -> str:
     entries = [
         e
         for e in _call("GET", "/api/config/config_entries/entry")  # type: ignore[union-attr]
-        if e["domain"] == "european_electricity_prices"
+        if e["domain"] == "german_electricity_prices"
     ]
     if not entries:
-        print("no european_electricity_prices entry")
+        print("no german_electricity_prices entry")
         sys.exit(1)
     return entries[0]["entry_id"]
 
 
 def states() -> None:
-    """Print the state of every European Electricity Prices entity."""
+    """Print the state of every German Electricity Prices entity."""
     entry_id = _entry_id()
     template = (
-        "{% for e in integration_entities('european_electricity_prices') %}"
+        "{% for e in integration_entities('german_electricity_prices') %}"
         "{{ e }}|{{ states(e) }}|{{ state_attr(e, 'error_category') }}|"
         "{{ state_attr(e, 'auction') }}\n{% endfor %}"
     )
@@ -151,11 +151,11 @@ def states() -> None:
 
 
 def prices(day: str) -> None:
-    """Call european_electricity_prices.get_prices and print a response summary."""
+    """Call german_electricity_prices.get_prices and print a response summary."""
     try:
         result = _call(
             "POST",
-            "/api/services/european_electricity_prices/get_prices?return_response",
+            "/api/services/german_electricity_prices/get_prices?return_response",
             {"config_entry_id": _entry_id(), "day": day},
         )
     except SystemExit:

@@ -1,6 +1,6 @@
 {
-  "domain": "european_electricity_prices",
-  "name": "European Electricity Prices",
+  "domain": "german_electricity_prices",
+  "name": "German Electricity Prices",
   "codeowners": ["@ThomasPiskol"],
   "config_flow": true,
   "documentation": "https://github.com/ThomasPiskol/ha-european-electricity-prices",

@@ -1,4 +1,4 @@
-"""Config flow for European Electricity Prices."""
+"""Config flow for German Electricity Prices."""
 
 from __future__ import annotations
 
@@ -108,7 +108,7 @@ async def async_validate(
 
 
 class ElectricityPricesFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
-    """Configure European Electricity Prices."""
+    """Configure German Electricity Prices."""
 
     VERSION = 1
 
@@ -164,7 +164,7 @@ class ElectricityPricesFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
                 await self.async_set_unique_id(DE_LU.eic)
                 self._abort_if_unique_id_configured()
                 return self.async_create_entry(
-                    title="European Electricity Prices",
+                    title="German Electricity Prices",
                     data={CONF_SECURITY_TOKEN: user_input[CONF_SECURITY_TOKEN]},
                     options={CONF_AUCTION: auction.value},
                 )

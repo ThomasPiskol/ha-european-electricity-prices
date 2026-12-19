@@ -1,1 +1,1 @@
-"""Tests for European Electricity Prices."""
+"""Tests for German Electricity Prices."""

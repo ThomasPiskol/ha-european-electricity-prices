@@ -5,7 +5,7 @@ get_prices:
       example: 1a2b3c4d5e6f
       selector:
         config_entry:
-          integration: european_electricity_prices
+          integration: german_electricity_prices
     day:
       required: true
       example: today
@@ -22,4 +22,4 @@ get_chart_card:
       example: 1a2b3c4d5e6f
       selector:
         config_entry:
-          integration: european_electricity_prices
+          integration: german_electricity_prices

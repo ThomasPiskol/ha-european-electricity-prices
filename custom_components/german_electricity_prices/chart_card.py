@@ -102,7 +102,7 @@ def build_chart_card(
         "type": "custom:apexcharts-card",
         "header": {
             "show": True,
-            "title": "European Electricity Prices",
+            "title": "German Electricity Prices",
             "show_states": True,
             "colorize_states": True,
         },

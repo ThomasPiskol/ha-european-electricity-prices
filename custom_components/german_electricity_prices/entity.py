@@ -1,4 +1,4 @@
-"""European Electricity Prices entity base."""
+"""German Electricity Prices entity base."""
 
 from __future__ import annotations
 
@@ -29,7 +29,7 @@ def entity_unique_id(entry: ConfigEntry, key: str) -> str:
 class ElectricityPricesEntity(
     CoordinatorEntity[ElectricityPricesDataUpdateCoordinator]
 ):
-    """European Electricity Prices coordinator entity."""
+    """German Electricity Prices coordinator entity."""
 
     _attr_attribution = ATTRIBUTION
     _attr_has_entity_name = True
@@ -52,7 +52,7 @@ class ElectricityPricesEntity(
                     coordinator.config_entry.entry_id,
                 ),
             },
-            name="European Electricity Prices",
+            name="German Electricity Prices",
             model="DE-LU day-ahead prices",
             entry_type=DeviceEntryType.SERVICE,
         )

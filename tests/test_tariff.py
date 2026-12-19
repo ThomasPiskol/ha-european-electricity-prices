@@ -6,7 +6,7 @@ from typing import Any
 
 import pytest
 
-from custom_components.european_electricity_prices.tariff import (
+from custom_components.german_electricity_prices.tariff import (
     Surcharge,
     SurchargeError,
     SurchargeKind,

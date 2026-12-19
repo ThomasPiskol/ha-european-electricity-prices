@@ -13,18 +13,18 @@ from homeassistant.components.recorder.db_schema import MAX_STATE_ATTRS_BYTES
 from homeassistant.const import STATE_UNAVAILABLE
 from homeassistant.helpers import entity_registry as er
 
-from custom_components.european_electricity_prices.const import CONF_AUCTION, DOMAIN
-from custom_components.european_electricity_prices.price_client import (
+from custom_components.german_electricity_prices.const import CONF_AUCTION, DOMAIN
+from custom_components.german_electricity_prices.price_client import (
     EntsoeCommunicationError,
 )
-from custom_components.european_electricity_prices.price_models import (
+from custom_components.german_electricity_prices.price_models import (
     DE_LU,
     PriceInterval,
     PriceSchedule,
     ScheduleStatus,
 )
-from custom_components.european_electricity_prices.price_stats import next_change
-from custom_components.european_electricity_prices.sensor import (
+from custom_components.german_electricity_prices.price_stats import next_change
+from custom_components.german_electricity_prices.sensor import (
     PRICE_DESCRIPTION,
     ElectricityPricesSensor,
 )
@@ -95,14 +95,14 @@ async def test_price_sensor_names_its_auction(
     assert current.attributes["auction"] == auction
 
 
-CURRENT = "sensor.european_electricity_prices_current_price"
-NEXT = "sensor.european_electricity_prices_next_price"
-MINIMUM = "sensor.european_electricity_prices_minimum_price_today"
-MAXIMUM = "sensor.european_electricity_prices_maximum_price_today"
-AVERAGE = "sensor.european_electricity_prices_average_price_today"
-GERMAN_CURRENT = "sensor.european_electricity_prices_aktueller_preis"
-REFRESH_STATUS = "sensor.european_electricity_prices_refresh_status"
-LAST_REFRESH = "sensor.european_electricity_prices_last_successful_refresh"
+CURRENT = "sensor.german_electricity_prices_current_price"
+NEXT = "sensor.german_electricity_prices_next_price"
+MINIMUM = "sensor.german_electricity_prices_minimum_price_today"
+MAXIMUM = "sensor.german_electricity_prices_maximum_price_today"
+AVERAGE = "sensor.german_electricity_prices_average_price_today"
+GERMAN_CURRENT = "sensor.german_electricity_prices_aktueller_preis"
+REFRESH_STATUS = "sensor.german_electricity_prices_refresh_status"
+LAST_REFRESH = "sensor.german_electricity_prices_last_successful_refresh"
 SCALARS = (NEXT, MINIMUM, MAXIMUM, AVERAGE)
 
 
@@ -293,7 +293,7 @@ def test_without_coverage_entities_still_wake_at_berlin_midnight(
     assert next_change((), now) == midnight
 
 
-HORIZON = "sensor.european_electricity_prices_price_horizon"
+HORIZON = "sensor.german_electricity_prices_price_horizon"
 
 
 def prices_of(hass: HomeAssistant) -> list[dict[str, Any]]:
@@ -452,7 +452,7 @@ async def test_german_system_names_new_entities_in_german(
     )
     assert entity_id == GERMAN_CURRENT
     state = hass.states.get(entity_id)
-    assert state.name == "European Electricity Prices Aktueller Preis"
+    assert state.name == "German Electricity Prices Aktueller Preis"
     assert registry.async_get(entity_id).device_id is not None
 
 
@@ -473,7 +473,7 @@ async def test_registered_entity_keeps_its_entity_id_in_a_german_system(
     assert registry.async_get(CURRENT).unique_id.endswith("-current_price")
     assert registry.async_get(GERMAN_CURRENT) is None
     assert hass.states.get(CURRENT).name == (
-        "European Electricity Prices Aktueller Preis"
+        "German Electricity Prices Aktueller Preis"
     )
 
 
@@ -599,7 +599,7 @@ async def test_changed_surcharges_recalculate_every_cached_interval_offline(
     )
     await setup_entry(hass, entry)
     assert value(hass, MINIMUM) == 0.05
-    cache_key = f"european_electricity_prices.{entry.entry_id}"
+    cache_key = f"german_electricity_prices.{entry.entry_id}"
     cached = copy.deepcopy(hass_storage[cache_key]["data"]["schedules"])
     upstream.calls.clear()
 

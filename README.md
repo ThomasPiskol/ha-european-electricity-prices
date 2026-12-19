@@ -1,4 +1,4 @@
-# European Electricity Prices
+# German Electricity Prices
 
 A read-only [Home Assistant](https://www.home-assistant.io/) custom integration
 that shows **day-ahead electricity prices for the Germany/Luxembourg
@@ -24,7 +24,7 @@ from your bill.
 
 *The [example chart card](#price-chart-with-apexcharts) with synthetic prices.*
 
-European Electricity Prices never controls devices. It is an independent project and is **not**
+German Electricity Prices never controls devices. It is an independent project and is **not**
 affiliated with, sponsored by or endorsed by ENTSO-E, its members, the owners
 of the price data or Home Assistant.
 
@@ -53,8 +53,8 @@ of the price data or Home Assistant.
 - [Setup](#setup)
 - [Entities](#entities)
 - [Surcharges and the dynamic tariff](#surcharges-and-the-dynamic-tariff)
-- [The `european_electricity_prices.get_prices` action](#the-european_electricity_pricesget_prices-action)
-- [The `european_electricity_prices.get_chart_card` action](#the-european_electricity_pricesget_chart_card-action)
+- [The `german_electricity_prices.get_prices` action](#the-german_electricity_pricesget_prices-action)
+- [The `german_electricity_prices.get_chart_card` action](#the-german_electricity_pricesget_chart_card-action)
 - [How prices are interpreted](#how-prices-are-interpreted)
 - [Refresh, cache and offline restarts](#refresh-cache-and-offline-restarts)
 - [Automation example](#automation-example)
@@ -89,7 +89,7 @@ operator. There is no shared project token.
 2. Email `transparency@entsoe.eu` with the subject `RESTful API access` and the
    email address of your registered account.
 3. After ENTSO-E confirms access (their help page mentions up to three working
-   days; European Electricity Prices cannot influence this), sign in, open **My Account
+   days; German Electricity Prices cannot influence this), sign in, open **My Account
    Settings** and generate a security token. ENTSO-E's
    [token help](https://transparencyplatform.zendesk.com/hc/en-us/articles/12845911031188)
    is the authoritative description.
@@ -101,10 +101,10 @@ automations.
 
 ### Manual
 
-1. Copy the folder `custom_components/european_electricity_prices` of this repository into the
+1. Copy the folder `custom_components/german_electricity_prices` of this repository into the
    `custom_components` folder of your Home Assistant configuration directory
    (create it if it does not exist), so that
-   `<config>/custom_components/european_electricity_prices/manifest.json` exists.
+   `<config>/custom_components/german_electricity_prices/manifest.json` exists.
 2. Restart Home Assistant.
 
 ### HACS (custom repository)
@@ -119,12 +119,12 @@ Once the repository is public:
 1. In HACS, open the three-dot menu, choose **Custom repositories**, enter
    `https://github.com/ThomasPiskol/ha-european-electricity-prices` and select the type
    **Integration**.
-2. Search for **European Electricity Prices** in HACS, download it and restart Home Assistant.
+2. Search for **German Electricity Prices** in HACS, download it and restart Home Assistant.
 
 ## Setup
 
 1. Go to **Settings > Devices & services > Add integration** and select
-   **European Electricity Prices**.
+   **German Electricity Prices**.
 2. Enter your ENTSO-E security token. The field is masked.
 3. Choose the **day-ahead auction**:
    - **SDAC** (default): the coupled European auction, gate closure 12:00
@@ -133,11 +133,11 @@ Once the repository is public:
 
    Prices of the two auctions are never mixed. A missing price of the selected
    auction is reported as missing and never filled from the other one.
-4. Submit. European Electricity Prices performs a real price request to validate the token and
+4. Submit. German Electricity Prices performs a real price request to validate the token and
    auction before it creates the entry. ENTSO-E often needs 15 to 30 seconds
    to answer, so the form stays busy for that long (the form says so); the prices it fetched are
    reused for the first refresh. Home Assistant then shows its standard
-   **Name and assign** step for the new **European Electricity Prices** device; you can skip it.
+   **Name and assign** step for the new **German Electricity Prices** device; you can skip it.
 
 Only one DE-LU entry can exist. To change the auction or the surcharges later,
 use **Configure** on the entry (see
@@ -161,11 +161,11 @@ already taken.
 **Entity IDs follow the system language.** Home Assistant builds the ID of a
 new entity from its name in the system language, so on a system set to German
 the entities are created with German IDs, for example
-`sensor.european_electricity_prices_aktueller_preis` instead of
-`sensor.european_electricity_prices_current_price`. This applies when the
+`sensor.german_electricity_prices_aktueller_preis` instead of
+`sensor.german_electricity_prices_current_price`. This applies when the
 entities are first created. Entities that are already registered keep their
 IDs when the language changes. The device name is a brand name and is not
-translated, so every ID starts with `european_electricity_prices`. This
+translated, so every ID starts with `german_electricity_prices`. This
 document and the example card show the English IDs. See the
 [decision record](docs/adr/0008-entity-ids-follow-system-language.md).
 
@@ -182,15 +182,15 @@ With no surcharges it equals the day-ahead price.
 
 | Entity ID | Meaning | Unit/state |
 | --- | --- | --- |
-| `sensor.european_electricity_prices_current_price` | Dynamic tariff of the interval containing the present instant. Attributes: `auction` (`sdac` or `exaa`), `day_ahead_price` (EUR/kWh) and `surcharges`, a mapping of each surcharge name to its amount (EUR/kWh) in the order they are applied (empty without surcharges). `day_ahead_price` and `surcharges` are absent while the sensor is unavailable. Home Assistant keeps [long-term statistics](#long-term-statistics) for it. | EUR/kWh |
-| `sensor.european_electricity_prices_next_price` | Dynamic tariff of the interval that starts exactly where the current one ends, including the first interval of tomorrow when known. | EUR/kWh |
-| `sensor.european_electricity_prices_minimum_price_today` | Lowest dynamic tariff of today's delivery day. | EUR/kWh |
-| `sensor.european_electricity_prices_maximum_price_today` | Highest dynamic tariff of today's delivery day. | EUR/kWh |
-| `sensor.european_electricity_prices_average_price_today` | Average dynamic tariff of today's delivery day, **weighted by interval duration**. | EUR/kWh |
-| `sensor.european_electricity_prices_price_horizon` | The **price horizon**: where known prices run out, that is the end of the uninterrupted run of intervals that starts with the current one. A later interval after a gap does not extend it. Unknown, but still available, while no interval covers the present instant. Its `prices` attribute lists the cached price schedule of today's Berlin delivery day, including past intervals, followed by tomorrow's when known. Each entry has `start`, `end` (UTC ISO 8601, start inclusive, end exclusive), `price` (the dynamic tariff), `day_ahead_price` and `surcharges` (name to amount, in order), all prices in EUR/kWh, sorted by `start`, like the [action](#the-european_electricity_pricesget_prices-action) returns them. Missing intervals are absent, never `0`; the list is empty when nothing is cached. The attribute is **not recorded** in history. Used by the [price chart](#price-chart-with-apexcharts). | timestamp |
-| `binary_sensor.european_electricity_prices_tomorrow_data_available` | On only when a **complete** schedule for tomorrow's delivery day is known. | on/off |
-| `sensor.european_electricity_prices_refresh_status` (diagnostic) | Health of the latest refresh: `ok`, `pending` or `error`. Attribute `error_category` is empty unless there is a failure. | enum |
-| `sensor.european_electricity_prices_last_successful_refresh` (diagnostic) | Time of the latest refresh in which every requested day succeeded. | timestamp |
+| `sensor.german_electricity_prices_current_price` | Dynamic tariff of the interval containing the present instant. Attributes: `auction` (`sdac` or `exaa`), `day_ahead_price` (EUR/kWh) and `surcharges`, a mapping of each surcharge name to its amount (EUR/kWh) in the order they are applied (empty without surcharges). `day_ahead_price` and `surcharges` are absent while the sensor is unavailable. Home Assistant keeps [long-term statistics](#long-term-statistics) for it. | EUR/kWh |
+| `sensor.german_electricity_prices_next_price` | Dynamic tariff of the interval that starts exactly where the current one ends, including the first interval of tomorrow when known. | EUR/kWh |
+| `sensor.german_electricity_prices_minimum_price_today` | Lowest dynamic tariff of today's delivery day. | EUR/kWh |
+| `sensor.german_electricity_prices_maximum_price_today` | Highest dynamic tariff of today's delivery day. | EUR/kWh |
+| `sensor.german_electricity_prices_average_price_today` | Average dynamic tariff of today's delivery day, **weighted by interval duration**. | EUR/kWh |
+| `sensor.german_electricity_prices_price_horizon` | The **price horizon**: where known prices run out, that is the end of the uninterrupted run of intervals that starts with the current one. A later interval after a gap does not extend it. Unknown, but still available, while no interval covers the present instant. Its `prices` attribute lists the cached price schedule of today's Berlin delivery day, including past intervals, followed by tomorrow's when known. Each entry has `start`, `end` (UTC ISO 8601, start inclusive, end exclusive), `price` (the dynamic tariff), `day_ahead_price` and `surcharges` (name to amount, in order), all prices in EUR/kWh, sorted by `start`, like the [action](#the-german_electricity_pricesget_prices-action) returns them. Missing intervals are absent, never `0`; the list is empty when nothing is cached. The attribute is **not recorded** in history. Used by the [price chart](#price-chart-with-apexcharts). | timestamp |
+| `binary_sensor.german_electricity_prices_tomorrow_data_available` | On only when a **complete** schedule for tomorrow's delivery day is known. | on/off |
+| `sensor.german_electricity_prices_refresh_status` (diagnostic) | Health of the latest refresh: `ok`, `pending` or `error`. Attribute `error_category` is empty unless there is a failure. | enum |
+| `sensor.german_electricity_prices_last_successful_refresh` (diagnostic) | Time of the latest refresh in which every requested day succeeded. | timestamp |
 
 Availability rules:
 
@@ -275,7 +275,7 @@ the absolute day-ahead price*.
 
 ### Manage surcharges
 
-Go to **Settings > Devices & services**, open the European Electricity Prices
+Go to **Settings > Devices & services**, open the German Electricity Prices
 entry and choose **Configure**. The menu offers:
 
 - **Auction**: the day-ahead auction, checked with a live ENTSO-E request as
@@ -301,14 +301,14 @@ Saving reloads the entry and **recalculates every cached interval**, including
 the earlier intervals of today, without any request to ENTSO-E. Values already
 recorded in your history and long-term statistics are not changed.
 
-## The `european_electricity_prices.get_prices` action
+## The `german_electricity_prices.get_prices` action
 
 Returns the cached schedule of one delivery day as **response data**. It reads
 only the cache and never contacts ENTSO-E, so it is cheap to call repeatedly.
 
 | Field | Description |
 | --- | --- |
-| `config_entry_id` | The European Electricity Prices entry (pick it in the UI, or see the automation example for a template). |
+| `config_entry_id` | The German Electricity Prices entry (pick it in the UI, or see the automation example for a template). |
 | `day` | `today` or `tomorrow`, as **Berlin** delivery days. |
 
 Because it only returns a response, call it from **Developer tools > Actions**
@@ -362,7 +362,7 @@ intervals:
   cached for that delivery day (for example tomorrow before the first request
   was made).
 
-## The `european_electricity_prices.get_chart_card` action
+## The `german_electricity_prices.get_chart_card` action
 
 Returns a ready-to-paste [apexcharts-card](#price-chart-with-apexcharts) as YAML
 text in the response field `card`. The card stacks one stepped area for the
@@ -375,7 +375,7 @@ everything in ct/kWh. It reads only the cache and never contacts ENTSO-E.
 
 | Field | Description |
 | --- | --- |
-| `config_entry_id` | The European Electricity Prices entry (pick it in the UI). |
+| `config_entry_id` | The German Electricity Prices entry (pick it in the UI). |
 
 To use it, call the action from **Developer tools > Actions**, copy the value
 of `card`, then edit a dashboard, add a **Manual** card and paste it. The
@@ -389,7 +389,7 @@ found. It needs apexcharts-card v3.0.0 or later.
 ## How prices are interpreted
 
 - **Native intervals.** Prices keep ENTSO-E's own resolution (15, 30 or 60
-  minutes). European Electricity Prices does not assume 24 hourly prices, resample, invent
+  minutes). German Electricity Prices does not assume 24 hourly prices, resample, invent
   missing intervals or clamp values. When this integration's live response
   shape was checked, the current DE-LU data was published in 15-minute
   intervals; do not hard-code a count.
@@ -398,10 +398,10 @@ found. It needs apexcharts-card v3.0.0 or later.
   Assistant uses. Schedule timestamps are UTC. For example, the Berlin delivery
   day `2026-06-01` runs from `2026-05-31T22:00:00+00:00` to
   `2026-06-01T22:00:00+00:00`. On daylight-saving days the day lasts 23 or 25
-  hours and European Electricity Prices does not force 24.
+  hours and German Electricity Prices does not force 24.
 - **Negative prices are real.** They are kept as published and are never
   clamped to zero.
-- **Currency and unit.** ENTSO-E publishes EUR per MWh. European Electricity Prices divides by
+- **Currency and unit.** ENTSO-E publishes EUR per MWh. German Electricity Prices divides by
   1,000 without rounding the stored values, so 100 EUR/MWh is 0.1 EUR/kWh and
   -50 EUR/MWh is -0.05 EUR/kWh. The conversion is the only change made to the
   stored day-ahead prices; surcharges are added on top when the price is
@@ -418,7 +418,7 @@ found. It needs apexcharts-card v3.0.0 or later.
   interval has not ended) is separate from whether the latest refresh worked.
   A failed refresh does not invalidate prices already known for intervals that
   have not ended, and expired intervals are never carried forward. Read
-  `sensor.european_electricity_prices_refresh_status` and `sensor.european_electricity_prices_last_successful_refresh` to see how
+  `sensor.german_electricity_prices_refresh_status` and `sensor.german_electricity_prices_last_successful_refresh` to see how
   recent the data is; a cached "tomorrow available" can be hours old if the
   status is `error`.
 
@@ -441,17 +441,17 @@ found. It needs apexcharts-card v3.0.0 or later.
   `Retry-After`. Unusable, conflicting or rejected data is retried hourly.
   Authentication failures stop retries and ask you for a new token.
 - The current and next delivery-day schedules and the last successful refresh
-  time are saved in Home Assistant's storage (`.storage/european_electricity_prices.<entry id>`).
+  time are saved in Home Assistant's storage (`.storage/german_electricity_prices.<entry id>`).
   The token and raw responses are not stored there.
 - After a restart, valid cached prices are restored and used immediately, even
-  if ENTSO-E is unreachable. `sensor.european_electricity_prices_refresh_status` is `pending` until the
-  first refresh attempt finishes and `sensor.european_electricity_prices_last_successful_refresh` keeps the
+  if ENTSO-E is unreachable. `sensor.german_electricity_prices_refresh_status` is `pending` until the
+  first refresh attempt finishes and `sensor.german_electricity_prices_last_successful_refresh` keeps the
   *restored* time; a restart is never shown as a successful refresh. Yesterday's
   cache is never used as a current price.
 - If there is **no** usable cache and the first request fails, setup does not
   invent prices: Home Assistant shows the entry as failing to set up and retries
   (or asks for re-authentication when the token was rejected).
-- An unreadable or corrupt cache is discarded and European Electricity Prices fetches fresh data,
+- An unreadable or corrupt cache is discarded and German Electricity Prices fetches fresh data,
   logging a warning ("Ignoring invalid cached prices; refetching"). If the
   fetch succeeds, `error_category` stays empty. `error_category` shows
   `storage` only while the cache cannot be saved.
@@ -465,16 +465,16 @@ notifies you; it does not switch any device, so replace the notification with
 your own steps.
 
 ```yaml
-alias: European Electricity Prices - cheapest slot tomorrow
+alias: German Electricity Prices - cheapest slot tomorrow
 description: Notify the cheapest interval once tomorrow's prices are complete.
 triggers:
   - trigger: state
-    entity_id: binary_sensor.european_electricity_prices_tomorrow_data_available
+    entity_id: binary_sensor.german_electricity_prices_tomorrow_data_available
     to: "on"
 actions:
-  - action: european_electricity_prices.get_prices
+  - action: german_electricity_prices.get_prices
     data:
-      config_entry_id: "{{ config_entry_id('sensor.european_electricity_prices_current_price') }}"
+      config_entry_id: "{{ config_entry_id('sensor.german_electricity_prices_current_price') }}"
       day: tomorrow
     response_variable: tomorrow
     continue_on_error: true
@@ -516,7 +516,7 @@ actions:
 
 Notes:
 
-- `config_entry_id('sensor.european_electricity_prices_current_price')` looks up the entry that owns the
+- `config_entry_id('sensor.german_electricity_prices_current_price')` looks up the entry that owns the
   sensor. Alternatively select the entry in the visual editor and switch to
   YAML to see its ID.
 - `continue_on_error: true` lets the automation reach its own failure handling
@@ -544,20 +544,20 @@ Prerequisites:
 
 - apexcharts-card **v3.0.0 or later** installed through HACS (rendered with
   v3.0.0). Other charting cards are not supported.
-- The `sensor.european_electricity_prices_price_horizon` and `sensor.european_electricity_prices_current_price`
+- The `sensor.german_electricity_prices_price_horizon` and `sensor.german_electricity_prices_current_price`
   entities enabled, with the default entity IDs (see [Entities](#entities)).
 
 To add it, edit a dashboard, add a **Manual** card and paste the YAML below.
 It is also available as
 [`examples/apexcharts-price-chart.yaml`](examples/apexcharts-price-chart.yaml).
-If your entity IDs differ, replace `sensor.european_electricity_prices_current_price` and
-`sensor.european_electricity_prices_price_horizon` in the `entity:` lines.
+If your entity IDs differ, replace `sensor.german_electricity_prices_current_price` and
+`sensor.german_electricity_prices_price_horizon` in the `entity:` lines.
 
 ```yaml
 type: custom:apexcharts-card
 header:
   show: true
-  title: European Electricity Prices
+  title: German Electricity Prices
   show_states: true
   colorize_states: true
 stacked: true
@@ -572,7 +572,7 @@ apex_config:
   legend:
     show: true
 series:
-  - entity: sensor.european_electricity_prices_current_price
+  - entity: sensor.german_electricity_prices_current_price
     name: Current price
     type: line
     float_precision: 2
@@ -581,7 +581,7 @@ series:
     show:
       in_chart: false
       legend_value: false
-  - entity: sensor.european_electricity_prices_price_horizon
+  - entity: sensor.german_electricity_prices_price_horizon
     name: Day-ahead price
     type: area
     curve: stepline
@@ -601,7 +601,7 @@ series:
       legend_value: false
     data_generator: |
       return (entity.attributes.prices || []).flatMap((p, i, a) => [[new Date(p.start).getTime(), p.day_ahead_price * 100], ...(a[i + 1]?.start === p.end ? [] : [[new Date(p.end).getTime(), null]])]);
-  - entity: sensor.european_electricity_prices_price_horizon
+  - entity: sensor.german_electricity_prices_price_horizon
     name: All surcharges
     type: area
     curve: stepline
@@ -618,7 +618,7 @@ series:
       legend_value: false
     data_generator: |
       return (entity.attributes.prices || []).flatMap((p, i, a) => [[new Date(p.start).getTime(), (p.price - p.day_ahead_price) * 100], ...(a[i + 1]?.start === p.end ? [] : [[new Date(p.end).getTime(), null]])]);
-  - entity: sensor.european_electricity_prices_price_horizon
+  - entity: sensor.german_electricity_prices_price_horizon
     name: Dynamic tariff
     type: line
     curve: stepline
@@ -642,7 +642,7 @@ always ends on the line, so it never reaches above it. With no surcharges the
 orange area is empty and the line follows the blue area.
 
 - **One area per surcharge.** To show each surcharge on its own, use the
-  [`get_chart_card` action](#the-european_electricity_pricesget_chart_card-action),
+  [`get_chart_card` action](#the-german_electricity_pricesget_chart_card-action),
   which generates this card with one area per configured surcharge. To do it
   by hand, replace the "All surcharges" series by one area series per
   surcharge, in the order they are applied. Each reads its amount by name from
@@ -689,7 +689,7 @@ orange area is empty and the line follows the blue area.
 
 ## Long-term statistics
 
-The recorder keeps the 15-minute detail of `sensor.european_electricity_prices_current_price`
+The recorder keeps the 15-minute detail of `sensor.german_electricity_prices_current_price`
 only for its purge window (10 days by default). Because that sensor has the state
 class `measurement`, Home Assistant also compiles **long-term statistics**
 for it: the hourly mean, minimum and maximum, which are kept indefinitely. The
@@ -709,33 +709,33 @@ surcharges does not rewrite them.
 
 ## Troubleshooting
 
-`sensor.european_electricity_prices_refresh_status` and its `error_category` attribute tell you which of
+`sensor.german_electricity_prices_refresh_status` and its `error_category` attribute tell you which of
 the following applies. Messages never contain your token or raw ENTSO-E
 responses.
 
 | Symptom or `error_category` | Meaning | What to do |
 | --- | --- | --- |
-| Tomorrow sensor off, `status: no_data`, or the action reports nothing cached for tomorrow | Tomorrow is not published yet, or only partly. This is **not** a failure. | Wait. SDAC prices normally appear shortly after 13:00 Berlin time, occasionally later. European Electricity Prices keeps polling. |
+| Tomorrow sensor off, `status: no_data`, or the action reports nothing cached for tomorrow | Tomorrow is not published yet, or only partly. This is **not** a failure. | Wait. SDAC prices normally appear shortly after 13:00 Berlin time, occasionally later. German Electricity Prices keeps polling. |
 | `authentication` | ENTSO-E rejected the token (revoked, wrong, or API access not yet granted). | Complete the re-authentication prompt with a valid token; check your ENTSO-E account. Known prices are still used until their intervals end. |
-| `rate_limit` | ENTSO-E is limiting requests for your token. | Nothing; European Electricity Prices waits for the delay ENTSO-E gives. Stop other tools that share the token. |
+| `rate_limit` | ENTSO-E is limiting requests for your token. | Nothing; German Electricity Prices waits for the delay ENTSO-E gives. Stop other tools that share the token. |
 | `communication` / `server` | ENTSO-E or the network is unreachable or errored. | Nothing; retries back off up to an hour. Cached prices keep working. |
-| `invalid_data` | ENTSO-E returned a document European Electricity Prices cannot interpret safely. | Retried hourly. If it persists, open an issue with the category (not the data). |
+| `invalid_data` | ENTSO-E returned a document German Electricity Prices cannot interpret safely. | Retried hourly. If it persists, open an issue with the category (not the data). |
 | `ambiguous_data` | The response contained conflicting prices for the same interval. They are never merged or averaged, so the affected day is not used. | Retried hourly. Open an issue if it persists. |
 | `request_rejected` | ENTSO-E rejected the request itself. | Retried hourly. Open an issue if it persists. |
 | `storage` | The price cache could not be saved. | Check disk space and Home Assistant's logs. Prices stay available in memory; a restart before it recovers may lose offline coverage. |
 | Setup shows "failed to set up, retrying" | No usable cache and the first request failed. | Fix the cause above (connection, token); Home Assistant retries automatically. |
 | Config-flow error "security token was rejected" | Token invalid, or API access not granted. | Check the token and your ENTSO-E API access. |
-| Price sensors unavailable | No known interval covers now. Prices are never carried forward or zeroed. | Check `sensor.european_electricity_prices_refresh_status` and wait for recovery. |
+| Price sensors unavailable | No known interval covers now. Prices are never carried forward or zeroed. | Check `sensor.german_electricity_prices_refresh_status` and wait for recovery. |
 | Setup shows "The stored surcharges are invalid" | The surcharge options in the entry are damaged, for example after editing the storage by hand. Nothing is requested and no price is shown. | If the entry offers **Configure**, add the surcharges again; the menu starts from an empty list when the stored ones cannot be read. Otherwise delete the entry and set it up again. |
-| Surcharge preview says "No current price is known yet." | No cached interval covers the present instant. | Check `sensor.european_electricity_prices_refresh_status`. You can still save the surcharge. |
+| Surcharge preview says "No current price is known yet." | No cached interval covers the present instant. | Check `sensor.german_electricity_prices_refresh_status`. You can still save the surcharge. |
 
-Enable debug logging for `custom_components.european_electricity_prices` when reporting a
+Enable debug logging for `custom_components.german_electricity_prices` when reporting a
 problem, and review logs before attaching them: the integration does not log the
 token, but you should confirm.
 
 ## Data source, attribution and your responsibilities
 
-European Electricity Prices is designed to follow the ENTSO-E Transparency Platform
+German Electricity Prices is designed to follow the ENTSO-E Transparency Platform
 [Terms of Use](https://transparencyplatform.zendesk.com/hc/en-us/articles/40921911218961-Legal-Terms-and-Conditions).
 By creating an ENTSO-E account and token, you accept those terms yourself.
 
@@ -743,10 +743,10 @@ By creating an ENTSO-E account and token, you accept those terms yourself.
   **ENTSO-E Transparency Platform**
   ([transparency.entsoe.eu](https://transparency.entsoe.eu/)), data item
   [Energy Prices, Article 12.1.D](https://transparencyplatform.zendesk.com/hc/en-us/articles/16647234190100-Energy-Prices-12-1-D)
-  of Regulation (EU) No 543/2013. Every European Electricity Prices entity carries the
+  of Regulation (EU) No 543/2013. Every German Electricity Prices entity carries the
   attribution "Source: ENTSO-E Transparency Platform". If you show or share
   these values elsewhere, name the same source.
-- **Changes made by European Electricity Prices.** European Electricity Prices changes or adds to the published
+- **Changes made by German Electricity Prices.** German Electricity Prices changes or adds to the published
   data only as follows:
   - converts them from EUR/MWh to EUR/kWh (divides by 1000);
   - selects the price for the current and next interval;
@@ -755,19 +755,19 @@ By creating an ENTSO-E account and token, you accept those terms yourself.
   - calculates daily minimum, maximum and duration-weighted average values
     from the dynamic tariffs, which ENTSO-E does not publish.
 
-  The cache holds the unchanged day-ahead prices. European Electricity Prices
+  The cache holds the unchanged day-ahead prices. German Electricity Prices
   never resamples, clamps or fills in missing intervals, and never merges
   conflicting data.
-- **Not affiliated, no endorsement.** European Electricity Prices is an independent open-source
+- **Not affiliated, no endorsement.** German Electricity Prices is an independent open-source
   project. It is **not** affiliated with, sponsored by, endorsed by or
   supported by ENTSO-E, its member transmission system operators, the power
   exchanges or other primary owners of the data, or Home Assistant. Their
   names are used only to identify the source of the data. "ENTSO-E" and
   related names and logos belong to their owners. Do not contact ENTSO-E for
-  support with European Electricity Prices; [open an issue](https://github.com/ThomasPiskol/ha-european-electricity-prices/issues)
+  support with German Electricity Prices; [open an issue](https://github.com/ThomasPiskol/ha-european-electricity-prices/issues)
   here instead.
 - **No warranty on the data.** ENTSO-E does not check the data for accuracy,
-  completeness or timeliness, and neither does European Electricity Prices. You use the data
+  completeness or timeliness, and neither does German Electricity Prices. You use the data
   at your own risk and under your own responsibility. Do not rely on it for
   billing, trading or safety-relevant decisions.
 - **Data rights and redistribution.** Day-ahead prices are **not** on
@@ -777,7 +777,7 @@ By creating an ENTSO-E account and token, you accept those terms yourself.
   data, and the Terms of Use require their prior agreement for any use that
   could infringe those rights. Do not republish, redistribute or resell the
   data without that agreement. Nothing here is legal advice.
-- **Fair, automated access only through the API.** European Electricity Prices uses only
+- **Fair, automated access only through the API.** German Electricity Prices uses only
   ENTSO-E's machine-to-machine API (`https://web-api.tp.entsoe.eu/api`), never
   the website. It polls sparingly (see
   [Refresh, cache and offline restarts](#refresh-cache-and-offline-restarts))
@@ -813,6 +813,6 @@ during development. Report security vulnerabilities privately as described in
 
 ## License
 
-The European Electricity Prices source code is licensed under the [MIT License](LICENSE). That
+The German Electricity Prices source code is licensed under the [MIT License](LICENSE). That
 licence covers the code only, not the ENTSO-E price data it retrieves; see
 [Data source, attribution and your responsibilities](#data-source-attribution-and-your-responsibilities).
