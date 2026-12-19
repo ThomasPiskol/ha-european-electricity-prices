@@ -797,7 +797,8 @@ Bug reports and pull requests are welcome. Report problems in the
 with the `error_category` and debug logs (see [Troubleshooting](#troubleshooting)),
 never your token or captured price data. [CONTRIBUTING.md](CONTRIBUTING.md)
 covers the development setup, tests and how to handle the ENTSO-E token
-during development.
+during development. Report security vulnerabilities privately as described in
+[SECURITY.md](SECURITY.md), not in a public issue.
 
 ## Project documents
 
