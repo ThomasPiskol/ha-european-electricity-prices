@@ -206,8 +206,12 @@ change bumps the minor version.
 - `manifest.json` holds the current version. The workflow refuses to release if
   the tag already exists or the latest tag differs from the manifest version, so
   never edit the version by hand or tag manually.
-- `main` must stay open to the workflow's push. If you protect it, allow
-  `github-actions[bot]` to bypass the rule.
+- `main` is protected by the "Protect main" ruleset, which requires a pull
+  request. The workflow pushes the release commit with a deploy key that the
+  ruleset lets bypass it: the public key is a write deploy key of the repository,
+  the private key is the `RELEASE_DEPLOY_KEY` secret, and the key is a bypass
+  actor ("Deploy keys") on the ruleset. The workflow's `GITHUB_TOKEN` cannot
+  bypass it and only publishes the release.
 
 `scripts/release.py` does the version and changelog work; its tests are in
 `tests/test_release.py`. See [ADR-0012](docs/adr/0012-release-by-manual-workflow-from-manifest-version.md).
