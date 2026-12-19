@@ -574,7 +574,8 @@ found. It needs apexcharts-card v3.0.0 or later.
   nothing.
 - After communication or server errors, retries back off from one minute up to
   one hour. A rate-limit response (HTTP 429) is honored using the source's
-  `Retry-After` (ENTSO-E and Energy-Charts; Energy-Charts allows 2 requests per
+  `Retry-After` (all three sources, waiting at least one minute for SMARD and
+  Energy-Charts and ten minutes for ENTSO-E; Energy-Charts allows 2 requests per
   minute). Unusable, conflicting or rejected data is retried hourly.
   Authentication failures of ENTSO-E stop its retries and ask you for a new
   token. A delivery day that a source has not published yet is not a failure:

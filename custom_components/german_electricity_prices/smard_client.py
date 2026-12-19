@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 import json
+import math
 from datetime import UTC, date, datetime, time, timedelta
 from decimal import Decimal, InvalidOperation
+from email.utils import parsedate_to_datetime
 from http import HTTPStatus
 
 import aiohttp
@@ -21,6 +23,7 @@ from .price_source import (
     PriceAmbiguousDataError,
     PriceCommunicationError,
     PriceInvalidDataError,
+    PriceRateLimitError,
     PriceRequestError,
     PriceServerError,
 )
@@ -30,6 +33,26 @@ ATTRIBUTION = "Data: Bundesnetzagentur | SMARD.de, CC BY 4.0"
 MAX_RESPONSE_BYTES = 5 * 1024 * 1024
 INTERVAL = timedelta(minutes=15)
 INTERVAL_MS = 15 * 60 * 1000
+# SMARD documents no limit, so a rate-limit answer backs off for at least a minute.
+MIN_BACKOFF_SECONDS = 60
+
+
+def _retry_after(value: str | None) -> int:
+    if value is None:
+        return MIN_BACKOFF_SECONDS
+    try:
+        seconds = float(value)
+    except ValueError:
+        try:
+            retry_at = parsedate_to_datetime(value)
+            if retry_at.utcoffset() is None:
+                return MIN_BACKOFF_SECONDS
+            seconds = (retry_at - datetime.now(UTC)).total_seconds()
+        except ValueError, TypeError, OverflowError:
+            return MIN_BACKOFF_SECONDS
+    if not math.isfinite(seconds) or seconds < 0:
+        return MIN_BACKOFF_SECONDS
+    return max(MIN_BACKOFF_SECONDS, math.ceil(seconds))
 
 
 def _ms(moment: datetime) -> int:
@@ -137,6 +160,10 @@ class SmardPriceClient:
                 timeout=aiohttp.ClientTimeout(total=30),
                 allow_redirects=False,
             ) as response:
+                if response.status == HTTPStatus.TOO_MANY_REQUESTS:
+                    raise PriceRateLimitError(
+                        _retry_after(response.headers.get("Retry-After"))
+                    )
                 if response.status >= HTTPStatus.INTERNAL_SERVER_ERROR:
                     msg = "SMARD returned a server error"
                     raise PriceServerError(msg)

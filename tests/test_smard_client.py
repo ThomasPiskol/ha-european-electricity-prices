@@ -17,6 +17,7 @@ from custom_components.german_electricity_prices.price_source import (
     DataSource,
     PriceCommunicationError,
     PriceInvalidDataError,
+    PriceRateLimitError,
     PriceRequestError,
     PriceServerError,
     PriceSourceError,
@@ -212,6 +213,43 @@ async def test_http_errors_raise_matching_source_errors(
 
     assert type(raised.value) is error
     assert "smard.de" not in str(raised.value)
+
+
+@pytest.mark.parametrize("failing", ["index", "week"])
+@pytest.mark.parametrize(
+    ("headers", "expected"),
+    [
+        ({"Retry-After": "1200"}, 1200),
+        ({"Retry-After": "1"}, 60),
+        ({"Retry-After": "invalid"}, 60),
+        ({}, 60),
+    ],
+)
+async def test_rate_limit_carries_safe_retry_after(
+    client: SmardPriceClient,
+    aioclient_mock: AiohttpClientMocker,
+    failing: str,
+    headers: dict[str, str],
+    expected: int,
+) -> None:
+    """HTTP 429 raises the rate-limit error with a bounded delay and no retry."""
+    index_status = 429 if failing == "index" else 200
+    week_status = 429 if failing == "week" else 200
+    aioclient_mock.get(
+        INDEX_URL, text=fixture("index.json"), status=index_status, headers=headers
+    )
+    aioclient_mock.get(
+        week_url(WEEK_2026_12_14),
+        text=fixture("week_2026-12-14.json"),
+        status=week_status,
+        headers=headers,
+    )
+
+    with pytest.raises(PriceRateLimitError) as raised:
+        await client.async_fetch_day(DE_LU, date(2026, 12, 14))
+
+    assert raised.value.retry_after == expected
+    assert aioclient_mock.call_count == (1 if failing == "index" else 2)
 
 
 @pytest.mark.parametrize("failing", ["index", "week"])

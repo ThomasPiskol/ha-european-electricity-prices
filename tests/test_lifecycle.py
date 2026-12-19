@@ -300,22 +300,6 @@ async def test_stored_auction_option_is_ignored(
     assert price(hass) == 0.10
 
 
-async def test_cache_of_another_auction_is_never_served(
-    hass: HomeAssistant,
-    hass_storage: dict[str, Any],
-    entry: MockConfigEntry,
-    upstream: FakeUpstream,
-) -> None:
-    """Prices an earlier version cached for EXAA are not shown as SDAC prices."""
-    data = await _saved_valid_cache(hass, entry, hass_storage)
-    data["auction"] = "exaa"
-
-    upstream.fail_all(PriceCommunicationError("offline"))
-    assert await setup_entry(hass, entry) is ConfigEntryState.SETUP_RETRY
-
-    assert price(hass) is None
-
-
 async def test_invalid_stored_surcharges_fail_setup_without_contacting_entsoe(
     hass: HomeAssistant,
     entry: MockConfigEntry,

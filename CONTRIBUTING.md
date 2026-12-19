@@ -95,10 +95,12 @@ test CI job runs the full suite (`python -m pytest -q`) with the same pinned
 development tooling; run it locally before opening a pull request.
 Documentation/configuration-only tickets use their stated non-test checks.
 
-Client tests use synthetic ENTSO-E XML through localhost HTTP fixtures. They
+ENTSO-E client tests use synthetic XML through localhost HTTP fixtures. They
 require no security token and permit sockets only to `127.0.0.1`; upstream requests
 must not be enabled. Suppress fixture-server access logs because the API
-credentials are query parameters.
+credentials are query parameters. SMARD and Energy-Charts client tests use
+`aioclient_mock` with recorded responses under `tests/fixtures/`. No test
+contacts a real API.
 
 Refresh, retry and cache behavior is tested for any data source with the
 scripted `FakeUpstream` in `tests/conftest.py`, which implements the
