@@ -2,12 +2,18 @@
 
 Notable changes to German Electricity Prices, newest first.
 
-## 2026-12-19: German multi-source prices
+Add new entries under `## Unreleased`. The release workflow renames that
+heading to the new version and publishes the section as the GitHub release
+notes (see [CONTRIBUTING](CONTRIBUTING.md#releases)).
+
+## Unreleased
+
+### 2026-12-19: German multi-source prices
 
 [Epic](docs/2026-12-19-german-multi-source-prices/) ·
 [Demo](docs/2026-12-19-german-multi-source-prices/demo.md)
 
-### ⚠️ Action required
+#### ⚠️ Action required
 
 1. The integration is now **German Electricity Prices** with the domain
    `german_electricity_prices` ([ADR-0009](docs/adr/0009-rename-to-german-electricity-prices.md)).
@@ -21,7 +27,7 @@ Notable changes to German Electricity Prices, newest first.
    If you added it to HACS as a custom repository, use the new URL; GitHub
    redirects the old one.
 
-### Features
+#### Features
 
 - Prices come from three data sources: ENTSO-E, SMARD and Energy-Charts.
   SMARD and Energy-Charts need no credentials; an ENTSO-E token is only asked
@@ -42,7 +48,7 @@ Notable changes to German Electricity Prices, newest first.
   source's license terms.
 - `scripts/live-check` also checks SMARD and Energy-Charts.
 
-### Infrastructure and cleanup
+#### Infrastructure and cleanup
 
 - Refresh, cache and retry state are kept per data source behind a
   source-neutral interface and error hierarchy.
