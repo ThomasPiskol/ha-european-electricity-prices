@@ -32,6 +32,15 @@ checkout remains available when parallel agents are not possible.
 This policy does not waive approval gates, TDD, or integrated-result
 verification.
 
+## Demo screenshots
+
+Every epic demo (`demo.md`) must include screenshots of its operator-visible UI
+steps (config and options dialogs, entities, dashboard cards), stored as
+numbered PNGs in `docs/<epic>/screenshots/` and listed in the demo with step
+and content. Take them during a run of the demo with the integrated browser,
+using the approach in `docs/agents/demo-screenshots.md`; never capture a
+token. A demo without them is not complete.
+
 ## Development secrets
 
 `ENTSOE_SECURITY_TOKEN` may be set in the devcontainer. Agents may pass it to
