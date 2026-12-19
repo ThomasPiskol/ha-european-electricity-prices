@@ -48,6 +48,5 @@ If your output contradicts an existing ADR, surface it explicitly rather than si
 
 ## Workflow constraints
 
-For epic work, use the existing checkout and integration branch sequentially. Never create, use,
-inspect, or clean up Git worktrees, and never create per-task branches. Do not invoke
-`implement-spec` or another skill that needs a worktree or per-task-branch workflow.
+Epic work follows the epic workflow skill, with parallel task worktrees and task branches created
+from the epic branch. See `AGENTS.md` and `docs/agents/issue-tracker.md`.

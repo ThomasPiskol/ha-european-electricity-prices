@@ -1,32 +1,36 @@
 # Agent execution policy
 
-Only the main agent may write files in this repository.
-VS Code background agents can stall on invisible file-write permission requests.
+The main agent owns the main checkout. Subagents write files only as task
+implementers inside their own epic task worktree.
 
-- Subagents are read-only. Delegate only bounded research, exploration or review,
-  and explicitly include this restriction in every delegation prompt.
-- Subagents return findings in their response, never by saving reports or files.
-  The main agent writes any required deliverables.
-- Subagents must not edit, patch, format, generate or delete files, redirect
-  output to files, install dependencies, run builds/tests that create files,
-  or create/change Git branches, worktrees or commits.
-- The main agent performs implementation, verification, report writing, Git
-  operations and cleanup. Use only main-agent-run commands for mutating work.
+- Research, exploration and review subagents are read-only. They return findings
+  in their response, never by saving reports or files; the main agent writes
+  any required deliverables. State this restriction in every such delegation
+  prompt.
+- A task implementer works only inside the worktree and task branch the main
+  agent created for its task. It may edit files, run builds and tests, and
+  commit its work and its report there. It must not touch the main checkout,
+  other worktrees or branches, `tasks.md` or task `Status:` lines, and must not
+  merge, push, rebase onto other branches, or delete worktrees or branches.
+- The main agent is the coordinator. It creates worktrees and task branches,
+  updates task status, merges task branches into the epic branch one at a time,
+  verifies the merged result and cleans up.
+- VS Code background agents can stall on invisible file-write permission
+  requests. If a task implementer stalls, the coordinator checks its worktree
+  and takes over the task itself rather than dispatching a duplicate.
 - Do not launch nested subagents or retry a blocked write through another tool.
   A steering message does not cancel an already-pending permission request;
   never claim it has been cancelled without confirmation.
 
-For epic work, use the existing checkout and integration branch sequentially.
-Do not create, use, inspect, or clean up Git worktrees, and do not create
-per-task branches. Verify each task on the integration branch before
-starting a dependent task. Commit on the epic branch at each approval and
-task status change (see `docs/agents/issue-tracker.md`).
-Do not invoke `implement-spec` or another skill that requires a worktree or
-per-task branch workflow.
+For epic work, follow the epic workflow skill: dispatch ready tasks to parallel
+task implementers, each in its own Git worktree and task branch created from the
+current epic branch, and serialize tasks with shared-code conflicts. Commit on
+the epic branch at each approval and task status change (see
+`docs/agents/issue-tracker.md`). Sequential mode on the epic branch in the main
+checkout remains available when parallel agents are not possible.
 
-This policy overrides instructions to have subagents implement tasks, commit
-work or save research/review reports. It does not waive approval gates, TDD, or
-integrated-result verification.
+This policy does not waive approval gates, TDD, or integrated-result
+verification.
 
 ## Development secrets
 

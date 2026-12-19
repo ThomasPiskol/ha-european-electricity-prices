@@ -56,10 +56,13 @@ inside an epic.
 
 ## Git and workflow constraints
 
-Work sequentially in the existing checkout on the current integration branch. Never create, use,
-inspect, or clean up Git worktrees, and never create per-task branches. Do not use
-`implement-spec` or any skill that requires worktrees or per-task branches.
+Epic work follows the epic workflow skill. The coordinator (main agent) owns the main checkout and
+the epic branch. Each dispatched task gets its own Git worktree and task branch created from the
+current epic branch; its implementer works and commits only there. The coordinator merges green
+task branches into the epic branch one at a time, then deletes the task's worktree and branch once
+the merged result is green and everything worth keeping is committed. Sequential mode, directly on
+the epic branch in the main checkout, remains available. See `AGENTS.md` for agent permissions.
 
 During epic work, commit on the epic branch at each approval (approved stories, approved task plan,
-revised plans) and at each task status change, and commit each task's work with its report. Outside
-epic work, do not commit or publish unless the user asks.
+revised plans) and at each task status change; task implementers commit their work with its report
+on their task branch. Outside epic work, do not commit or publish unless the user asks.
