@@ -30,8 +30,6 @@ ATTRIBUTION = "Data: Bundesnetzagentur | SMARD.de, CC BY 4.0"
 MAX_RESPONSE_BYTES = 5 * 1024 * 1024
 INTERVAL = timedelta(minutes=15)
 INTERVAL_MS = 15 * 60 * 1000
-# SMARD weekly files start on Monday 00:00 Berlin; daylight saving makes a week 169 h.
-WEEK_SPAN_MS = (7 * 24 + 1) * 60 * 60 * 1000
 
 
 def _ms(moment: datetime) -> int:
@@ -63,12 +61,25 @@ def _timestamps(index: object) -> list[int]:
     return sorted(timestamps)
 
 
-def _weekly_file(timestamps: list[int], moment: int) -> int:
-    """Return the weekly file that holds a moment, as the index lists it."""
+def _week_end_ms(week: int) -> int:
+    """Return the start of the next Monday in Berlin; a week can last 167 to 169 h."""
+    monday = datetime.fromtimestamp(week / 1000, DE_LU.timezone)
+    return _ms(monday + timedelta(days=7))
+
+
+def _weekly_file(timestamps: list[int], moment: int) -> int | None:
+    """
+    Return the weekly file that holds a moment, as the index lists it.
+
+    A moment after the newest week has no file yet, because SMARD adds a week
+    when it starts publishing for it; a moment before the oldest never will.
+    """
     starts = [timestamp for timestamp in timestamps if timestamp <= moment]
-    if not starts or moment >= starts[-1] + WEEK_SPAN_MS:
+    if not starts:
         msg = "SMARD's index has no weekly file for the delivery day"
         raise PriceInvalidDataError(msg)
+    if moment >= _week_end_ms(starts[-1]):
+        return None
     return starts[-1]
 
 
@@ -165,8 +176,9 @@ class SmardPriceClient:
         )
         weeks = sorted(
             {
-                _weekly_file(timestamps, moment)
+                week
                 for moment in (_ms(start), _ms(end) - INTERVAL_MS)
+                if (week := _weekly_file(timestamps, moment)) is not None
             }
         )
         rows: list[tuple[int, Decimal | None]] = []

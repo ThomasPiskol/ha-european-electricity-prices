@@ -153,15 +153,21 @@ test -n "$ENTSOE_SECURITY_TOKEN" && echo set || echo missing
 ```
 
 An unset or empty token does not affect building the container, running Home
-Assistant or the test suite; only the live smoke check fails, with a clear
-message.
+Assistant or the test suite; the live smoke check skips ENTSO-E and says so.
 
 - **Local Home Assistant** (`scripts/develop`): select ENTSO-E in the
   integration's config flow and paste the token into its token step. It is stored in `config/.storage`, which is
   gitignored and survives container rebuilds; re-enter it only after deleting
   `config/`.
-- **Live smoke check** (introduced by T-03): reads `ENTSOE_SECURITY_TOKEN` and
-  prints only a shape summary and status/reason codes, never prices, the token,
+- **Live smoke check** (`scripts/live-check`, run it from the repository root
+  with `python scripts/live-check`): checks every data source against its real
+  API through the integration's own clients and reports, for today and tomorrow,
+  the status, the number of intervals, the nulls (missing intervals) and the
+  resolution of each. Energy-Charts requests are spaced to stay within its limit
+  of 2 requests per minute, so the run takes about a minute. ENTSO-E is checked
+  only with `ENTSOE_SECURITY_TOKEN`, which it reads from the environment, and is
+  otherwise skipped and marked as awaiting operator verification. It prints only
+  counts, status/reason codes and a shape summary, never prices, the token,
   token-bearing URLs or raw bodies.
 
 Never print the token, dump `env`, or run token-handling commands under

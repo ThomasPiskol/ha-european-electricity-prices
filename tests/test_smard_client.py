@@ -286,12 +286,25 @@ async def test_unexpected_index_structure_is_invalid_data(
         await client.async_fetch_day(DE_LU, date(2026, 12, 14))
 
 
-@pytest.mark.parametrize("day", [date(2020, 1, 6), date(2026, 12, 16)])
-async def test_day_without_index_entry_is_invalid_data(
-    client: SmardPriceClient, aioclient_mock: AiohttpClientMocker, day: date
+async def test_day_before_the_first_index_entry_is_invalid_data(
+    client: SmardPriceClient, aioclient_mock: AiohttpClientMocker
 ) -> None:
-    """A day before the first entry or beyond the last week has no weekly file."""
+    """A day before the first entry has no weekly file and never will."""
     aioclient_mock.get(INDEX_URL, text=fixture("index_before.json"))
 
     with pytest.raises(PriceInvalidDataError):
-        await client.async_fetch_day(DE_LU, day)
+        await client.async_fetch_day(DE_LU, date(2020, 1, 6))
+
+
+@pytest.mark.parametrize("day", [date(2026, 12, 21), date(2026, 12, 22)])
+async def test_day_beyond_the_newest_week_is_not_published_yet(
+    client: SmardPriceClient, aioclient_mock: AiohttpClientMocker, day: date
+) -> None:
+    """SMARD's index lacks next Monday's week until then: no data, not a failure."""
+    aioclient_mock.get(INDEX_URL, text=fixture("index_newest_week.json"))
+
+    schedule = await client.async_fetch_day(DE_LU, day)
+
+    assert schedule.status is ScheduleStatus.NO_DATA
+    assert schedule.intervals == ()
+    assert [str(call[1]) for call in aioclient_mock.mock_calls] == [INDEX_URL]

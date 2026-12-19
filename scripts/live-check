@@ -1,23 +1,51 @@
 #!/usr/bin/env python3
 # ruff: noqa: T201, S314
-"""Operator-run read-only ENTSO-E response shape check."""
+"""
+Operator-run read-only live check of every data source.
+
+For today and tomorrow (Berlin delivery days) it reports, per data source, the
+number of intervals, the nulls (missing intervals) and the resolution, using the
+integration's own clients. ENTSO-E needs ENTSOE_SECURITY_TOKEN and is skipped,
+awaiting operator verification, without it. It prints no prices, token or
+token-bearing URL.
+"""
 
 from __future__ import annotations
 
 import asyncio
 import os
 import sys
-from datetime import UTC, datetime, time, timedelta
+from datetime import UTC, date, datetime, time, timedelta
+from pathlib import Path
 from xml.etree import ElementTree as ET
 from zoneinfo import ZoneInfo
 
 import aiohttp
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
+from custom_components.german_electricity_prices.energy_charts_client import (
+    EnergyChartsPriceClient,
+)
+from custom_components.german_electricity_prices.price_client import EntsoePriceClient
+from custom_components.german_electricity_prices.price_models import (
+    DE_LU,
+    PriceSchedule,
+)
+from custom_components.german_electricity_prices.price_source import (
+    PriceRateLimitError,
+    PriceSource,
+    PriceSourceError,
+)
+from custom_components.german_electricity_prices.smard_client import SmardPriceClient
 
 API_URL = "https://web-api.tp.entsoe.eu/api"
 ZONE_EIC = "10Y1001A1001A82H"
 ZONE_TIMEZONE = "Europe/Berlin"
 SEQUENCE_FIELD = "classificationSequence_AttributeInstanceComponent.position"
 SDAC_SEQUENCE = "1"
+# Energy-Charts allows 2 requests per minute, so its requests are 31 s apart.
+ENERGY_CHARTS_PACING_SECONDS = 31
 
 
 def _window() -> tuple[datetime, datetime]:
@@ -99,23 +127,88 @@ def _safe_shape(status: int, body: bytes) -> str:
     )
 
 
+def _summary(schedule: PriceSchedule) -> str:
+    """Describe a schedule by counts, never by prices."""
+    minutes = sorted(
+        {
+            int((interval.end - interval.start).total_seconds() // 60)
+            for interval in schedule.intervals
+        }
+    )
+    if not minutes:
+        return f"status={schedule.status} intervals=0 nulls=all resolution=n/a"
+    expected = (schedule.end - schedule.start) // timedelta(minutes=minutes[0])
+    return (
+        f"status={schedule.status} intervals={len(schedule.intervals)} "
+        f"nulls={max(expected - len(schedule.intervals), 0)} "
+        f"resolution={','.join(f'{minute}min' for minute in minutes)}"
+    )
+
+
+def _failure(error: PriceSourceError) -> str:
+    detail = (
+        f" retry_after={error.retry_after}s"
+        if isinstance(error, PriceRateLimitError)
+        else ""
+    )
+    return f"status=error error={type(error).__name__}{detail}"
+
+
+async def _check_source(
+    client: PriceSource, days: list[date], pacing: float = 0
+) -> list[str]:
+    lines: list[str] = []
+    for position, day in enumerate(days):
+        if position:
+            await asyncio.sleep(pacing)
+        try:
+            schedule = await client.async_fetch_day(DE_LU, day)
+        except PriceSourceError as error:
+            outcome = _failure(error)
+        else:
+            outcome = _summary(schedule)
+        lines.append(f"{client.data_source} day={day} {outcome}")
+    return lines
+
+
 async def main() -> int:
-    """Run the operator-owned live shape and invalid-token checks."""
+    """Run the operator-owned live checks of every data source."""
     token = os.environ.get("ENTSOE_SECURITY_TOKEN")
-    if not token:
-        print("ENTSOE_SECURITY_TOKEN is unset or empty", file=sys.stderr)
-        return 2
+    today = datetime.now(DE_LU.timezone).date()
+    days = [today, today + timedelta(days=1)]
+    print(
+        f"live_check checked_at={datetime.now(UTC):%Y-%m-%dT%H:%M:%SZ} "
+        f"zone={DE_LU.code} days={','.join(map(str, days))}"
+    )
 
     start, end = _window()
     async with aiohttp.ClientSession() as session:
-        valid_status, valid_body = await _fetch(session, token, start, end)
-        invalid_status, invalid_body = await _fetch(
-            session, "deliberately-invalid-token", start, end
-        )
+        checks = [
+            _check_source(SmardPriceClient(session), days),
+            _check_source(
+                EnergyChartsPriceClient(session), days, ENERGY_CHARTS_PACING_SECONDS
+            ),
+        ]
+        if token:
+            checks.append(_check_source(EntsoePriceClient(token, session), days))
+        results = await asyncio.gather(*checks)
+        lines = [line for result in results for line in result]
+        if token:
+            valid_status, valid_body = await _fetch(session, token, start, end)
+            invalid_status, invalid_body = await _fetch(
+                session, "deliberately-invalid-token", start, end
+            )
+            lines.append(f"valid_check {_safe_shape(valid_status, valid_body)}")
+            lines.append(f"invalid_check {_safe_shape(invalid_status, invalid_body)}")
+        else:
+            lines.append(
+                "entsoe status=skipped reason=ENTSOE_SECURITY_TOKEN_unset "
+                "awaiting_operator_verification"
+            )
 
-    print(f"valid_check {_safe_shape(valid_status, valid_body)}")
-    print(f"invalid_check {_safe_shape(invalid_status, invalid_body)}")
-    return 0
+    for line in lines:
+        print(line.replace(token, "[redacted]") if token else line)
+    return 1 if any("status=error" in line for line in lines) else 0
 
 
 if __name__ == "__main__":

@@ -2,11 +2,16 @@
 
 A read-only [Home Assistant](https://www.home-assistant.io/) custom integration
 that shows **day-ahead electricity prices for the Germany/Luxembourg
-(DE-LU) bidding zone**, fetched from the
-[ENTSO-E Transparency Platform](https://transparency.entsoe.eu/) with your own
-API token, and turns them into **your dynamic tariff** by adding the surcharges
-from your bill.
+(DE-LU) bidding zone** and turns them into **your dynamic tariff** by adding the
+surcharges from your bill. The prices come from up to three **data sources**:
+the [ENTSO-E Transparency Platform](https://transparency.entsoe.eu/) (needs your
+own API token), [SMARD](https://www.smard.de/) and
+[Energy-Charts](https://www.energy-charts.info/) (no credentials).
 
+- **Data sources**: select any of the three. Each one has its own entities and
+  refresh health, and one **combined price** takes every interval from the first
+  source in your **source priority** that has it, so one late or failing
+  publisher does not leave you without a price.
 - **Price sensors**: current, next, and today's minimum, maximum and average
   price, in EUR/kWh and ready for the Energy dashboard.
 - **Surcharges**: fixed amounts and percentages (for example VAT), managed in
@@ -16,8 +21,8 @@ from your bill.
   automations.
 - **Charts**: a price schedule with a per-surcharge breakdown and an action
   that generates a ready-made [apexcharts-card](https://github.com/RomRider/apexcharts-card).
-- **Robust refresh**: cached prices survive restarts and ENTSO-E outages, and
-  refresh-health sensors tell you how current the data is.
+- **Robust refresh**: cached prices survive restarts and outages of a data
+  source, and refresh-health sensors tell you how current each source's data is.
 - English and German interface.
 
 ![Price chart showing the day-ahead price and surcharges stacked under the dynamic tariff line](docs/2026-12-13-dynamic-tariff/screenshots/08-example-card-with-surcharges.png)
@@ -25,8 +30,9 @@ from your bill.
 *The [example chart card](#price-chart-with-apexcharts) with synthetic prices.*
 
 German Electricity Prices never controls devices. It is an independent project and is **not**
-affiliated with, sponsored by or endorsed by ENTSO-E, its members, the owners
-of the price data or Home Assistant.
+affiliated with, sponsored by or endorsed by ENTSO-E, the Bundesnetzagentur
+(SMARD), Fraunhofer ISE (Energy-Charts), their members, the owners of the price
+data or Home Assistant.
 
 > **Day-ahead prices are wholesale prices, and your tariff is more.** Without
 > surcharges, every price entity reports the wholesale day-ahead price, which
@@ -38,16 +44,19 @@ of the price data or Home Assistant.
 > or calculate bills. See the
 > [decision record](docs/adr/0007-price-entities-report-the-dynamic-tariff.md).
 
-> **Data source:** all price data comes from the
-> [ENTSO-E Transparency Platform](https://transparency.entsoe.eu/), dataset
-> [Energy Prices (Article 12.1.D)](https://transparencyplatform.zendesk.com/hc/en-us/articles/16647234190100-Energy-Prices-12-1-D),
-> retrieved directly from ENTSO-E's API at `https://web-api.tp.entsoe.eu/api`.
-> Use of the data is subject to ENTSO-E's terms; see
-> [Data source, attribution and your responsibilities](#data-source-attribution-and-your-responsibilities).
+> **Data sources:** all price data is the SDAC day-ahead result for DE-LU, and
+> comes directly from the APIs of the
+> [ENTSO-E Transparency Platform](https://transparency.entsoe.eu/),
+> [SMARD](https://www.smard.de/) (Bundesnetzagentur) and
+> [Energy-Charts](https://www.energy-charts.info/) (Fraunhofer ISE), whichever
+> you select. Each source has its own terms; see
+> [Data sources and licensing](#data-sources-and-licensing). **SMARD's licensing
+> of wholesale prices is under review.**
 
 ## Contents
 
 - [Requirements](#requirements)
+- [Data sources and source priority](#data-sources-and-source-priority)
 - [Get an ENTSO-E token](#get-an-entso-e-token)
 - [Installation](#installation)
 - [Setup](#setup)
@@ -61,7 +70,7 @@ of the price data or Home Assistant.
 - [Price chart with ApexCharts](#price-chart-with-apexcharts)
 - [Long-term statistics](#long-term-statistics)
 - [Troubleshooting](#troubleshooting)
-- [Data source, attribution and your responsibilities](#data-source-attribution-and-your-responsibilities)
+- [Data sources and licensing](#data-sources-and-licensing)
 - [Contributing](#contributing)
 - [Project documents](#project-documents)
 - [License](#license)
@@ -71,18 +80,58 @@ of the price data or Home Assistant.
 - Home Assistant **2026.10.4 or newer** (the version this integration is built
   and tested against; `hacs.json` records it as the minimum), which brings its
   own Python. HACS **2.0.5 or newer** if you install through HACS.
-- An ENTSO-E Transparency Platform account with RESTful API access and a
-  security token (see below).
-- Outbound HTTPS access from Home Assistant to `web-api.tp.entsoe.eu`.
+- Only to use ENTSO-E as a data source: an ENTSO-E Transparency Platform
+  account with RESTful API access and a security token (see below). SMARD and
+  Energy-Charts need no account.
+- Outbound HTTPS access from Home Assistant to the hosts of the data sources
+  you select: `web-api.tp.entsoe.eu` (ENTSO-E), `www.smard.de` (SMARD) and
+  `api.energy-charts.info` (Energy-Charts).
 
 Only the DE-LU bidding zone (`10Y1001A1001A82H`) is supported. Other zones,
-standing charges, tariff comparison, intraday markets and historical prices are
-out of scope.
+the EXAA auction, standing charges, tariff comparison, intraday markets and
+historical prices are out of scope.
+
+## Data sources and source priority
+
+All three data sources publish the **same SDAC day-ahead result** for DE-LU,
+along one chain: ENTSO-E, then SMARD, then Energy-Charts. They differ in
+availability and timing, not in price, so a fallback protects against outages
+and publication delays, not against wrong prices. Prices of different sources
+are never compared or reconciled.
+
+| Data source | Credentials | Resolution observed | Notes |
+| --- | --- | --- | --- |
+| **ENTSO-E** (`entsoe`) | Your ENTSO-E security token | 15 minutes | The original publisher. Answers slowly (15 to 30 seconds). |
+| **SMARD** (`smard`) | None | 15 minutes | The Bundesnetzagentur's market data portal. Slots that are not yet published are `null` and are treated as gaps, so a delivery day with nulls is incomplete and is polled again. |
+| **Energy-Charts** (`energy_charts`) | None | 15 minutes | Fraunhofer ISE's API. Allows 2 requests per minute and answers HTTP 429 with a `Retry-After` delay, which is honored. A delivery day that is not published yet is answered with HTTP 404 and is treated as "no data", not as a failure. |
+
+Each source keeps its **own resolution**; the integration does not resample (see
+[How prices are interpreted](#how-prices-are-interpreted)).
+
+The **source priority** is the order of the selected sources, most preferred
+first. The default is ENTSO-E, SMARD, Energy-Charts, and the sources you select
+keep that relative order. The **combined price schedule** takes, **for each
+instant**, the price of the first source in the priority that holds a known
+price interval containing that instant, whether it was just fetched or restored
+from the cache, and whatever that source's refresh health is. Intervals of one
+delivery day can therefore come from different sources, and each interval of the
+combined schedule names its source in `data_source`. A missing value, such as a
+SMARD `null`, is a gap and never a zero price. The [decision
+record](docs/adr/0011-combine-sources-per-instant-by-source-priority.md) has
+the reasoning.
+
+Example: with the default priority, if ENTSO-E and SMARD have no interval for
+the present instant but Energy-Charts has, the combined current price comes
+from Energy-Charts, and its `data_source` attribute says so.
+
+Every source refreshes independently (see
+[Refresh, cache and offline restarts](#refresh-cache-and-offline-restarts)),
+and a failure in one source never affects another source's entities.
 
 ## Get an ENTSO-E token
 
-Each installation fetches directly from ENTSO-E with the token of its own
-operator. There is no shared project token.
+Only needed if you select ENTSO-E. Each installation fetches directly from
+ENTSO-E with the token of its own operator. There is no shared project token.
 
 1. Register and verify an account on the
    [Transparency Platform](https://transparency.entsoe.eu/).
@@ -140,14 +189,14 @@ Once the repository is public:
 
 Each selected data source runs its own refresh. Setup succeeds as long as at
 least one of them delivers prices or has valid cached prices; a data source that
-fails keeps retrying by itself. Until the per-source entities arrive, the
-existing entities follow the first data source in the source priority. An entry
-created before data sources could be chosen keeps using ENTSO-E only.
+fails keeps retrying by itself. The combined entities use whatever the working
+sources know, and each source has its own entities (see [Entities](#entities)).
+An entry created before data sources could be chosen keeps using ENTSO-E only.
 
 Prices are the SDAC day-ahead prices, the coupled European auction with gate
-closure at 12:00 Berlin time. ENTSO-E requests ask for the SDAC series only,
-and any other series is rejected as invalid. An `auction` option stored by an
-earlier version is ignored.
+closure at 12:00 Berlin time, which every data source publishes. ENTSO-E
+requests ask for the SDAC series only, and any other series is rejected as
+invalid. An `auction` option stored by an earlier version is ignored.
 
 Only one DE-LU entry can exist. To change the data sources, their priority or
 the surcharges later, use **Configure** on the entry (see
@@ -274,7 +323,7 @@ A **surcharge** is a named charge added to the day-ahead price, such as a
 supplier markup, network charges, levies or VAT. The prices the integration
 reports are the **dynamic tariff**: the day-ahead price plus all surcharges,
 which is what you pay per kWh. Everything is calculated locally from the cached
-day-ahead prices, so changing a surcharge never contacts ENTSO-E.
+day-ahead prices, so changing a surcharge never contacts a data source.
 
 ### The three kinds of surcharge
 
@@ -361,7 +410,7 @@ with the edited one in its place. It shows "No current price is known yet." when
 no cached interval covers the present instant.
 
 Saving reloads the entry and **recalculates every cached interval**, including
-the earlier intervals of today, without any request to ENTSO-E. Values already
+the earlier intervals of today, without any request to a data source. Values already
 recorded in your history and long-term statistics are not changed.
 
 ## The `german_electricity_prices.get_prices` action
@@ -436,8 +485,8 @@ intervals:
   whose price it is. With the `data_source` field, the intervals are that
   source's own and have no `data_source`.
 - `complete` means uninterrupted coverage of the whole delivery day.
-  `partial` contains only verified intervals. `no_data` means ENTSO-E reported
-  that no prices exist (yet) and `intervals` is empty. Check `status` before
+  `partial` contains only verified intervals. `no_data` means no price is known
+  for the day (yet) and `intervals` is empty. Check `status` before
   trusting the list. For the combined schedule, `status` describes the
   combination, so `complete` can hold even when no single source is complete.
 - The action **fails with an error** rather than returning an empty success
@@ -473,11 +522,11 @@ found. It needs apexcharts-card v3.0.0 or later.
 
 ## How prices are interpreted
 
-- **Native intervals.** Prices keep ENTSO-E's own resolution (15, 30 or 60
-  minutes). German Electricity Prices does not assume 24 hourly prices, resample, invent
-  missing intervals or clamp values. When this integration's live response
-  shape was checked, the current DE-LU data was published in 15-minute
-  intervals; do not hard-code a count.
+- **Native intervals.** Prices keep each data source's own resolution (15, 30 or
+  60 minutes). German Electricity Prices does not assume 24 hourly prices,
+  resample, invent missing intervals or clamp values. When this integration's
+  live response shape was checked, the current DE-LU data of all three sources
+  was published in 15-minute intervals; do not hard-code a count.
 - **Delivery days are Berlin days, timestamps are UTC.** "Today" and
   "tomorrow" are calendar days in `Europe/Berlin`, whatever time zone your Home
   Assistant uses. Schedule timestamps are UTC. For example, the Berlin delivery
@@ -486,7 +535,7 @@ found. It needs apexcharts-card v3.0.0 or later.
   hours and German Electricity Prices does not force 24.
 - **Negative prices are real.** They are kept as published and are never
   clamped to zero.
-- **Currency and unit.** ENTSO-E publishes EUR per MWh. German Electricity Prices divides by
+- **Currency and unit.** All data sources publish EUR per MWh. German Electricity Prices divides by
   1,000 without rounding the stored values, so 100 EUR/MWh is 0.1 EUR/kWh and
   -50 EUR/MWh is -0.05 EUR/kWh. The conversion is the only change made to the
   stored day-ahead prices; surcharges are added on top when the price is
@@ -513,22 +562,29 @@ found. It needs apexcharts-card v3.0.0 or later.
 - A **complete** day is treated as final and is not refetched on a timer. A
   restart or a reload fetches again, which is how a rare correction arrives.
   The exception is the reload that follows a change of your surcharges: it
-  recalculates from the cache and makes no request to ENTSO-E, as long as
+  recalculates from the cache and makes no request to a data source, as long as
   today's and tomorrow's complete schedules were already verified since Home
   Assistant started. A day that is missing or was only restored from the cache
   and not yet verified is requested as usual.
-- Today is polled every 15 minutes until it is complete. Tomorrow is not
+- Every data source refreshes on its own, under the same schedule. Today is
+  polled every 15 minutes until it is complete. Tomorrow is not
   requested before it is normally published, one hour after the SDAC gate
   closure (13:00 Berlin), then every 15 minutes until
   it is complete. The roll-over at Berlin midnight is local and fetches
   nothing.
 - After communication or server errors, retries back off from one minute up to
-  one hour. A rate-limit response (HTTP 429) is honored using ENTSO-E's
-  `Retry-After`. Unusable, conflicting or rejected data is retried hourly.
-  Authentication failures stop retries and ask you for a new token.
+  one hour. A rate-limit response (HTTP 429) is honored using the source's
+  `Retry-After` (ENTSO-E and Energy-Charts; Energy-Charts allows 2 requests per
+  minute). Unusable, conflicting or rejected data is retried hourly.
+  Authentication failures of ENTSO-E stop its retries and ask you for a new
+  token. A delivery day that a source has not published yet is not a failure:
+  SMARD's `null` slots, a day missing from SMARD's weekly files and
+  Energy-Charts' "no content available" answer all leave the day incomplete,
+  and the source is polled again.
 - The current and next delivery-day schedules and the last successful refresh
   time are saved in Home Assistant's storage
-  (`.storage/german_electricity_prices.<entry id>.entsoe`, one file per data
+  (`.storage/german_electricity_prices.<entry id>.<source>`, for example
+  `.entsoe`, `.smard` or `.energy_charts`; one file per data
   source). An older version's `.storage/german_electricity_prices.<entry id>` is
   no longer read; it is deleted when you remove the entry.
   The token and raw responses are not stored there.
@@ -808,20 +864,19 @@ surcharges does not rewrite them.
 The refresh status entity of a data source, for example
 `sensor.german_electricity_prices_entso_e_refresh_status`, and its
 `error_category` attribute tell you which of the following applies to that
-source. Messages never contain your token or raw ENTSO-E
-responses.
+source. Messages never contain your token or raw responses of a data source.
 
 | Symptom or `error_category` | Meaning | What to do |
 | --- | --- | --- |
 | Tomorrow sensor off, `status: no_data`, or the action reports nothing cached for tomorrow | Tomorrow is not published yet, or only partly. This is **not** a failure. | Wait. SDAC prices normally appear shortly after 13:00 Berlin time, occasionally later. German Electricity Prices keeps polling. |
 | `authentication` | ENTSO-E rejected the token (revoked, wrong, or API access not yet granted). | Complete the re-authentication prompt with a valid token; check your ENTSO-E account. Known prices are still used until their intervals end. |
-| `rate_limit` | ENTSO-E is limiting requests for your token. | Nothing; German Electricity Prices waits for the delay ENTSO-E gives. Stop other tools that share the token. |
-| `communication` / `server` | ENTSO-E or the network is unreachable or errored. | Nothing; retries back off up to an hour. Cached prices keep working. |
-| `invalid_data` | ENTSO-E returned a document German Electricity Prices cannot interpret safely. | Retried hourly. If it persists, open an issue with the category (not the data). |
+| `rate_limit` | ENTSO-E is limiting requests for your token, or Energy-Charts for your address (2 requests per minute). | Nothing; German Electricity Prices waits for the delay the source gives. Stop other tools that share the token or address. |
+| `communication` / `server` | The data source or the network is unreachable or errored. | Nothing; retries back off up to an hour. Cached prices keep working. |
+| `invalid_data` | The data source returned a document German Electricity Prices cannot interpret safely. | Retried hourly. If it persists, open an issue with the category (not the data). |
 | `ambiguous_data` | The response contained conflicting prices for the same interval. They are never merged or averaged, so the affected day is not used. | Retried hourly. Open an issue if it persists. |
-| `request_rejected` | ENTSO-E rejected the request itself. | Retried hourly. Open an issue if it persists. |
+| `request_rejected` | The data source rejected the request itself. | Retried hourly. Open an issue if it persists. |
 | `storage` | The price cache could not be saved. | Check disk space and Home Assistant's logs. Prices stay available in memory; a restart before it recovers may lose offline coverage. |
-| Setup shows "failed to set up, retrying" | No usable cache and the first request failed. | Fix the cause above (connection, token); Home Assistant retries automatically. |
+| Setup shows "failed to set up, retrying" | No usable cache and the first request of every selected data source failed. | Fix the cause above (connection, token); Home Assistant retries automatically. |
 | Config-flow error "security token was rejected" | Token invalid, or API access not granted. | Check the token and your ENTSO-E API access. |
 | Price sensors unavailable | No known interval of any selected source covers now (for a source's own price sensor: none of that source). Prices are never carried forward or zeroed. | Check the refresh status entities and wait for recovery. |
 | Setup shows "The stored surcharges are invalid" | The surcharge options in the entry are damaged, for example after editing the storage by hand. Nothing is requested and no price is shown. | If the entry offers **Configure**, add the surcharges again; the menu starts from an empty list when the stored ones cannot be read. Otherwise delete the entry and set it up again. |
@@ -831,63 +886,80 @@ Enable debug logging for `custom_components.german_electricity_prices` when repo
 problem, and review logs before attaching them: the integration does not log the
 token, but you should confirm.
 
-## Data source, attribution and your responsibilities
+## Data sources and licensing
 
-German Electricity Prices is designed to follow the ENTSO-E Transparency Platform
-[Terms of Use](https://transparencyplatform.zendesk.com/hc/en-us/articles/40921911218961-Legal-Terms-and-Conditions).
-By creating an ENTSO-E account and token, you accept those terms yourself.
+German Electricity Prices only retrieves the prices; it does not own them. Each
+data source has its own terms, and by selecting a source (and, for ENTSO-E, by
+creating an account and token) **you** accept them. Nothing here is legal
+advice.
 
-- **Source and attribution.** All price data is published by the
-  **ENTSO-E Transparency Platform**
-  ([transparency.entsoe.eu](https://transparency.entsoe.eu/)), data item
-  [Energy Prices, Article 12.1.D](https://transparencyplatform.zendesk.com/hc/en-us/articles/16647234190100-Energy-Prices-12-1-D)
-  of Regulation (EU) No 543/2013. Every entity of the ENTSO-E source carries the
-  attribution "Data: ENTSO-E Transparency Platform", and the combined entities
-  list the attributions of all selected data sources. If you show or share
-  these values elsewhere, name the same source.
+| Data source | Publisher | Terms and license |
+| --- | --- | --- |
+| ENTSO-E | ENTSO-E Transparency Platform ([transparency.entsoe.eu](https://transparency.entsoe.eu/)), data item [Energy Prices, Article 12.1.D](https://transparencyplatform.zendesk.com/hc/en-us/articles/16647234190100-Energy-Prices-12-1-D) of Regulation (EU) No 543/2013 | [Terms of Use](https://transparencyplatform.zendesk.com/hc/en-us/articles/40921911218961-Legal-Terms-and-Conditions). Day-ahead prices are **not** on ENTSO-E's [list of data available for free re-use](https://transparencyplatform.zendesk.com/hc/article_attachments/40921869379729) under CC-BY 4.0, so rights may rest with the primary owners of the data, and the Terms of Use require their prior agreement for any use that could infringe those rights. |
+| SMARD | Bundesnetzagentur, [SMARD.de](https://www.smard.de/) | [Data use](https://www.smard.de/en/datennutzung) ([German](https://www.smard.de/home/datennutzung)): the market data is licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), credited as "Bundesnetzagentur \| SMARD.de". **SMARD states that it is currently examining the licensing of wholesale prices in the [HEDWIG determination proceedings](https://www.bundesnetzagentur.de/1067894) and aims for a new concept for the use of the data, so the licensing of these prices is under review.** |
+| Energy-Charts | Fraunhofer ISE, [Energy-Charts](https://www.energy-charts.info/) | The [Energy-Charts API](https://api.energy-charts.info/) documents the DE-LU prices as licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) from "Bundesnetzagentur \| SMARD.de" and published without changes. They are SMARD's data, so SMARD's review of the licensing of wholesale prices may concern them as well. |
+
+Check each source's terms again before you rely on the data beyond your own
+home. Keep the review of SMARD's licensing in mind if you show or share prices
+outside Home Assistant.
+
+- **Attribution.** Every entity carries the attribution of its data source:
+  - ENTSO-E: "Data: ENTSO-E Transparency Platform"
+  - SMARD: "Data: Bundesnetzagentur | SMARD.de, CC BY 4.0"
+  - Energy-Charts: "Data: Energy-Charts.info (Fraunhofer ISE), Bundesnetzagentur
+    | SMARD.de, CC BY 4.0"
+
+  The combined entities list the attributions of all selected data sources,
+  separated by semicolons. If you show or share these values elsewhere, name
+  the same sources. CC BY 4.0 allows sharing and adapting with appropriate
+  credit; the German Electricity Prices changes below are such adaptations.
 - **Changes made by German Electricity Prices.** German Electricity Prices changes or adds to the published
   data only as follows:
   - converts them from EUR/MWh to EUR/kWh (divides by 1000);
+  - combines the sources into the combined price schedule by source priority;
   - selects the price for the current and next interval;
   - adds the surcharges you configure to calculate the dynamic tariff, and
     rounds the reported prices to 6 decimal places;
   - calculates daily minimum, maximum and duration-weighted average values
-    from the dynamic tariffs, which ENTSO-E does not publish.
+    from the dynamic tariffs, which the data sources do not publish.
 
-  The cache holds the unchanged day-ahead prices. German Electricity Prices
-  never resamples, clamps or fills in missing intervals, and never merges
-  conflicting data.
+  The cache holds the unchanged day-ahead prices of each source. German
+  Electricity Prices never resamples, clamps or fills in missing intervals, and
+  never merges conflicting data.
 - **Not affiliated, no endorsement.** German Electricity Prices is an independent open-source
   project. It is **not** affiliated with, sponsored by, endorsed by or
-  supported by ENTSO-E, its member transmission system operators, the power
-  exchanges or other primary owners of the data, or Home Assistant. Their
-  names are used only to identify the source of the data. "ENTSO-E" and
-  related names and logos belong to their owners. Do not contact ENTSO-E for
-  support with German Electricity Prices; [open an issue](https://github.com/ThomasPiskol/ha-european-electricity-prices/issues)
+  supported by ENTSO-E, its member transmission system operators, the
+  Bundesnetzagentur, Fraunhofer ISE, the power exchanges or other primary
+  owners of the data, or Home Assistant. Their
+  names are used only to identify the source of the data. "ENTSO-E", "SMARD",
+  "Energy-Charts" and related names and logos belong to their owners. Do not
+  contact them for support with German Electricity Prices; [open an issue](https://github.com/ThomasPiskol/ha-european-electricity-prices/issues)
   here instead.
-- **No warranty on the data.** ENTSO-E does not check the data for accuracy,
-  completeness or timeliness, and neither does German Electricity Prices. You use the data
+- **No warranty on the data.** The publishers do not guarantee the data's
+  accuracy, completeness or timeliness (SMARD excludes liability for it
+  explicitly), and neither does German Electricity Prices. You use the data
   at your own risk and under your own responsibility. Do not rely on it for
-  billing, trading or safety-relevant decisions.
-- **Data rights and redistribution.** Day-ahead prices are **not** on
-  ENTSO-E's
-  [list of data available for free re-use](https://transparencyplatform.zendesk.com/hc/article_attachments/40921869379729)
-  under CC-BY 4.0. Rights may therefore rest with the primary owners of the
-  data, and the Terms of Use require their prior agreement for any use that
-  could infringe those rights. Do not republish, redistribute or resell the
-  data without that agreement. Nothing here is legal advice.
-- **Fair, automated access only through the API.** German Electricity Prices uses only
-  ENTSO-E's machine-to-machine API (`https://web-api.tp.entsoe.eu/api`), never
-  the website. It polls sparingly (see
-  [Refresh, cache and offline restarts](#refresh-cache-and-offline-restarts))
-  and waits for the delay ENTSO-E gives when it rate-limits requests.
+  billing, trading or safety-relevant decisions. The three sources carry the
+  same SDAC result, so a fallback protects against outages and publication
+  delays, not against wrong prices.
+- **Redistribution.** Do not republish, redistribute or resell the data except as
+  each source's terms allow. For ENTSO-E that needs the agreement of the
+  primary data owners.
+- **Fair, automated access only through the APIs.** German Electricity Prices
+  uses only the machine-to-machine interfaces, never the websites:
+  ENTSO-E's API (`https://web-api.tp.entsoe.eu/api`), SMARD's chart data files
+  (`https://www.smard.de/app/chart_data/`) and the Energy-Charts API
+  (`https://api.energy-charts.info/price`). It polls sparingly (see
+  [Refresh, cache and offline restarts](#refresh-cache-and-offline-restarts)),
+  stays within Energy-Charts' limit of 2 requests per minute and waits for the
+  delay a source gives when it rate-limits requests.
 - **No relay.** There is no project-hosted server. Each installation talks to
-  ENTSO-E directly with its own token; the only local copy is the bounded
-  cache in your own Home Assistant storage.
-- **Credentials.** The token is stored in the config entry of your Home
-  Assistant installation. Never publish or share it. This repository contains
-  no credentials and no captured price data; its tests use synthetic
-  documents.
+  the data sources directly; the only local copy is the bounded cache in your
+  own Home Assistant storage.
+- **Credentials.** Only ENTSO-E needs one. The token is stored in the config
+  entry of your Home Assistant installation. Never publish or share it. This
+  repository contains no credentials and no captured price data; its tests use
+  synthetic documents.
 
 ## Contributing
 
@@ -908,10 +980,12 @@ during development. Report security vulnerabilities privately as described in
 - [Dynamic tariff epic: user stories, research and tickets](docs/2026-12-13-dynamic-tariff/tickets.md)
 - [Decision record: price entities report the dynamic tariff](docs/adr/0007-price-entities-report-the-dynamic-tariff.md)
 - [Decision record: entity IDs follow the system language](docs/adr/0008-entity-ids-follow-system-language.md)
+- [German multi-source prices epic: user stories and tasks](docs/2026-12-19-german-multi-source-prices/tasks.md)
+- [Decision record: combine data sources per instant by source priority](docs/adr/0011-combine-sources-per-instant-by-source-priority.md)
 - [Glossary](docs/GLOSSARY.md) and [decision records](docs/adr/)
 
 ## License
 
 The German Electricity Prices source code is licensed under the [MIT License](LICENSE). That
-licence covers the code only, not the ENTSO-E price data it retrieves; see
-[Data source, attribution and your responsibilities](#data-source-attribution-and-your-responsibilities).
+licence covers the code only, not the price data it retrieves; see
+[Data sources and licensing](#data-sources-and-licensing).
