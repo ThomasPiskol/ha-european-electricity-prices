@@ -5,11 +5,24 @@ that shows **day-ahead electricity prices for the Germany/Luxembourg
 (DE-LU) bidding zone**, fetched from the
 [ENTSO-E Transparency Platform](https://transparency.entsoe.eu/) with your own
 API token, and turns them into **your dynamic tariff** by adding the surcharges
-from your bill. It provides current, next and daily-statistic price sensors, a
-"tomorrow's prices are known" sensor, refresh-health sensors, a price schedule
-with a price breakdown for charts, a ready-made chart card generator and an
-action that returns a full price schedule to your automations. The interface is
-available in English and German.
+from your bill.
+
+- **Price sensors**: current, next, and today's minimum, maximum and average
+  price, in EUR/kWh and ready for the Energy dashboard.
+- **Surcharges**: fixed amounts and percentages (for example VAT), managed in
+  the UI with a live preview.
+- **Tomorrow's prices**: a sensor that turns on once tomorrow's complete
+  schedule is known, and an action that returns the full schedule to your
+  automations.
+- **Charts**: a price schedule with a per-surcharge breakdown and an action
+  that generates a ready-made [apexcharts-card](https://github.com/RomRider/apexcharts-card).
+- **Robust refresh**: cached prices survive restarts and ENTSO-E outages, and
+  refresh-health sensors tell you how current the data is.
+- English and German interface.
+
+![Price chart showing the day-ahead price and surcharges stacked under the dynamic tariff line](docs/2026-12-13-dynamic-tariff/screenshots/08-example-card-with-surcharges.png)
+
+*The [example chart card](#price-chart-with-apexcharts) with synthetic prices.*
 
 European Electricity Prices never controls devices. It is an independent project and is **not**
 affiliated with, sponsored by or endorsed by ENTSO-E, its members, the owners
@@ -49,7 +62,9 @@ of the price data or Home Assistant.
 - [Long-term statistics](#long-term-statistics)
 - [Troubleshooting](#troubleshooting)
 - [Data source, attribution and your responsibilities](#data-source-attribution-and-your-responsibilities)
+- [Contributing](#contributing)
 - [Project documents](#project-documents)
+- [License](#license)
 
 ## Requirements
 
@@ -775,6 +790,15 @@ By creating an ENTSO-E account and token, you accept those terms yourself.
   no credentials and no captured price data; its tests use synthetic
   documents.
 
+## Contributing
+
+Bug reports and pull requests are welcome. Report problems in the
+[issue tracker](https://github.com/ThomasPiskol/ha-european-electricity-prices/issues)
+with the `error_category` and debug logs (see [Troubleshooting](#troubleshooting)),
+never your token or captured price data. [CONTRIBUTING.md](CONTRIBUTING.md)
+covers the development setup, tests and how to handle the ENTSO-E token
+during development.
+
 ## Project documents
 
 - [Epic plan, tickets and integration record](docs/2026-12-06-entsoe-day-ahead-prices/tickets.md)
@@ -785,7 +809,8 @@ By creating an ENTSO-E account and token, you accept those terms yourself.
 - [Decision record: price entities report the dynamic tariff](docs/adr/0007-price-entities-report-the-dynamic-tariff.md)
 - [Decision record: entity IDs follow the system language](docs/adr/0008-entity-ids-follow-system-language.md)
 - [Glossary](docs/GLOSSARY.md) and [decision records](docs/adr/)
-- [Contributing and development setup](CONTRIBUTING.md)
+
+## License
 
 The European Electricity Prices source code is licensed under the [MIT License](LICENSE). That
 licence covers the code only, not the ENTSO-E price data it retrieves; see
