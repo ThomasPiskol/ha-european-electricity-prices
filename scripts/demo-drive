@@ -161,11 +161,15 @@ def prices(day: str) -> None:
     intervals = data["intervals"]
     print(
         f"day={day} delivery_date={data['delivery_date']} status={data['status']} "
-        f"refresh_status={data['refresh_status']} "
-        f"error_category={data['error_category']} "
-        f"last_successful_refresh={data['last_successful_refresh']} "
         f"zone={data['zone']} unit={data['unit']} intervals={len(intervals)}"
     )
+    for health in data["data_sources"]:
+        print(
+            f"source={health['data_source']} "
+            f"refresh_status={health['refresh_status']} "
+            f"error_category={health['error_category']} "
+            f"last_successful_refresh={health['last_successful_refresh']}"
+        )
     if intervals:
         print(f"first={intervals[0]['start']} last_end={intervals[-1]['end']}")
 

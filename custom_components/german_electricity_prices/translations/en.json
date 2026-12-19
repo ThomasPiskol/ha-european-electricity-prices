@@ -191,7 +191,7 @@
     "services": {
         "get_prices": {
             "name": "Get prices",
-            "description": "Returns the cached day-ahead price schedule of a Berlin delivery day without contacting ENTSO-E. The response contains zone, delivery_date, timezone, currency, unit, status (complete, partial or no_data), refresh_status (ok, pending or error), last_successful_refresh, error_category and intervals, a list sorted by start. Each interval has the UTC start and end, the price (the dynamic tariff after all surcharges), the day_ahead_price and surcharges, a mapping of each surcharge name to its amount in configured order. All prices and amounts are in EUR/kWh.",
+            "description": "Returns the cached day-ahead price schedule of a Berlin delivery day without contacting a data source. By default it is the combined price schedule of all data sources the entry uses; choose a data source to get only its own schedule. The response contains zone, delivery_date, timezone, currency, unit, status (complete, partial or no_data), data_sources and intervals, a list sorted by start. data_sources lists the refresh health of each source in the response, in priority order: data_source, refresh_status (ok, pending or error), last_successful_refresh and error_category. Each interval has the UTC start and end, the price (the dynamic tariff after all surcharges), the day_ahead_price and surcharges, a mapping of each surcharge name to its amount in configured order, and in the combined schedule the data_source it comes from. All prices and amounts are in EUR/kWh.",
             "fields": {
                 "config_entry_id": {
                     "name": "Entry",
@@ -200,12 +200,16 @@
                 "day": {
                     "name": "Day",
                     "description": "The Berlin delivery day to return."
+                },
+                "data_source": {
+                    "name": "Data source",
+                    "description": "Return only this data source's schedule and refresh health instead of the combined price schedule. The data source must be one the entry uses."
                 }
             }
         },
         "get_chart_card": {
             "name": "Get chart card",
-            "description": "Returns a ready-to-paste apexcharts-card as YAML text, with one stacked column per configured surcharge, in the order they are applied, and a line for the dynamic tariff. The entity IDs are those of the entry's sensors, so renamed entities work. It does not contact ENTSO-E. The response contains card.",
+            "description": "Returns a ready-to-paste apexcharts-card as YAML text that plots the combined price, with one stacked area per configured surcharge, in the order they are applied, and a line for the dynamic tariff. The entity IDs are those of the entry's combined sensors, so renamed entities work. It does not contact any data source. The response contains card.",
             "fields": {
                 "config_entry_id": {
                     "name": "Entry",
@@ -226,6 +230,9 @@
         },
         "no_schedule": {
             "message": "No verified prices are cached for {delivery_date}."
+        },
+        "data_source_not_selected": {
+            "message": "This entry does not use the data source {data_source}."
         },
         "chart_entities_not_found": {
             "message": "The price horizon and current price sensors of this entry were not found. Reload the entry."

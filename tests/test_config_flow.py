@@ -754,6 +754,41 @@ async def test_preview_of_an_added_surcharge_follows_the_saved_ones(
     assert entry.options["surcharges"] == [NETWORK, STROMSTEUER]
 
 
+async def test_preview_uses_the_combined_current_interval(
+    hass: HomeAssistant,
+    sources: dict[DataSource, FakeUpstream],
+    hass_ws_client: WebSocketGenerator,
+) -> None:
+    """ENTSO-E lacks the present hour, so SMARD's 0.0841 is previewed."""
+    today = day_schedule(TODAY, "0.50")
+    sources[DataSource.ENTSOE].responses[TODAY] = replace(
+        today,
+        status=ScheduleStatus.PARTIAL,
+        intervals=today.intervals[:13] + today.intervals[14:],
+    )
+    sources[DataSource.SMARD].responses[TODAY] = day_schedule(TODAY, "0.0841")
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        unique_id=DE_LU.eic,
+        data={
+            CONF_SECURITY_TOKEN: "synthetic-secret",
+            CONF_SOURCE_PRIORITY: ["entsoe", "smard"],
+        },
+        options={"surcharges": [NETWORK]},
+    )
+    entry.add_to_hass(hass)
+    await setup_entry(hass, entry)
+    result = await open_options_step(hass, entry, "add_surcharge")
+    result = await configure(hass, result, {"kind": "fixed"})
+
+    _, event = await preview(
+        hass, hass_ws_client, result, {"name": "Stromsteuer", "value": 3}
+    )
+
+    assert event["event"]["state"] == "0.2341"
+    assert event["event"]["attributes"]["day_ahead_price"] == 0.0841
+
+
 async def test_preview_of_an_edited_surcharge_replaces_it_in_place(
     hass: HomeAssistant,
     upstream: FakeUpstream,
