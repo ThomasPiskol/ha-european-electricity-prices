@@ -37,8 +37,8 @@ if TYPE_CHECKING:
     from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 PRICE = "sensor.german_electricity_prices_current_price"
-STATUS = "sensor.german_electricity_prices_refresh_status"
-LAST_REFRESH = "sensor.german_electricity_prices_last_successful_refresh"
+STATUS = "sensor.german_electricity_prices_entso_e_refresh_status"
+LAST_REFRESH = "sensor.german_electricity_prices_entso_e_last_successful_refresh"
 
 
 def price(hass: HomeAssistant) -> float | None:
@@ -92,7 +92,7 @@ async def test_setup_creates_the_entsoe_coordinator_and_attribution(
     ]
     assert entry.runtime_data.coordinator is coordinators[0]
     attribution = hass.states.get(PRICE).attributes["attribution"]
-    assert attribution == "Source: ENTSO-E Transparency Platform"
+    assert attribution == "Data: ENTSO-E Transparency Platform"
 
 
 async def test_saved_cache_is_bounded_and_holds_no_secret(

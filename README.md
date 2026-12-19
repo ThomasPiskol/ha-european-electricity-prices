@@ -163,8 +163,21 @@ Removing the entry also deletes its cached prices.
 
 ## Entities
 
-All entities share one device and carry the attribution
-"Source: ENTSO-E Transparency Platform". The entity IDs below are the defaults Home Assistant
+All entities share one device, "German Electricity Prices". There are two
+kinds:
+
+- **Combined entities** use the combined price schedule ([decision
+  record](docs/adr/0011-combine-sources-per-instant-by-source-priority.md)):
+  for each instant, the price of the first selected data source, in your source
+  priority, that has an interval for it. Their names have no source in them.
+- **Data source entities** exist once for each selected data source and show
+  only that source's prices and refresh health. Their names start with the
+  source, for example "SMARD current price".
+
+Every entity carries the attribution of its data source, for example
+"Data: Bundesnetzagentur | SMARD.de, CC BY 4.0" for the SMARD entities. The
+combined entities list the attributions of all selected data sources, separated
+by semicolons. The entity IDs below are the defaults Home Assistant
 generates from the names; they can differ if you rename entities or if IDs are
 already taken.
 
@@ -190,17 +203,35 @@ Every price below is the **dynamic tariff**: the day-ahead price plus your
 [surcharges](#surcharges-and-the-dynamic-tariff), rounded to 6 decimal places.
 With no surcharges it equals the day-ahead price.
 
+### Combined entities
+
 | Entity ID | Meaning | Unit/state |
 | --- | --- | --- |
-| `sensor.german_electricity_prices_current_price` | Dynamic tariff of the interval containing the present instant. Attributes: `day_ahead_price` (EUR/kWh) and `surcharges`, a mapping of each surcharge name to its amount (EUR/kWh) in the order they are applied (empty without surcharges). `day_ahead_price` and `surcharges` are absent while the sensor is unavailable. Home Assistant keeps [long-term statistics](#long-term-statistics) for it. | EUR/kWh |
-| `sensor.german_electricity_prices_next_price` | Dynamic tariff of the interval that starts exactly where the current one ends, including the first interval of tomorrow when known. | EUR/kWh |
+| `sensor.german_electricity_prices_current_price` | Dynamic tariff of the interval containing the present instant. Attributes: `day_ahead_price` (EUR/kWh), `surcharges`, a mapping of each surcharge name to its amount (EUR/kWh) in the order they are applied (empty without surcharges), and `data_source`, the data source the interval comes from (`entsoe`, `smard` or `energy_charts`). The attributes are absent while the sensor is unavailable. Home Assistant keeps [long-term statistics](#long-term-statistics) for it. | EUR/kWh |
+| `sensor.german_electricity_prices_next_price` | Dynamic tariff of the interval that starts exactly where the current one ends, including the first interval of tomorrow when known. Its `data_source` attribute names the source of that interval. | EUR/kWh |
 | `sensor.german_electricity_prices_minimum_price_today` | Lowest dynamic tariff of today's delivery day. | EUR/kWh |
 | `sensor.german_electricity_prices_maximum_price_today` | Highest dynamic tariff of today's delivery day. | EUR/kWh |
 | `sensor.german_electricity_prices_average_price_today` | Average dynamic tariff of today's delivery day, **weighted by interval duration**. | EUR/kWh |
-| `sensor.german_electricity_prices_price_horizon` | The **price horizon**: where known prices run out, that is the end of the uninterrupted run of intervals that starts with the current one. A later interval after a gap does not extend it. Unknown, but still available, while no interval covers the present instant. Its `prices` attribute lists the cached price schedule of today's Berlin delivery day, including past intervals, followed by tomorrow's when known. Each entry has `start`, `end` (UTC ISO 8601, start inclusive, end exclusive), `price` (the dynamic tariff), `day_ahead_price` and `surcharges` (name to amount, in order), all prices in EUR/kWh, sorted by `start`, like the [action](#the-german_electricity_pricesget_prices-action) returns them. Missing intervals are absent, never `0`; the list is empty when nothing is cached. The attribute is **not recorded** in history. Used by the [price chart](#price-chart-with-apexcharts). | timestamp |
-| `binary_sensor.german_electricity_prices_tomorrow_data_available` | On only when a **complete** schedule for tomorrow's delivery day is known. | on/off |
-| `sensor.german_electricity_prices_refresh_status` (diagnostic) | Health of the latest refresh: `ok`, `pending` or `error`. Attribute `error_category` is empty unless there is a failure. | enum |
-| `sensor.german_electricity_prices_last_successful_refresh` (diagnostic) | Time of the latest refresh in which every requested day succeeded. | timestamp |
+| `sensor.german_electricity_prices_price_horizon` | The **price horizon**: where known prices run out, that is the end of the uninterrupted run of intervals that starts with the current one. A later interval after a gap does not extend it. Unknown, but still available, while no interval covers the present instant. Its `prices` attribute lists the cached price schedule of today's Berlin delivery day, including past intervals, followed by tomorrow's when known. Each entry has `start`, `end` (UTC ISO 8601, start inclusive, end exclusive), `price` (the dynamic tariff), `day_ahead_price` and `surcharges` (name to amount, in order), all prices in EUR/kWh, and `data_source`, the source the interval comes from, sorted by `start`, like the [action](#the-german_electricity_pricesget_prices-action) returns them. Missing intervals are absent, never `0`; the list is empty when nothing is cached. The attribute is **not recorded** in history. Used by the [price chart](#price-chart-with-apexcharts). | timestamp |
+| `binary_sensor.german_electricity_prices_tomorrow_data_available` | On only when the combined price schedule covers **all** of tomorrow's delivery day, even if no single data source does. | on/off |
+
+The combined entities have no refresh status of their own; refresh health is
+reported for each data source.
+
+### Data source entities
+
+For each selected data source, shown here for SMARD (`smard`); the ENTSO-E
+entities use `entso_e` and the Energy-Charts entities `energy_charts`.
+
+| Entity ID | Meaning | Unit/state |
+| --- | --- | --- |
+| `sensor.german_electricity_prices_smard_current_price` ("SMARD current price") | Dynamic tariff of the interval of this source that contains the present instant. Unavailable when this source has no such interval, whatever the other sources have. Attributes `day_ahead_price` and `surcharges` as for the combined current price. | EUR/kWh |
+| `sensor.german_electricity_prices_smard_price_horizon` ("SMARD price horizon") | The price horizon of this source's own intervals. Its `prices` attribute is this source's price schedule, in the same form as the combined one but without `data_source`. Not recorded in history. | timestamp |
+| `sensor.german_electricity_prices_smard_refresh_status` (diagnostic) | Health of this source's latest refresh: `ok`, `pending` or `error`. Attribute `error_category` is empty unless there is a failure. | enum |
+| `sensor.german_electricity_prices_smard_last_successful_refresh` (diagnostic) | Time of this source's latest refresh in which every requested day succeeded. | timestamp |
+
+A source's own current price does not feed long-term statistics; the combined
+current price does.
 
 Availability rules:
 
@@ -208,10 +239,13 @@ Availability rules:
   An unavailable price is never shown as `0`.
 - The three daily statistics are unavailable unless today's schedule is
   complete. Partial days produce no statistics.
-- The two refresh-health entities and the price horizon are always available so
+- The refresh-health entities and the price horizons are always available so
   that you can see why prices are unavailable.
-- Price sensors advance at interval boundaries and at Berlin midnight from the
-  cached schedule; this does not contact ENTSO-E.
+- The combined entities update whenever any data source's refresh finishes, and
+  at interval boundaries and at Berlin midnight from the cached schedules; this
+  contacts no data source. A source that fails or is late never makes another
+  source's entities unavailable, and the combined entities use the other
+  sources' known prices.
 
 ## Surcharges and the dynamic tariff
 
@@ -426,9 +460,10 @@ found. It needs apexcharts-card v3.0.0 or later.
   interval has not ended) is separate from whether the latest refresh worked.
   A failed refresh does not invalidate prices already known for intervals that
   have not ended, and expired intervals are never carried forward. Read
-  `sensor.german_electricity_prices_refresh_status` and `sensor.german_electricity_prices_last_successful_refresh` to see how
-  recent the data is; a cached "tomorrow available" can be hours old if the
-  status is `error`.
+  each data source's refresh status and last successful refresh entities to see
+  how recent its data is. The combined entities do not depend on refresh health:
+  they use every known interval of every selected source, also those of a
+  source whose refresh failed.
 
 ## Refresh, cache and offline restarts
 
@@ -455,8 +490,8 @@ found. It needs apexcharts-card v3.0.0 or later.
   no longer read; it is deleted when you remove the entry.
   The token and raw responses are not stored there.
 - After a restart, valid cached prices are restored and used immediately, even
-  if ENTSO-E is unreachable. `sensor.german_electricity_prices_refresh_status` is `pending` until the
-  first refresh attempt finishes and `sensor.german_electricity_prices_last_successful_refresh` keeps the
+  if the data source is unreachable. Its refresh status entity is `pending` until the
+  first refresh attempt finishes and its last successful refresh entity keeps the
   *restored* time; a restart is never shown as a successful refresh. Yesterday's
   cache is never used as a current price.
 - If there is **no** usable cache and the first request of **every** selected
@@ -722,8 +757,10 @@ surcharges does not rewrite them.
 
 ## Troubleshooting
 
-`sensor.german_electricity_prices_refresh_status` and its `error_category` attribute tell you which of
-the following applies. Messages never contain your token or raw ENTSO-E
+The refresh status entity of a data source, for example
+`sensor.german_electricity_prices_entso_e_refresh_status`, and its
+`error_category` attribute tell you which of the following applies to that
+source. Messages never contain your token or raw ENTSO-E
 responses.
 
 | Symptom or `error_category` | Meaning | What to do |
@@ -738,9 +775,9 @@ responses.
 | `storage` | The price cache could not be saved. | Check disk space and Home Assistant's logs. Prices stay available in memory; a restart before it recovers may lose offline coverage. |
 | Setup shows "failed to set up, retrying" | No usable cache and the first request failed. | Fix the cause above (connection, token); Home Assistant retries automatically. |
 | Config-flow error "security token was rejected" | Token invalid, or API access not granted. | Check the token and your ENTSO-E API access. |
-| Price sensors unavailable | No known interval covers now. Prices are never carried forward or zeroed. | Check `sensor.german_electricity_prices_refresh_status` and wait for recovery. |
+| Price sensors unavailable | No known interval of any selected source covers now (for a source's own price sensor: none of that source). Prices are never carried forward or zeroed. | Check the refresh status entities and wait for recovery. |
 | Setup shows "The stored surcharges are invalid" | The surcharge options in the entry are damaged, for example after editing the storage by hand. Nothing is requested and no price is shown. | If the entry offers **Configure**, add the surcharges again; the menu starts from an empty list when the stored ones cannot be read. Otherwise delete the entry and set it up again. |
-| Surcharge preview says "No current price is known yet." | No cached interval covers the present instant. | Check `sensor.german_electricity_prices_refresh_status`. You can still save the surcharge. |
+| Surcharge preview says "No current price is known yet." | No cached interval covers the present instant. | Check the refresh status entities. You can still save the surcharge. |
 
 Enable debug logging for `custom_components.german_electricity_prices` when reporting a
 problem, and review logs before attaching them: the integration does not log the
@@ -756,8 +793,9 @@ By creating an ENTSO-E account and token, you accept those terms yourself.
   **ENTSO-E Transparency Platform**
   ([transparency.entsoe.eu](https://transparency.entsoe.eu/)), data item
   [Energy Prices, Article 12.1.D](https://transparencyplatform.zendesk.com/hc/en-us/articles/16647234190100-Energy-Prices-12-1-D)
-  of Regulation (EU) No 543/2013. Every German Electricity Prices entity carries the
-  attribution "Source: ENTSO-E Transparency Platform". If you show or share
+  of Regulation (EU) No 543/2013. Every entity of the ENTSO-E source carries the
+  attribution "Data: ENTSO-E Transparency Platform", and the combined entities
+  list the attributions of all selected data sources. If you show or share
   these values elsewhere, name the same source.
 - **Changes made by German Electricity Prices.** German Electricity Prices changes or adds to the published
   data only as follows:

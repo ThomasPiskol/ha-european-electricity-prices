@@ -109,6 +109,13 @@ the request boundary of all three clients with one `FakeUpstream` each, so
 config-flow and entry-setup tests choose which data sources work or fail; the
 `upstream` fixture is the ENTSO-E one.
 
+Entities are tested through `hass.states` with the `sources` fixture
+(`tests/test_source_entities.py`): a data source's entities read only its own
+coordinator, and the combined entities read the combined price schedule
+(`ElectricityPricesData.combined_schedules`) and listen to every coordinator.
+Entities of a source take the source's name from the `{data_source}` translation
+placeholder.
+
 For DE-LU, test both live-response parsing and cache restoration against the
 zone's EUR currency. No-data schedules have no currency. When testing reloads,
 verify each cached day independently: a failed day must not cause a completed

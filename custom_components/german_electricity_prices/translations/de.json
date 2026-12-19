@@ -215,11 +215,30 @@
                     },
                     "surcharges": {
                         "name": "Aufschläge"
+                    },
+                    "data_source": {
+                        "name": "Datenquelle"
+                    }
+                }
+            },
+            "source_current_price": {
+                "name": "{data_source} aktueller Preis",
+                "state_attributes": {
+                    "day_ahead_price": {
+                        "name": "Day-Ahead-Preis"
+                    },
+                    "surcharges": {
+                        "name": "Aufschläge"
                     }
                 }
             },
             "next_price": {
-                "name": "Nächster Preis"
+                "name": "Nächster Preis",
+                "state_attributes": {
+                    "data_source": {
+                        "name": "Datenquelle"
+                    }
+                }
             },
             "today_minimum_price": {
                 "name": "Tiefstpreis heute"
@@ -238,8 +257,16 @@
                     }
                 }
             },
+            "source_price_horizon": {
+                "name": "{data_source} Preishorizont",
+                "state_attributes": {
+                    "prices": {
+                        "name": "Preise"
+                    }
+                }
+            },
             "refresh_status": {
-                "name": "Aktualisierungsstatus",
+                "name": "{data_source} Aktualisierungsstatus",
                 "state": {
                     "ok": "OK",
                     "pending": "Ausstehend",
@@ -250,19 +277,19 @@
                         "name": "Fehlerkategorie",
                         "state": {
                             "authentication": "Das Sicherheitstoken wurde abgelehnt",
-                            "rate_limit": "Von ENTSO-E begrenzt",
-                            "communication": "ENTSO-E war nicht erreichbar",
-                            "server": "ENTSO-E meldete einen Serverfehler",
-                            "invalid_data": "ENTSO-E hat unbrauchbare Preisdaten geliefert",
-                            "ambiguous_data": "ENTSO-E hat widersprüchliche Preisdaten geliefert",
-                            "request_rejected": "ENTSO-E hat die Preisanfrage abgelehnt",
+                            "rate_limit": "Von der Datenquelle begrenzt",
+                            "communication": "Die Datenquelle war nicht erreichbar",
+                            "server": "Die Datenquelle meldete einen Serverfehler",
+                            "invalid_data": "Die Datenquelle hat unbrauchbare Preisdaten geliefert",
+                            "ambiguous_data": "Die Datenquelle hat widersprüchliche Preisdaten geliefert",
+                            "request_rejected": "Die Datenquelle hat die Preisanfrage abgelehnt",
                             "storage": "Zwischengespeicherte Preise konnten nicht gelesen oder gespeichert werden"
                         }
                     }
                 }
             },
             "last_successful_refresh": {
-                "name": "Letzte erfolgreiche Aktualisierung"
+                "name": "{data_source} letzte erfolgreiche Aktualisierung"
             }
         }
     }

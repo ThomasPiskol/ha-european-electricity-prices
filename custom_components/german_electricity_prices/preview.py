@@ -83,7 +83,7 @@ async def ws_start_preview(
 
     entry = flow.config_entry
     interval = (
-        current_interval(entry.runtime_data.coordinator.data, dt_util.utcnow())
+        current_interval(entry.runtime_data.combined_schedules, dt_util.utcnow())
         if entry.state is ConfigEntryState.LOADED
         else None
     )

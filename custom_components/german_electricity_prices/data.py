@@ -2,10 +2,11 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from typing import TYPE_CHECKING
 
+from .combine import combine_schedules
 from .const import CONF_SOURCE_PRIORITY, CONF_SURCHARGES, DOMAIN
 from .price_source import DataSource
 from .refresh import RetryState
@@ -31,11 +32,39 @@ class ElectricityPricesData:
     coordinators: tuple[ElectricityPricesDataUpdateCoordinator, ...]
     integration: Integration
     surcharges: tuple[Surcharge, ...]
+    _combined: (
+        tuple[
+            tuple[tuple[PriceSchedule, ...], ...],
+            tuple[PriceSchedule, ...],
+        ]
+        | None
+    ) = field(default=None, init=False, repr=False)
 
     @property
     def coordinator(self) -> ElectricityPricesDataUpdateCoordinator:
-        """Return the highest-priority data source's coordinator, used by entities."""
+        """Return the highest-priority data source's coordinator, used by actions."""
         return self.coordinators[0]
+
+    @property
+    def combined_schedules(self) -> tuple[PriceSchedule, ...]:
+        """
+        Return the combined price schedule of the sources' known prices.
+
+        The combination follows the source priority and ignores refresh health.
+        It is recomputed only when a source's schedules changed.
+        """
+        known = tuple(coordinator.data or () for coordinator in self.coordinators)
+        if self._combined is None or self._combined[0] != known:
+            combined = combine_schedules(
+                {
+                    coordinator.data_source: schedules
+                    for coordinator, schedules in zip(
+                        self.coordinators, known, strict=True
+                    )
+                }
+            )
+            self._combined = (known, combined)
+        return self._combined[1]
 
 
 def entry_surcharges(entry: ConfigEntry) -> tuple[Surcharge, ...]:

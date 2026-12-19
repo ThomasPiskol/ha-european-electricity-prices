@@ -18,6 +18,15 @@ class DataSource(StrEnum):
     SMARD = "smard"
     ENERGY_CHARTS = "energy_charts"
 
+    @property
+    def display_name(self) -> str:
+        """Return the publisher's name, the same in every language."""
+        return {
+            DataSource.ENTSOE: "ENTSO-E",
+            DataSource.SMARD: "SMARD",
+            DataSource.ENERGY_CHARTS: "Energy-Charts",
+        }[self]
+
 
 SOURCE_PRIORITY: tuple[DataSource, ...] = tuple(DataSource)
 
