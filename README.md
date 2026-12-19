@@ -25,9 +25,9 @@ own API token), [SMARD](https://www.smard.de/) and
   source, and refresh-health sensors tell you how current each source's data is.
 - English and German interface.
 
-![Price chart showing the day-ahead price and surcharges stacked under the dynamic tariff line](docs/2026-12-13-dynamic-tariff/screenshots/08-example-card-with-surcharges.png)
+![Price chart showing the day-ahead price and surcharges stacked under the dynamic tariff line](docs/2026-12-19-german-multi-source-prices/screenshots/18-readme-example-chart-card.png)
 
-*The [example chart card](#price-chart-with-apexcharts) with synthetic prices.*
+*The [example chart card](#price-chart-with-apexcharts) with live prices and two example surcharges, rendered with apexcharts-card v3.2.0.*
 
 German Electricity Prices never controls devices. It is an independent project and is **not**
 affiliated with, sponsored by or endorsed by ENTSO-E, the Bundesnetzagentur

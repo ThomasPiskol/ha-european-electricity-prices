@@ -553,6 +553,7 @@ values differ from the table above because the prices move every 15 minutes.
 | 9 | [15](screenshots/15-after-removing-smard.png) | After confirming: 11 entities, no SMARD entities, the combined entities intact |
 | 6 | [16](screenshots/16-example-chart-card.png) | The [example chart card](../../examples/apexcharts-price-chart.yaml) rendered with apexcharts-card v3.2.0 on live prices from Energy-Charts with two surcharges (Grid fees 8.5 ct/kWh, VAT 19 %): header 30.51 ct/kWh, "Now" marker, day-ahead and surcharge areas under the dynamic tariff line |
 | 6 | [17](screenshots/17-generated-chart-card.png) | The card from `get_chart_card`: one area per surcharge ("Grid fees", "VAT") under the dynamic tariff line, same prices |
+| 6 | [18](screenshots/18-readme-example-chart-card.png) | The example card alone, cropped, as used in the README: header 30.19 ct/kWh |
 
 Screenshots 16 and 17 were taken in a third run (16:10 to 16:15 UTC) on a fresh
 instance with only SMARD and Energy-Charts selected, the combined price coming
