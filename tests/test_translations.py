@@ -163,3 +163,24 @@ def test_setup_flow_is_worded_in_every_language(language: str) -> None:
         *(f"selector.data_source.options.{source.value}" for source in DataSource),
     ]
     assert [key for key in keys if not strings.get(key, "").strip()] == []
+
+
+@pytest.mark.parametrize("language", ["en", "de"])
+def test_source_options_are_worded_in_every_language(language: str) -> None:
+    """Each menu entry, step, field and error of the source options exists."""
+    strings = _strings(TRANSLATIONS / f"{language}.json")
+
+    keys = [
+        "options.step.init.menu_options.data_sources",
+        "options.step.init.menu_options.source_priority",
+        "options.step.data_sources.description",
+        "options.step.data_sources.data.data_sources",
+        "options.step.confirm_remove_sources.description",
+        "options.step.token.description",
+        "options.step.token.data.security_token",
+        "options.step.source_priority.description",
+        "options.step.source_priority.data.source",
+        "options.step.source_priority.data.position",
+        "options.error.no_data_source",
+    ]
+    assert [key for key in keys if not strings.get(key, "").strip()] == []

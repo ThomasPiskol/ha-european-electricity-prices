@@ -11,6 +11,7 @@ from homeassistant.exceptions import (
     ConfigEntryNotReady,
 )
 from homeassistant.helpers import config_validation as cv
+from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.loader import async_get_loaded_integration
 
@@ -27,6 +28,7 @@ from .data import (
     store_verified,
 )
 from .energy_charts_client import EnergyChartsPriceClient
+from .entity import entity_unique_id
 from .price_cache import PriceCache, async_remove_caches
 from .price_client import EntsoePriceClient
 from .price_source import DataSource
@@ -60,6 +62,8 @@ async def async_setup_entry(
     except SurchargeError as error:
         msg = f"The stored surcharges are invalid ({error})"
         raise ConfigEntryError(msg) from error
+    sources = _price_sources(hass, entry)
+    await _async_remove_unselected_sources(hass, entry, sources)
     coordinators = tuple(
         ElectricityPricesDataUpdateCoordinator(
             hass,
@@ -68,7 +72,7 @@ async def async_setup_entry(
             PriceCache(hass, entry.entry_id, source.data_source),
             entry_retry_state(hass, entry, source.data_source),
         )
-        for source in _price_sources(hass, entry)
+        for source in sources
     )
     entry.runtime_data = ElectricityPricesData(
         coordinators=coordinators,
@@ -87,6 +91,31 @@ async def async_setup_entry(
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
 
     return True
+
+
+async def _async_remove_unselected_sources(
+    hass: HomeAssistant,
+    entry: ElectricityPricesConfigEntry,
+    selected: tuple[PriceSource, ...],
+) -> None:
+    """
+    Delete what the data sources the entry no longer uses left behind.
+
+    This runs while the entry is not loaded, after the options flow removed a
+    source: its entities leave the entity registry and its cache is deleted.
+    Doing it here also finishes a removal that an earlier reload did not.
+    """
+    kept = {source.data_source for source in selected}
+    registry = er.async_get(hass)
+    for data_source in DataSource:
+        if data_source in kept:
+            continue
+        prefix = entity_unique_id(entry, "", data_source)
+        for registered in er.async_entries_for_config_entry(registry, entry.entry_id):
+            if registered.unique_id.startswith(prefix):
+                registry.async_remove(registered.entity_id)
+        await PriceCache(hass, entry.entry_id, data_source).async_remove()
+        hass.data.get(DOMAIN, {}).get(entry.entry_id, {}).pop(data_source, None)
 
 
 async def _async_first_refresh(
@@ -150,7 +179,12 @@ def _price_sources(
     return tuple(sources)
 
 
-def _surcharges_changed(entry: ElectricityPricesConfigEntry) -> bool:
+def _settings_changed(entry: ElectricityPricesConfigEntry) -> bool:
+    """Tell whether the entry's data sources or surcharges changed since loading."""
+    if entry_source_priority(entry) != tuple(
+        coordinator.data_source for coordinator in entry.runtime_data.coordinators
+    ):
+        return True
     try:
         return entry_surcharges(entry) != entry.runtime_data.surcharges
     except SurchargeError:
@@ -163,7 +197,7 @@ async def async_unload_entry(
 ) -> bool:
     """Unload platforms; the coordinator cancels its timer and the cache is kept."""
     unloaded = await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
-    if unloaded and _surcharges_changed(entry):
+    if unloaded and _settings_changed(entry):
         # The reload that follows recalculates from the cache, so a data source
         # need not verify again what this process has already verified.
         for coordinator in entry.runtime_data.coordinators:

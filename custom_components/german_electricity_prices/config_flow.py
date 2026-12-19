@@ -240,13 +240,14 @@ class ElectricityPricesFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
 
 
 class ElectricityPricesOptionsFlow(config_entries.OptionsFlowWithReload):
-    """Manage the surcharges of an entry."""
+    """Manage the data sources and surcharges of an entry."""
 
     def __init__(self) -> None:
-        """Remember which surcharge a form adds or edits, and a pending removal."""
+        """Remember which surcharge a form adds or edits, and pending changes."""
         self._kind = SurchargeKind.FIXED
         self._index: int | None = None
         self._removal_indexes: list[int] = []
+        self._selection: list[DataSource] = []
 
     def _surcharges(self) -> tuple[Surcharge, ...]:
         """Return the stored surcharges; unusable stored options count as none."""
@@ -267,11 +268,180 @@ class ElectricityPricesOptionsFlow(config_entries.OptionsFlowWithReload):
     async def async_step_init(
         self, _user_input: dict | None = None
     ) -> config_entries.ConfigFlowResult:
-        """Offer the surcharge actions that make sense now."""
-        menu = ["add_surcharge"]
+        """Offer the actions that make sense now."""
+        menu = ["data_sources"]
+        if len(entry_source_priority(self.config_entry)) > 1:
+            menu.append("source_priority")
+        menu.append("add_surcharge")
         if self._surcharges():
             menu += ["edit_surcharge", "remove_surcharge", "reorder_surcharges"]
         return self.async_show_menu(step_id="init", menu_options=menu)
+
+    def _save_sources(
+        self, sources: Sequence[DataSource], token: str | None = None
+    ) -> config_entries.ConfigFlowResult:
+        """
+        Store the sources, most preferred first, and reload.
+
+        The token is the credential of ENTSO-E: it is kept only while ENTSO-E
+        is selected. The sources live in the entry's data, where the setup flow
+        put them, so the reload is requested here: the options stay as they were.
+        """
+        data = {
+            **self.config_entry.data,
+            CONF_SOURCE_PRIORITY: [source.value for source in sources],
+        }
+        if DataSource.ENTSOE not in sources:
+            data.pop(CONF_SECURITY_TOKEN, None)
+        elif token is not None:
+            data[CONF_SECURITY_TOKEN] = token
+        if self.hass.config_entries.async_update_entry(self.config_entry, data=data):
+            self.hass.config_entries.async_schedule_reload(self.config_entry.entry_id)
+        return self.async_create_entry(data=dict(self.config_entry.options))
+
+    def _needs_token(self) -> bool:
+        return DataSource.ENTSOE in self._selection and not self.config_entry.data.get(
+            CONF_SECURITY_TOKEN
+        )
+
+    async def async_step_data_sources(
+        self, user_input: dict | None = None
+    ) -> config_entries.ConfigFlowResult:
+        """
+        Choose the data sources.
+
+        Sources that stay keep their priority; added ones rank last.
+        """
+        current = entry_source_priority(self.config_entry)
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            chosen = set(user_input[CONF_DATA_SOURCES])
+            if not chosen:
+                errors[CONF_DATA_SOURCES] = "no_data_source"
+            else:
+                self._selection = [source for source in current if source in chosen]
+                self._selection += [
+                    source
+                    for source in SOURCE_PRIORITY
+                    if source in chosen and source not in current
+                ]
+                if any(source not in chosen for source in current):
+                    return await self.async_step_confirm_remove_sources()
+                return await self._async_save_or_ask_for_token()
+
+        return self.async_show_form(
+            step_id="data_sources",
+            data_schema=vol.Schema(
+                {
+                    vol.Required(
+                        CONF_DATA_SOURCES,
+                        default=(user_input or {}).get(
+                            CONF_DATA_SOURCES, [source.value for source in current]
+                        ),
+                    ): SelectSelector(
+                        SelectSelectorConfig(
+                            options=[source.value for source in SOURCE_PRIORITY],
+                            multiple=True,
+                            mode=SelectSelectorMode.LIST,
+                            translation_key="data_source",
+                        )
+                    ),
+                }
+            ),
+            errors=errors,
+        )
+
+    async def async_step_confirm_remove_sources(
+        self, user_input: dict | None = None
+    ) -> config_entries.ConfigFlowResult:
+        """Remove the unselected sources once the operator confirms."""
+        if user_input is not None:
+            return await self._async_save_or_ask_for_token()
+        removed = [
+            source.display_name
+            for source in entry_source_priority(self.config_entry)
+            if source not in self._selection
+        ]
+        return self.async_show_form(
+            step_id="confirm_remove_sources",
+            data_schema=vol.Schema({}),
+            description_placeholders={"sources": ", ".join(removed)},
+        )
+
+    async def _async_save_or_ask_for_token(
+        self,
+    ) -> config_entries.ConfigFlowResult:
+        if self._needs_token():
+            return await self.async_step_token()
+        return self._save_sources(self._selection)
+
+    async def async_step_token(
+        self, user_input: dict | None = None
+    ) -> config_entries.ConfigFlowResult:
+        """Ask for the token of a newly selected ENTSO-E and check it live."""
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            errors = await async_validate(self.hass, user_input[CONF_SECURITY_TOKEN])
+            if not errors:
+                return self._save_sources(
+                    self._selection, user_input[CONF_SECURITY_TOKEN]
+                )
+
+        return self.async_show_form(
+            step_id="token",
+            data_schema=vol.Schema(
+                {
+                    vol.Required(
+                        CONF_SECURITY_TOKEN,
+                        default=(user_input or {}).get(
+                            CONF_SECURITY_TOKEN, vol.UNDEFINED
+                        ),
+                    ): TextSelector(
+                        TextSelectorConfig(type=TextSelectorType.PASSWORD),
+                    ),
+                }
+            ),
+            errors=errors,
+            description_placeholders=TOKEN_HELP_PLACEHOLDERS,
+        )
+
+    async def async_step_source_priority(
+        self, user_input: dict | None = None
+    ) -> config_entries.ConfigFlowResult:
+        """Move one data source to a new position."""
+        sources = list(entry_source_priority(self.config_entry))
+        if user_input is not None:
+            moved = DataSource(user_input["source"])
+            sources.remove(moved)
+            sources.insert(int(user_input["position"]) - 1, moved)
+            return self._save_sources(sources)
+        return self.async_show_form(
+            step_id="source_priority",
+            data_schema=vol.Schema(
+                {
+                    vol.Required("source"): SelectSelector(
+                        SelectSelectorConfig(
+                            options=[
+                                SelectOptionDict(
+                                    value=source.value,
+                                    label=f"{index + 1}. {source.display_name}",
+                                )
+                                for index, source in enumerate(sources)
+                            ],
+                            mode=SelectSelectorMode.DROPDOWN,
+                        )
+                    ),
+                    vol.Required("position", default=1): NumberSelector(
+                        NumberSelectorConfig(
+                            mode=NumberSelectorMode.BOX,
+                            min=1,
+                            max=len(sources),
+                            step=1,
+                        )
+                    ),
+                }
+            ),
+        )
 
     async def async_step_add_surcharge(
         self, user_input: dict | None = None

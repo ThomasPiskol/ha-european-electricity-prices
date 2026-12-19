@@ -149,10 +149,11 @@ closure at 12:00 Berlin time. ENTSO-E requests ask for the SDAC series only,
 and any other series is rejected as invalid. An `auction` option stored by an
 earlier version is ignored.
 
-Only one DE-LU entry can exist. To change the surcharges later, use
-**Configure** on the entry (see
-[Surcharges and the dynamic tariff](#surcharges-and-the-dynamic-tariff)); the
-entry reloads.
+Only one DE-LU entry can exist. To change the data sources, their priority or
+the surcharges later, use **Configure** on the entry (see
+[Change data sources and their priority](#change-data-sources-and-their-priority)
+and [Surcharges and the dynamic tariff](#surcharges-and-the-dynamic-tariff));
+the entry reloads.
 
 When ENTSO-E rejects the token, Home Assistant marks the entry as needing
 re-authentication (**Settings > Devices & services**). Enter a new token; the
@@ -160,6 +161,26 @@ entry, entities and their IDs stay unchanged. An entry that does not use
 ENTSO-E has no token and is never asked to re-authenticate.
 
 Removing the entry also deletes its cached prices.
+
+### Change data sources and their priority
+
+Go to **Settings > Devices & services**, open the German Electricity Prices
+entry and choose **Configure**. The menu offers, before the surcharge entries:
+
+- **Data sources**: a multi-select of ENTSO-E, SMARD and Energy-Charts showing
+  the current selection. At least one source must stay selected. A source you
+  add ranks last in the source priority. Adding ENTSO-E asks for the security
+  token and checks it with a live request, as at setup, unless a token is
+  already stored. Removing a source asks for confirmation first.
+- **Source priority**: pick a data source and its new position, the same way
+  surcharges are reordered. It only appears while two or more sources are
+  selected. The combined entities take, for each moment, the price of the
+  first source in this order that knows it.
+
+After a change the entry reloads. A removed source's entities are deleted from
+the entity registry and its cached prices are deleted; removing ENTSO-E also
+deletes the stored security token. Sources that stay selected are not asked for
+prices they have already fetched and that are still fresh.
 
 ## Entities
 
