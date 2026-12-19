@@ -185,6 +185,33 @@ locally, but public HACS validation/installation requires an owner-controlled
 public repository. A skipped job is not a passed validation, and contributors
 must not change visibility to make it run.
 
+## Releases
+
+Users get updates through HACS and the Home Assistant Marketplace, which use the
+tag of the latest **published GitHub release** as the version. Releases follow
+[Semantic Versioning](https://semver.org); while the version is `0.x`, a breaking
+change bumps the minor version.
+
+- Add changes to `CHANGELOG.md` under `## Unreleased` as you merge them. That
+  section becomes the release notes users read in the update entity, so put
+  required user actions first.
+- To release, run the **Release** workflow from `main` in the Actions tab and
+  pick `patch`, `minor` or `major`. Choose `as-is` to release the version in
+  `manifest.json` unchanged, as for the first release. Tick `dry_run` to only
+  see the next version, the notes and the file changes.
+- The workflow first runs lint, tests and the hassfest and HACS validation. It
+  then bumps `manifest.json`, renames `## Unreleased` to the version in
+  `CHANGELOG.md`, commits that to `main`, tags `vX.Y.Z` and publishes the
+  release. With nothing under `## Unreleased` GitHub generates the notes.
+- `manifest.json` holds the current version. The workflow refuses to release if
+  the tag already exists or the latest tag differs from the manifest version, so
+  never edit the version by hand or tag manually.
+- `main` must stay open to the workflow's push. If you protect it, allow
+  `github-actions[bot]` to bypass the rule.
+
+`scripts/release.py` does the version and changelog work; its tests are in
+`tests/test_release.py`. See [ADR-0012](docs/adr/0012-release-by-manual-workflow-from-manifest-version.md).
+
 ## Dependency updates
 
 The repository ships configuration for **two** dependency update tools. Use
