@@ -24,8 +24,8 @@ flowchart TB
   classDef todo fill:#cf222e,stroke:#82071e,color:#ffffff,stroke-width:2px,stroke-dasharray:6 4
   class T01 done
   class T02 done
-  class T03,T06 done
-  class T04,T05 inflight
+  class T03,T04,T06 done
+  class T05 inflight
   class T07,T08,T09,T10,T11,T12 todo
 ```
 
@@ -36,7 +36,7 @@ flowchart TB
 | 🟢 [T-01: Rename to German Electricity Prices](tasks/T-01-rename-german-electricity-prices.md) | none | `e31d3b2` |
 | 🟢 [T-02: Remove the auction choice](tasks/T-02-remove-auction-choice.md) | T-01 | `1236727` |
 | 🟢 [T-03: Source-neutral refresh per data source](tasks/T-03-source-neutral-refresh.md) | T-02 | `9836844` |
-| 🔶 [T-04: SMARD data source](tasks/T-04-smard-data-source.md) | T-03 | |
+| 🟢 [T-04: SMARD data source](tasks/T-04-smard-data-source.md) | T-03 | `a9aad62` |
 | 🔶 [T-05: Energy-Charts data source](tasks/T-05-energy-charts-data-source.md) | T-03 | |
 | 🟢 [T-06: Combined price schedule](tasks/T-06-combined-price-schedule.md) | T-03 | `78063d1` |
 | 🟥 [T-07: Choose data sources at setup](tasks/T-07-choose-data-sources-at-setup.md) | T-04, T-05 | |
