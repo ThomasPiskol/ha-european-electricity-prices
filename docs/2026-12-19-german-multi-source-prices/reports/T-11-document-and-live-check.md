@@ -149,7 +149,7 @@ is covered as above.
 - Baseline `python -m pytest -q`: 410 passed.
 - `python -m pytest -q`: 411 passed.
 - `python -m ruff check .`: all checks passed.
-- `python -m ruff format . --check`: 205 files already formatted.
+- `python -m ruff format . --check`: 206 files already formatted.
 - `python scripts/live-check`: see above.
 
 ## Deviations and open points
