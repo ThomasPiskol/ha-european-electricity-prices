@@ -494,8 +494,9 @@ intervals:
 
 ## The `german_electricity_prices.get_chart_card` action
 
-Returns a ready-to-paste [apexcharts-card](#price-chart-with-apexcharts) as YAML
-text in the response field `card`. The card plots the **combined price**: it
+Returns a ready-to-paste [apexcharts-card](#price-chart-with-apexcharts) as the
+response itself: the response is the card configuration, with `type:` at the top
+level. The card plots the **combined price**: it
 reads the combined price horizon and current price sensors, not those of a
 single data source. The card stacks one stepped area for the
 day-ahead price and **one stepped area per configured surcharge**, in the order
@@ -509,8 +510,8 @@ everything in ct/kWh. It reads only the cache and never contacts a data source.
 | --- | --- |
 | `config_entry_id` | The German Electricity Prices entry (pick it in the UI). |
 
-To use it, call the action from **Developer tools > Actions**, copy the value
-of `card`, then edit a dashboard, add a **Manual** card and paste it. The
+To use it, call the action from **Developer tools > Actions**, copy the whole
+response, then edit a dashboard, add a **Manual** card and paste it. The
 entity IDs in the card are read from the entity registry, so renamed entities
 and German entity IDs work. The card is plain text: **generate it again after
 you change your surcharges**. Surcharge names with quotes, backslashes, colons
@@ -722,6 +723,28 @@ update_interval: 5min
 now:
   show: true
   label: Now
+yaxis:
+  - id: price
+    min: |
+      [[[
+        const tops = [0];
+        for (const p of states['sensor.german_electricity_prices_price_horizon']?.attributes.prices ?? []) {
+          tops.push(p.day_ahead_price * 100, p.price * 100);
+        }
+        const m = Math.min(...tops);
+        const s = 10 ** Math.floor(Math.log10(Math.abs(m) || 1));
+        return Math.floor(m / s) * s;
+      ]]]
+    max: |
+      [[[
+        const tops = [0];
+        for (const p of states['sensor.german_electricity_prices_price_horizon']?.attributes.prices ?? []) {
+          tops.push(p.day_ahead_price * 100, p.price * 100);
+        }
+        const m = Math.max(...tops);
+        const s = 10 ** Math.floor(Math.log10(Math.abs(m) || 1));
+        return Math.ceil(m / s) * s;
+      ]]]
 apex_config:
   legend:
     show: true
@@ -816,18 +839,12 @@ orange area is empty and the line follows the blue area.
   surcharges that make up for it. This is why the series are areas:
   apexcharts-card stacks negative columns apart from the positive ones, so the
   surcharges would start at zero and reach above the line.
-- **Axis height.** apexcharts-card sizes the Y axis for the sum of all three
-  series, which counts the dynamic tariff line on top of the areas it
-  already equals. The chart therefore has headroom above the line. You can
-  tighten it by adding this to the card, and
-  `yaxis_id: price` to every series:
-
-  ```yaml
-  yaxis:
-    - id: price
-      decimals: 0
-      max: "[[[ return value / 2; ]]]"
-  ```
+- **Axis height.** apexcharts-card sizes a stacked Y axis for the sum of all
+  series, which counts the dynamic tariff line on top of the areas it already
+  equals, and stacks negative values apart. The card therefore sets the `min`
+  and `max` of its `yaxis` from the stacked prices themselves, rounded outwards
+  to a whole step, so the axis follows the prices shown, including negative
+  ones.
 
 - **EUR/kWh instead of ct/kWh.** The chart shows ct/kWh because the `prices`
   attribute and the sensors are in EUR/kWh and the card multiplies by 100. To

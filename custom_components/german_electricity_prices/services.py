@@ -135,7 +135,7 @@ async def _async_get_chart_card(call: ServiceCall) -> dict[str, Any]:
         raise ServiceValidationError(
             translation_domain=DOMAIN, translation_key="chart_entities_not_found"
         )
-    return {"card": build_chart_card(horizon, current, entry.runtime_data.surcharges)}
+    return build_chart_card(horizon, current, entry.runtime_data.surcharges)
 
 
 async def _async_get_prices(call: ServiceCall) -> dict[str, Any]:

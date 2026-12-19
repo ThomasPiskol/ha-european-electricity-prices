@@ -5,8 +5,6 @@ from __future__ import annotations
 import json
 from typing import TYPE_CHECKING, Any
 
-import yaml
-
 if TYPE_CHECKING:
     from .tariff import Surcharge
 
@@ -24,6 +22,30 @@ SURCHARGE_COLORS = (
     "#ff8a65",
 )
 _UNIT = "ct/kWh"
+
+
+def _js(value: str) -> str:
+    # A JSON string is a valid JavaScript literal; "]" must not end the code.
+    return json.dumps(value).replace("]", "\\u005d")
+
+
+def _axis_bound(horizon: str, names: list[str], rounding: str) -> str:
+    # apexcharts-card sizes a stacked axis for the sum of all series, which
+    # counts the dynamic tariff line on top of the areas it already equals, and
+    # stacks negative values apart. The range is computed from the running
+    # totals the areas are drawn at instead, rounded outwards to a whole step.
+    names_js = ", ".join(_js(name) for name in names)
+    bound = "min" if rounding == "floor" else "max"
+    return (
+        "[[[ const tops = [0]; "
+        f"for (const p of states[{_js(horizon)}]?.attributes.prices ?? []) "
+        "{ let top = 0; "
+        f"for (const part of [p.day_ahead_price, ...[{names_js}]"
+        ".map((n) => p.surcharges[n] ?? 0)]) { top += part * 100; tops.push(top); } } "
+        f"const m = Math.{bound}(...tops); "
+        "const s = 10 ** Math.floor(Math.log10(Math.abs(m) || 1)); "
+        f"return Math.{rounding}(m / s) * s; ]]]"
+    )
 
 
 def _generator(expression: str) -> str:
@@ -74,8 +96,8 @@ def build_chart_card(
     horizon_entity_id: str,
     current_price_entity_id: str,
     surcharges: tuple[Surcharge, ...],
-) -> str:
-    """Return the card as YAML, in the style of the shipped example card."""
+) -> dict[str, Any]:
+    """Return the card config, in the style of the shipped example card."""
     parts = [
         _part(
             "Day-ahead price",
@@ -95,10 +117,11 @@ def build_chart_card(
                 [SURCHARGE_COLORS[index % len(SURCHARGE_COLORS)]],
             )
         )
+    names = [surcharge.name for surcharge in surcharges]
     tariff = _series("Dynamic tariff", "line", horizon_entity_id, "p.price * 100")
     tariff.update(curve="stepline", stroke_width=2, color=TARIFF_COLOR)
 
-    card = {
+    return {
         "type": "custom:apexcharts-card",
         "header": {
             "show": True,
@@ -111,6 +134,13 @@ def build_chart_card(
         "span": {"start": "day"},
         "update_interval": "5min",
         "now": {"show": True, "label": "Now"},
+        "yaxis": [
+            {
+                "id": "price",
+                "min": _axis_bound(horizon_entity_id, names, "floor"),
+                "max": _axis_bound(horizon_entity_id, names, "ceil"),
+            }
+        ],
         "apex_config": {"legend": {"show": True}},
         "series": [
             {
@@ -126,10 +156,3 @@ def build_chart_card(
             tariff,
         ],
     }
-    return yaml.dump(
-        card,
-        Dumper=yaml.SafeDumper,
-        sort_keys=False,
-        allow_unicode=True,
-        width=1_000_000,
-    )

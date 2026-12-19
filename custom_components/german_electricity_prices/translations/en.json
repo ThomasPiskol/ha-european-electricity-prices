@@ -209,7 +209,7 @@
         },
         "get_chart_card": {
             "name": "Get chart card",
-            "description": "Returns a ready-to-paste apexcharts-card as YAML text that plots the combined price, with one stacked area per configured surcharge, in the order they are applied, and a line for the dynamic tariff. The entity IDs are those of the entry's combined sensors, so renamed entities work. It does not contact any data source. The response contains card.",
+            "description": "Returns a ready-to-paste apexcharts-card that plots the combined price, with one stacked area per configured surcharge, in the order they are applied, and a line for the dynamic tariff. The entity IDs are those of the entry's combined sensors, so renamed entities work. It does not contact any data source. The response is the card itself, so copy it as it is.",
             "fields": {
                 "config_entry_id": {
                     "name": "Entry",

@@ -284,7 +284,7 @@ lovelace:
 ```
 
 and create `$DEMO/config/ui-lovelace.yaml` with one view per card; for the
-generated card save the `card` string that `get_chart_card` returns as
+generated card save the YAML that `get_chart_card` returns as
 `$DEMO/config/card2.yaml`:
 
 ```yaml
