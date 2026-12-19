@@ -13,20 +13,20 @@ import pytest
 from aiohttp import web
 from freezegun import freeze_time
 
-from custom_components.german_electricity_prices.price_client import (
-    EntsoeAmbiguousDataError,
-    EntsoeAuthenticationError,
-    EntsoeCommunicationError,
-    EntsoeInvalidDocumentError,
-    EntsoePriceClient,
-    EntsoeRateLimitError,
-    EntsoeRequestError,
-    EntsoeServerError,
-)
+from custom_components.german_electricity_prices.price_client import EntsoePriceClient
 from custom_components.german_electricity_prices.price_models import (
     DE_LU,
     PriceSchedule,
     ScheduleStatus,
+)
+from custom_components.german_electricity_prices.price_source import (
+    PriceAmbiguousDataError,
+    PriceAuthenticationError,
+    PriceCommunicationError,
+    PriceInvalidDataError,
+    PriceRateLimitError,
+    PriceRequestError,
+    PriceServerError,
 )
 
 if TYPE_CHECKING:
@@ -323,7 +323,7 @@ async def test_generic_999_rejection_is_not_an_empty_success(
         "<text>Invalid parameters synthetic-secret</text></Reason>"
         "</Acknowledgement_MarketDocument>"
     )
-    with pytest.raises(EntsoeRequestError, match="rejected") as raised:
+    with pytest.raises(PriceRequestError, match="rejected") as raised:
         await fetch_prices(aiohttp_server, body)
     assert TEST_TOKEN not in "".join(traceback.format_exception(raised.value))
     assert TEST_TOKEN not in caplog.text
@@ -388,7 +388,7 @@ async def test_invalid_data_is_rejected_instead_of_becoming_prices(
     aiohttp_server: AiohttpServer, body: str, caplog: pytest.LogCaptureFixture
 ) -> None:
     """Invalid metadata, positions and amounts never form usable schedules."""
-    with pytest.raises(EntsoeInvalidDocumentError) as raised:
+    with pytest.raises(PriceInvalidDataError) as raised:
         await fetch_prices(aiohttp_server, body)
     assert TEST_TOKEN not in "".join(traceback.format_exception(raised.value))
     assert TEST_TOKEN not in caplog.text
@@ -421,7 +421,7 @@ async def test_series_without_periods_is_not_unpublished_data(
 ) -> None:
     """Missing structure is invalid XML data, not a successful partial schedule."""
     metadata = price_series(point(1, "100")).split("<Period>", 1)[0]
-    with pytest.raises(EntsoeInvalidDocumentError, match="periods"):
+    with pytest.raises(PriceInvalidDataError, match="periods"):
         await fetch_prices(aiohttp_server, price_document(f"{metadata}</TimeSeries>"))
 
 
@@ -432,7 +432,7 @@ async def test_full_series_page_cannot_hide_conflicting_prices(
     """A response at the documented page limit cannot prove unambiguous coverage."""
     body = price_document(price_series(point(1, "100"), curve="A03") * series_count)
     if series_count == 100:
-        with pytest.raises(EntsoeInvalidDocumentError, match="truncated"):
+        with pytest.raises(PriceInvalidDataError, match="truncated"):
             await fetch_prices(aiohttp_server, body)
     else:
         schedules = await fetch_prices(aiohttp_server, body)
@@ -458,7 +458,7 @@ async def test_requests_only_sdac_and_rejects_an_exaa_series(
     server = await aiohttp_server(app, access_log=None)
     with patch(API_URL, str(server.make_url("/api"))):
         async with aiohttp.ClientSession() as session:
-            with pytest.raises(EntsoeInvalidDocumentError, match="metadata"):
+            with pytest.raises(PriceInvalidDataError, match="metadata"):
                 await EntsoePriceClient(TEST_TOKEN, session).async_fetch(
                     DE_LU,
                     datetime(2026, 12, 6, 23, tzinfo=UTC),
@@ -479,7 +479,7 @@ async def test_competing_auction_prices_fail_explicitly(
         price_series(point(1, "100"), curve="A03")
         + price_series(point(1, "200"), curve="A03")
     )
-    with pytest.raises(EntsoeAmbiguousDataError, match="Conflicting"):
+    with pytest.raises(PriceAmbiguousDataError, match="Conflicting"):
         await fetch_prices(aiohttp_server, body)
 
 
@@ -570,13 +570,13 @@ async def test_invalid_delivery_windows_fail_before_network_access(
 @pytest.mark.parametrize(
     ("status", "error"),
     [
-        (401, EntsoeAuthenticationError),
-        (403, EntsoeAuthenticationError),
-        (429, EntsoeRateLimitError),
-        (500, EntsoeServerError),
-        (503, EntsoeServerError),
-        (404, EntsoeRequestError),
-        (302, EntsoeRequestError),
+        (401, PriceAuthenticationError),
+        (403, PriceAuthenticationError),
+        (429, PriceRateLimitError),
+        (500, PriceServerError),
+        (503, PriceServerError),
+        (404, PriceRequestError),
+        (302, PriceRequestError),
     ],
 )
 async def test_http_errors_are_classified_without_leaking_tokens(
@@ -601,7 +601,7 @@ async def test_rate_limits_preserve_longer_advice_with_safe_minimum(
     aiohttp_server: AiohttpServer, retry_after: str, expected: int
 ) -> None:
     """A rate-limit error carries safe backoff advice for the coordinator."""
-    with pytest.raises(EntsoeRateLimitError) as raised:
+    with pytest.raises(PriceRateLimitError) as raised:
         await fetch_prices(
             aiohttp_server,
             "synthetic-secret",
@@ -617,7 +617,7 @@ async def test_rate_limit_http_date_is_preserved(
     """An absolute retry date yields the actual requested delay, not a default."""
     with (
         freeze_time("2026-12-07T00:00:00Z", real_asyncio=True),
-        pytest.raises(EntsoeRateLimitError) as raised,
+        pytest.raises(PriceRateLimitError) as raised,
     ):
         await fetch_prices(
             aiohttp_server,
@@ -643,7 +643,7 @@ async def test_transport_errors_are_sanitized(
     async with aiohttp.ClientSession() as session:
         with (
             patch.object(session, "get", side_effect=exception),
-            pytest.raises(EntsoeCommunicationError) as raised,
+            pytest.raises(PriceCommunicationError) as raised,
         ):
             await EntsoePriceClient(TEST_TOKEN, session).async_fetch(
                 DE_LU,
@@ -663,7 +663,7 @@ async def test_response_limit_is_enforced_after_decompression(
     body = document.encode() + b" " * (5 * 1024 * 1024 - len(document) + extra)
     compressed = gzip.compress(body)
     if extra:
-        with pytest.raises(EntsoeInvalidDocumentError, match="5 MiB"):
+        with pytest.raises(PriceInvalidDataError, match="5 MiB"):
             await fetch_prices(
                 aiohttp_server,
                 compressed,
@@ -684,5 +684,5 @@ async def test_entity_declarations_are_rejected(
         '<!DOCTYPE Publication_MarketDocument [<!ENTITY price "100">]>'
         + price_document(price_series(point(1, "&price;"), curve="A03"))
     )
-    with pytest.raises(EntsoeInvalidDocumentError, match="declarations"):
+    with pytest.raises(PriceInvalidDataError, match="declarations"):
         await fetch_prices(aiohttp_server, body)

@@ -100,6 +100,12 @@ require no security token and permit sockets only to `127.0.0.1`; upstream reque
 must not be enabled. Suppress fixture-server access logs because the API
 credentials are query parameters.
 
+Refresh, retry and cache behavior is tested for any data source with the
+scripted `FakeUpstream` in `tests/conftest.py`, which implements the
+`PriceSource` interface (`custom_components/german_electricity_prices/price_source.py`).
+A data source's client raises only the `PriceSourceError` hierarchy; HTTP
+decoding is tested in the client's own tests.
+
 For DE-LU, test both live-response parsing and cache restoration against the
 zone's EUR currency. No-data schedules have no currency. When testing reloads,
 verify each cached day independently: a failed day must not cause a completed

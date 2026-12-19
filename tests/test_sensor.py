@@ -14,14 +14,14 @@ from homeassistant.const import STATE_UNAVAILABLE
 from homeassistant.helpers import entity_registry as er
 
 from custom_components.german_electricity_prices.const import DOMAIN
-from custom_components.german_electricity_prices.price_client import (
-    EntsoeCommunicationError,
-)
 from custom_components.german_electricity_prices.price_models import (
     DE_LU,
     PriceInterval,
     PriceSchedule,
     ScheduleStatus,
+)
+from custom_components.german_electricity_prices.price_source import (
+    PriceCommunicationError,
 )
 from custom_components.german_electricity_prices.price_stats import next_change
 from custom_components.german_electricity_prices.sensor import (
@@ -65,7 +65,9 @@ def test_sensor_switches_at_exact_interval_boundary() -> None:
         (first, next_interval),
     )
     entry = SimpleNamespace(entry_id="entry", unique_id=DE_LU.eic, domain=DOMAIN)
-    coordinator = SimpleNamespace(config_entry=entry, data=(schedule,))
+    coordinator = SimpleNamespace(
+        config_entry=entry, data=(schedule,), attribution="Scripted attribution"
+    )
 
     sensor = ElectricityPricesSensor(coordinator, PRICE_DESCRIPTION)
 
@@ -228,7 +230,7 @@ async def test_scalars_roll_over_at_berlin_midnight_offline(
     assert value(hass, MINIMUM) == 0.10
     assert value(hass, MAXIMUM) == 0.15
 
-    upstream.fail_all(EntsoeCommunicationError("offline"))
+    upstream.fail_all(PriceCommunicationError("offline"))
     await advance(hass, clock, timedelta(minutes=30))
 
     assert value(hass, CURRENT) == 0.30
@@ -363,7 +365,7 @@ async def test_price_horizon_rolls_over_at_berlin_midnight_offline(
     await setup_entry(hass, entry)
     assert len(prices_of(hass)) == 48
 
-    upstream.fail_all(EntsoeCommunicationError("offline"))
+    upstream.fail_all(PriceCommunicationError("offline"))
     upstream.calls.clear()
     await advance(hass, clock, timedelta(minutes=30))
 
@@ -580,7 +582,7 @@ async def test_changed_surcharges_recalculate_every_cached_interval_offline(
     )
     await setup_entry(hass, entry)
     assert value(hass, MINIMUM) == 0.05
-    cache_key = f"german_electricity_prices.{entry.entry_id}"
+    cache_key = f"german_electricity_prices.{entry.entry_id}.entsoe"
     cached = copy.deepcopy(hass_storage[cache_key]["data"]["schedules"])
     upstream.calls.clear()
 
