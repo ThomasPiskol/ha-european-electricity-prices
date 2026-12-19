@@ -1,6 +1,6 @@
 # T-01: Rename to German Electricity Prices
 
-Status: claimed
+Status: resolved
 
 - **ID:** T-01
 - **Stories:** US-01 (criteria 1 and 2)
