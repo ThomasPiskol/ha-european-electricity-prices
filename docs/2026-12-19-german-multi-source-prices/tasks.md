@@ -1,6 +1,6 @@
 # German multi-source prices tasks
 
-Status: **Approved as a whole on 2026-12-19; implementation not started.**
+Status: **Approved as a whole on 2026-12-19; implementation in progress.**
 
 ```mermaid
 flowchart TB
@@ -22,14 +22,15 @@ flowchart TB
   classDef done fill:#2da44e,stroke:#116329,color:#ffffff,stroke-width:1px
   classDef inflight fill:#f5b942,stroke:#7d4e00,color:#000000,stroke-width:4px
   classDef todo fill:#cf222e,stroke:#82071e,color:#ffffff,stroke-width:2px,stroke-dasharray:6 4
-  class T01,T02,T03,T04,T05,T06,T07,T08,T09,T10,T11,T12 todo
+  class T01 inflight
+  class T02,T03,T04,T05,T06,T07,T08,T09,T10,T11,T12 todo
 ```
 
 🟢 done · 🔶 in flight · 🟥 not done
 
 | Task | Prerequisites | Merge commit |
 |---|---|---|
-| 🟥 [T-01: Rename to German Electricity Prices](tasks/T-01-rename-german-electricity-prices.md) | none | |
+| 🔶 [T-01: Rename to German Electricity Prices](tasks/T-01-rename-german-electricity-prices.md) | none | |
 | 🟥 [T-02: Remove the auction choice](tasks/T-02-remove-auction-choice.md) | T-01 | |
 | 🟥 [T-03: Source-neutral refresh per data source](tasks/T-03-source-neutral-refresh.md) | T-02 | |
 | 🟥 [T-04: SMARD data source](tasks/T-04-smard-data-source.md) | T-03 | |
