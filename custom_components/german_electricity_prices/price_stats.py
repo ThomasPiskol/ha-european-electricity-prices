@@ -80,7 +80,7 @@ def breakdown_data(
     interval: PriceInterval, surcharges: tuple[Surcharge, ...]
 ) -> dict[str, Any]:
     """Describe an interval's price breakdown, every amount in EUR/kWh."""
-    breakdown = price_breakdown(interval.price, surcharges)
+    breakdown = price_breakdown(interval.price, surcharges, interval.start)
     return {
         "price": reported_price(breakdown.dynamic_tariff),
         "day_ahead_price": reported_price(breakdown.day_ahead_price),
@@ -136,7 +136,7 @@ def today_statistics(
     tariffs = [
         (
             interval.end - interval.start,
-            price_breakdown(interval.price, surcharges).dynamic_tariff,
+            price_breakdown(interval.price, surcharges, interval.start).dynamic_tariff,
         )
         for interval in schedule.intervals
     ]

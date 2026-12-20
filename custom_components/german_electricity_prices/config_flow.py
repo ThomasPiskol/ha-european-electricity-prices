@@ -578,6 +578,9 @@ class ElectricityPricesOptionsFlow(config_entries.OptionsFlowWithReload):
         if self._index is None:
             options.append(new)
         else:
+            # This form cannot edit scheduled values, so the surcharge keeps them.
+            if "schedule" in options[self._index]:
+                new["schedule"] = options[self._index]["schedule"]
             options[self._index] = new
         return surcharges_from_options(options)
 

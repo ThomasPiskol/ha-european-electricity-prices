@@ -153,7 +153,9 @@ class DynamicTariffSensor(ElectricityPricesScheduleEntity, SensorEntity):
         if interval is None:
             return None
         return reported_price(
-            price_breakdown(interval.price, self._surcharges).dynamic_tariff
+            price_breakdown(
+                interval.price, self._surcharges, interval.start
+            ).dynamic_tariff
         )
 
 

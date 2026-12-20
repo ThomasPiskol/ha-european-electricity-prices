@@ -670,3 +670,92 @@ async def test_twenty_long_surcharge_names_fit_the_recorder_limit(
     }
     assert len(json.dumps(recorded)) < MAX_STATE_ATTRS_BYTES
     assert "prices" in hass.states.get(HORIZON).state_info["unrecorded_attributes"]
+
+
+LEVY = {
+    "name": "Levy",
+    "kind": "fixed",
+    "value": "0.07",
+    "schedule": [{"effective_date": "2026-12-08", "value": "0.02"}],
+}
+
+
+async def test_current_and_next_price_switch_at_berlin_midnight(
+    hass: HomeAssistant,
+    clock: FrozenDateTimeFactory,
+    entry: MockConfigEntry,
+    upstream: FakeUpstream,  # noqa: ARG001
+) -> None:
+    """Day-ahead 0.10 plus a levy of 0.07, or 0.02 from 2026-12-08: 0.17, 0.12."""
+    hass.config_entries.async_update_entry(entry, options={"surcharges": [LEVY]})
+    await setup_entry(hass, entry)
+    assert value(hass, CURRENT) == 0.17
+
+    await advance(hass, clock, timedelta(hours=10))  # 23:30 in Berlin
+    assert value(hass, CURRENT) == 0.17
+    assert value(hass, NEXT) == 0.12
+
+    await advance(hass, clock, timedelta(hours=1))  # 00:30 on 2026-12-08
+    assert value(hass, CURRENT) == 0.12
+    assert hass.states.get(CURRENT).attributes["surcharges"] == {"Levy": 0.02}
+
+
+async def test_daily_statistics_use_the_values_effective_on_that_day(
+    hass: HomeAssistant,
+    clock: FrozenDateTimeFactory,
+    entry: MockConfigEntry,
+    upstream: FakeUpstream,
+) -> None:
+    """
+    A margin of 0 % becomes +150 % of the absolute day-ahead price on 2026-12-08.
+
+    Day-ahead prices for 8 h each on that day: -0.10, -0.02 and 0.05, giving
+    the tariffs 0.05, 0.01 and 0.125 and the mean (0.05 + 0.01 + 0.125) / 3.
+    """
+    eight = timedelta(hours=8)
+    upstream.responses[TOMORROW] = schedule_of(
+        TOMORROW, (eight, "-0.10"), (eight, "-0.02"), (eight, "0.05")
+    )
+    margin = {
+        "name": "Margin",
+        "kind": "percent_of_day_ahead",
+        "value": "0",
+        "absolute": True,
+        "schedule": [{"effective_date": "2026-12-08", "value": "1.5"}],
+    }
+    hass.config_entries.async_update_entry(entry, options={"surcharges": [margin]})
+    await setup_entry(hass, entry)
+    assert (value(hass, MINIMUM), value(hass, MAXIMUM)) == (0.10, 0.10)
+
+    await advance(hass, clock, timedelta(days=1))
+
+    assert value(hass, MINIMUM) == 0.01
+    assert value(hass, MAXIMUM) == 0.125
+    assert value(hass, AVERAGE) == 0.061667
+
+
+async def test_price_horizon_applies_each_days_values_on_a_daylight_saving_day(
+    hass: HomeAssistant,
+    clock: FrozenDateTimeFactory,
+    entry: MockConfigEntry,
+    upstream: FakeUpstream,
+) -> None:
+    """Clocks go forward on 2027-03-28; its 23 hours all use the scheduled value."""
+    today, tomorrow = date(2027, 3, 27), date(2027, 3, 28)
+    hour = timedelta(hours=1)
+    upstream.responses = {
+        today: schedule_of(today, *[(hour, "0.10")] * 24),
+        tomorrow: schedule_of(tomorrow, *[(hour, "0.10")] * 23),
+    }
+    clock.move_to(datetime(2027, 3, 27, 22, 30, tzinfo=UTC))  # 23:30 in Berlin
+    levy = {
+        **LEVY,
+        "schedule": [{"effective_date": "2027-03-28", "value": "0.02"}],
+    }
+    hass.config_entries.async_update_entry(entry, options={"surcharges": [levy]})
+    await setup_entry(hass, entry)
+
+    assert value(hass, CURRENT) == 0.17
+    assert value(hass, NEXT) == 0.12
+    levies = [record["surcharges"]["Levy"] for record in prices_of(hass)]
+    assert levies == [0.07] * 24 + [0.02] * 23

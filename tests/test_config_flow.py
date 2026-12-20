@@ -588,6 +588,25 @@ async def test_edit_may_keep_its_own_name(
     assert entry.options["surcharges"] == [{**NETWORK, "value": "0.13"}]
 
 
+async def test_edit_keeps_the_scheduled_values_of_the_surcharge(
+    hass: HomeAssistant,
+    no_requests: AsyncMock,  # noqa: ARG001
+) -> None:
+    """The form edits the base value only; stored scheduled values stay."""
+    scheduled = {
+        **NETWORK,
+        "schedule": [{"effective_date": "2027-01-01", "value": "0.1"}],
+    }
+    entry = surcharge_entry(hass, scheduled)
+    result = await open_options_step(hass, entry, "edit_surcharge")
+    result = await configure(hass, result, {"surcharge": "0"})
+
+    result = await configure(hass, result, {"name": "Network", "value": 13})
+
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert entry.options["surcharges"] == [{**scheduled, "value": "0.13"}]
+
+
 async def test_remove_asks_for_confirmation_before_storing(
     hass: HomeAssistant,
     no_requests: AsyncMock,  # noqa: ARG001

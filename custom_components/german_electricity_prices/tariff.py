@@ -4,17 +4,22 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from dataclasses import dataclass
+from datetime import date
 from decimal import ROUND_HALF_UP, Context, Decimal, InvalidOperation
 from enum import StrEnum
 from typing import TYPE_CHECKING, Any
 
+from .price_models import DE_LU
+
 if TYPE_CHECKING:
     from collections.abc import Sequence
+    from datetime import datetime
 
 # Large enough that chained multiplications never round.
 _EXACT = Context(prec=1000)
 
 MAX_SURCHARGES = 20
+MAX_SCHEDULED_VALUES = 10
 MIN_PERCENTAGE = Decimal(-1)
 MAX_PERCENTAGE = Decimal(10)
 _PERCENT_SCALE = -2
@@ -37,6 +42,9 @@ class SurchargeProblem(StrEnum):
     INVALID_VALUE = "invalid_value"
     PERCENTAGE_OUT_OF_RANGE = "percentage_out_of_range"
     TOO_MANY = "too_many"
+    DUPLICATE_EFFECTIVE_DATE = "duplicate_effective_date"
+    INVALID_EFFECTIVE_DATE = "invalid_effective_date"
+    TOO_MANY_SCHEDULED_VALUES = "too_many_scheduled_values"
     MALFORMED = "malformed"
 
 
@@ -51,13 +59,37 @@ class SurchargeError(ValueError):
 
 
 @dataclass(frozen=True, slots=True)
+class ScheduledValue:
+    """A value that replaces the base value from its effective date on."""
+
+    effective_date: date
+    value: Decimal
+
+
+@dataclass(frozen=True, slots=True)
 class Surcharge:
-    """A named charge; amounts are EUR/kWh and percentages are fractions."""
+    """
+    A named charge; amounts are EUR/kWh and percentages are fractions.
+
+    `value` is the base value. The scheduled values, sorted by effective date,
+    take over from their effective dates on.
+    """
 
     name: str
     kind: SurchargeKind
     value: Decimal
     absolute: bool = False
+    schedule: tuple[ScheduledValue, ...] = ()
+
+    def value_at(self, instant: datetime) -> Decimal:
+        """Return the value in effect at the instant; days start at Berlin midnight."""
+        day = instant.astimezone(DE_LU.timezone).date()
+        effective = self.value
+        for scheduled in self.schedule:
+            if scheduled.effective_date > day:
+                break
+            effective = scheduled.value
+        return effective
 
 
 @dataclass(frozen=True, slots=True)
@@ -70,14 +102,22 @@ class PriceBreakdown:
 
 
 def price_breakdown(
-    day_ahead_price: Decimal, surcharges: Sequence[Surcharge]
+    day_ahead_price: Decimal,
+    surcharges: Sequence[Surcharge],
+    at: datetime | None = None,
 ) -> PriceBreakdown:
-    """Apply the surcharges in order, each to the running subtotal."""
+    """
+    Apply the surcharges in order, each to the running subtotal.
+
+    Pass the start of the price interval as `at` so that scheduled values apply;
+    without it every surcharge uses its base value.
+    """
     subtotal = day_ahead_price
     amounts: list[Decimal] = []
     for surcharge in surcharges:
+        value = surcharge.value if at is None else surcharge.value_at(at)
         if surcharge.kind is SurchargeKind.FIXED:
-            amount = surcharge.value
+            amount = value
         else:
             if surcharge.kind is SurchargeKind.PERCENT_OF_SUBTOTAL:
                 base = subtotal
@@ -85,7 +125,7 @@ def price_breakdown(
                 base = abs(day_ahead_price)
             else:
                 base = day_ahead_price
-            amount = _EXACT.multiply(base, surcharge.value)
+            amount = _EXACT.multiply(base, value)
         amounts.append(amount)
         subtotal = _EXACT.add(subtotal, amount)
     return PriceBreakdown(day_ahead_price, tuple(amounts), subtotal)
@@ -110,15 +150,27 @@ def entered_value(stored: Decimal) -> Decimal:
 
 def surcharges_to_options(surcharges: Sequence[Surcharge]) -> list[dict[str, Any]]:
     """Describe surcharges as the JSON-serializable list kept in entry options."""
-    return [
-        {
-            "name": surcharge.name,
-            "kind": surcharge.kind.value,
-            "value": str(surcharge.value),
-            "absolute": surcharge.absolute,
-        }
-        for surcharge in surcharges
-    ]
+    return [_surcharge_to_option(surcharge) for surcharge in surcharges]
+
+
+def _surcharge_to_option(surcharge: Surcharge) -> dict[str, Any]:
+    option: dict[str, Any] = {
+        "name": surcharge.name,
+        "kind": surcharge.kind.value,
+        "value": str(surcharge.value),
+        "absolute": surcharge.absolute,
+    }
+    if surcharge.schedule:
+        option["schedule"] = [
+            {
+                "effective_date": scheduled.effective_date.isoformat(),
+                "value": str(scheduled.value),
+            }
+            for scheduled in sorted(
+                surcharge.schedule, key=lambda scheduled: scheduled.effective_date
+            )
+        ]
+    return option
 
 
 def surcharges_from_options(
@@ -158,14 +210,60 @@ def _surcharge_from_option(option: object) -> Surcharge:
         raise SurchargeError(SurchargeProblem.MALFORMED)
     if not (name := name.strip()):
         raise SurchargeError(SurchargeProblem.EMPTY_NAME)
+    value = _checked_value(kind, raw_value)
+    schedule = _schedule_from_option(kind, option.get("schedule"))
+    return Surcharge(
+        name,
+        kind,
+        value,
+        absolute and kind is SurchargeKind.PERCENT_OF_DAY_AHEAD,
+        schedule,
+    )
+
+
+def _checked_value(kind: SurchargeKind, raw_value: object) -> Decimal:
+    """Convert a stored value and keep a percentage within its limits."""
     value = _to_decimal(raw_value)
     if kind is not SurchargeKind.FIXED and not (
         MIN_PERCENTAGE <= value <= MAX_PERCENTAGE
     ):
         raise SurchargeError(SurchargeProblem.PERCENTAGE_OUT_OF_RANGE)
-    return Surcharge(
-        name, kind, value, absolute and kind is SurchargeKind.PERCENT_OF_DAY_AHEAD
-    )
+    return value
+
+
+def _schedule_from_option(
+    kind: SurchargeKind, option: object
+) -> tuple[ScheduledValue, ...]:
+    """Validate stored scheduled values and sort them by effective date."""
+    if option is None:
+        return ()
+    if not isinstance(option, list):
+        raise SurchargeError(SurchargeProblem.MALFORMED)
+    if len(option) > MAX_SCHEDULED_VALUES:
+        raise SurchargeError(SurchargeProblem.TOO_MANY_SCHEDULED_VALUES)
+    scheduled_values: dict[date, ScheduledValue] = {}
+    for item in option:
+        if not isinstance(item, Mapping) or not {"effective_date", "value"} <= set(
+            item
+        ):
+            raise SurchargeError(SurchargeProblem.MALFORMED)
+        effective_date = _to_date(item["effective_date"])
+        if effective_date in scheduled_values:
+            raise SurchargeError(SurchargeProblem.DUPLICATE_EFFECTIVE_DATE)
+        scheduled_values[effective_date] = ScheduledValue(
+            effective_date, _checked_value(kind, item["value"])
+        )
+    return tuple(scheduled_values[day] for day in sorted(scheduled_values))
+
+
+def _to_date(value: object) -> date:
+    """Parse a stored effective date written as YYYY-MM-DD."""
+    try:
+        if isinstance(value, str) and len(value) == len("YYYY-MM-DD"):
+            return date.fromisoformat(value)
+    except ValueError:
+        pass
+    raise SurchargeError(SurchargeProblem.INVALID_EFFECTIVE_DATE)
 
 
 def _to_decimal(value: object) -> Decimal:

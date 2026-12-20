@@ -689,3 +689,35 @@ def test_get_prices_describes_the_optional_data_source_field() -> None:
 
     assert field["required"] is False
     assert field["selector"]["select"]["options"] == [s.value for s in DataSource]
+
+
+async def test_records_use_the_values_effective_at_their_interval_start(
+    hass: HomeAssistant,
+    entry: MockConfigEntry,
+    upstream: FakeUpstream,  # noqa: ARG001
+) -> None:
+    """A levy of 0.07 becomes 0.02 on 2026-12-08: today's records keep 0.07."""
+    hass.config_entries.async_update_entry(
+        entry,
+        options={
+            "surcharges": [
+                {
+                    "name": "Levy",
+                    "kind": "fixed",
+                    "value": "0.07",
+                    "schedule": [{"effective_date": "2026-12-08", "value": "0.02"}],
+                }
+            ]
+        },
+    )
+    await setup_entry(hass, entry)
+
+    today = await get_prices(hass, config_entry_id=entry.entry_id, day="today")
+    tomorrow = await get_prices(hass, config_entry_id=entry.entry_id, day="tomorrow")
+
+    assert {(r["price"], r["surcharges"]["Levy"]) for r in today["intervals"]} == {
+        (0.17, 0.07)
+    }
+    assert {(r["price"], r["surcharges"]["Levy"]) for r in tomorrow["intervals"]} == {
+        (0.12, 0.02)
+    }
