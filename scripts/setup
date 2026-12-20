@@ -8,3 +8,36 @@ cd "$(dirname "$0")/.."
 # before the rest of the dependencies are installed.
 python3 -m pip install --requirement requirements_common.txt
 python3 -m pip install --requirement requirements_dev.txt
+
+# Download the apexcharts-card dashboard card for the development Home Assistant.
+# It is served as /local/apexcharts-card.js (see config/configuration.yaml).
+# Renovate bumps the version; update the checksum in the same pull request
+# (sha256sum of the release's apexcharts-card.js).
+# renovate: datasource=github-releases depName=RomRider/apexcharts-card
+APEXCHARTS_CARD_VERSION="3.2.0"
+APEXCHARTS_CARD_SHA256="9ecb31ae74bc6d91e0e0457574c920c9aacae019d3ad215935e3d4fa8d2c44d9"
+
+card_dir="${PWD}/config/www"
+card_file="${card_dir}/apexcharts-card.js"
+card_url="https://github.com/RomRider/apexcharts-card/releases/download/v${APEXCHARTS_CARD_VERSION}/apexcharts-card.js"
+
+card_is_current() {
+    [[ -f "${card_file}" ]] \
+        && echo "${APEXCHARTS_CARD_SHA256}  ${card_file}" | sha256sum --check --status
+}
+
+# A failed download must not break the setup: the tests do not need the card.
+if ! card_is_current; then
+    mkdir -p "${card_dir}"
+    card_tmp="$(mktemp)"
+    if curl --fail --silent --show-error --location --output "${card_tmp}" "${card_url}" \
+        && echo "${APEXCHARTS_CARD_SHA256}  ${card_tmp}" | sha256sum --check --status; then
+        chmod 644 "${card_tmp}"
+        mv "${card_tmp}" "${card_file}"
+        echo "Installed apexcharts-card ${APEXCHARTS_CARD_VERSION}"
+    else
+        rm -f "${card_tmp}"
+        echo "WARNING: could not install apexcharts-card ${APEXCHARTS_CARD_VERSION}" \
+            "(download or checksum failed); dashboards will not render it." >&2
+    fi
+fi

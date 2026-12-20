@@ -1,7 +1,10 @@
 {
     "name": "ThomasPiskol/ha-german-electricity-prices",
     "image": "mcr.microsoft.com/devcontainers/base:debian",
-    "postCreateCommand": "scripts/setup",
+    "postCreateCommand": {
+        "git-trust": "sudo git config --system --add safe.directory ${containerWorkspaceFolder}",
+        "setup": "scripts/setup"
+    },
     "forwardPorts": [
         8123
     ],

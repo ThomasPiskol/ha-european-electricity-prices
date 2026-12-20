@@ -7,7 +7,17 @@
   "osvVulnerabilityAlerts": true,
   "dependencyDashboardOSVVulnerabilitySummary": "all",
   "timezone": "Europe/Berlin",
-  "customManagers": [],
+  "customManagers": [
+    {
+      "description": "apexcharts-card version in scripts/setup; update its SHA-256 in the same pull request",
+      "customType": "regex",
+      "managerFilePatterns": ["/^scripts/setup$/"],
+      "extractVersionTemplate": "^v(?<version>.*)$",
+      "matchStrings": [
+        "# renovate: datasource=(?<datasource>[a-z-]+) depName=(?<depName>\\S+)\\n[A-Z_]+_VERSION=\"(?<currentValue>[^\"]+)\""
+      ]
+    }
+  ],
   "packageRules": [
     {
       "description": "Home Assistant should match the homeassistant key in hacs.json",

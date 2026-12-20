@@ -1,6 +1,13 @@
 # https://www.home-assistant.io/integrations/default_config/
 default_config:
 
+# Loads the apexcharts-card that scripts/setup downloads to config/www, without
+# switching the dashboards to YAML mode.
+# https://www.home-assistant.io/integrations/frontend/
+frontend:
+  extra_module_url:
+    - /local/apexcharts-card.js
+
 # https://www.home-assistant.io/integrations/homeassistant/
 homeassistant:
   debug: true

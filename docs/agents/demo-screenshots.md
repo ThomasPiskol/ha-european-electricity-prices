@@ -67,6 +67,27 @@ approach that works and was checked on 2026-12-19.
 5. Clean up: stop the proxy and Home Assistant with `kill <pid>`, and delete
    `/tmp/gep-shots` and the demo directory.
 
+## Chart cards in a demo
+
+The dev container already has apexcharts-card in `config/www/` (installed by
+`scripts/setup`). A disposable demo config is separate, so reuse that file
+instead of downloading it, and load it without switching to a YAML dashboard:
+
+```bash
+mkdir -p "$DEMO/config/www"
+cp config/www/apexcharts-card.js "$DEMO/config/www/"
+```
+
+```yaml
+# $DEMO/config/configuration.yaml, before the first start
+frontend:
+  extra_module_url:
+    - /local/apexcharts-card.js
+```
+
+Then add the card from `examples/apexcharts-price-chart.yaml` or the
+`get_chart_card` response to a dashboard in the UI.
+
 ## Driving the Home Assistant UI
 
 Found while taking the screenshots of this epic's demo:
