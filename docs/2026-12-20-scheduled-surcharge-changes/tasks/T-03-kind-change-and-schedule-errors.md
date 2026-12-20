@@ -1,6 +1,6 @@
 # T-03: Kind-change rule and scheduled-value errors
 
-Status: claimed
+Status: resolved
 
 - **ID:** T-03
 - **Stories:** [US-03](../user-stories.md#us-03-schedule-values-for-a-surcharge) criteria 2 and 3

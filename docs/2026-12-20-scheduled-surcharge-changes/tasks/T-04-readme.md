@@ -1,6 +1,6 @@
 # T-04: README for the surcharge list and scheduled values
 
-Status: open
+Status: claimed
 
 - **ID:** T-04
 - **Stories:** [US-05](../user-stories.md#us-05-operators-can-learn-how-to-schedule-a-change)

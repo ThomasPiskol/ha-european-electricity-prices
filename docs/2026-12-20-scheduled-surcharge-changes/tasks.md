@@ -9,9 +9,8 @@ flowchart TB
   classDef done fill:#2da44e,stroke:#116329,color:#ffffff,stroke-width:1px
   classDef inflight fill:#f5b942,stroke:#7d4e00,color:#000000,stroke-width:4px
   classDef todo fill:#cf222e,stroke:#82071e,color:#ffffff,stroke-width:2px,stroke-dasharray:6 4
-  class T01,T02 done
-  class T03 inflight
-  class T04 todo
+  class T01,T02,T03 done
+  class T04 inflight
 ```
 
 🟢 done · 🔶 in flight · 🟥 not done
@@ -20,8 +19,8 @@ flowchart TB
 |---|---|---|
 | 🟢 [T-01: Apply scheduled values per price interval](tasks/T-01-apply-scheduled-values.md) | none | `7b7ee35` |
 | 🟢 [T-02: Surcharge list form](tasks/T-02-surcharge-list-form.md) | T-01 | `bfcff21` |
-| 🔶 [T-03: Kind-change rule and scheduled-value errors](tasks/T-03-kind-change-and-schedule-errors.md) | T-02 | |
-| 🟥 [T-04: README](tasks/T-04-readme.md) | T-03 | |
+| 🟢 [T-03: Kind-change rule and scheduled-value errors](tasks/T-03-kind-change-and-schedule-errors.md) | T-02 | `851047f` |
+| 🔶 [T-04: README](tasks/T-04-readme.md) | T-03 | |
 
 ## Epic
 
