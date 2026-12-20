@@ -1,6 +1,6 @@
 # T-02: Surcharge list form
 
-Status: claimed
+Status: resolved
 
 - **ID:** T-02
 - **Stories:** [US-02](../user-stories.md#us-02-manage-all-surcharges-in-one-list),
