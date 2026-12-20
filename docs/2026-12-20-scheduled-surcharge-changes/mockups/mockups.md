@@ -65,9 +65,12 @@ The add, edit, remove and reorder menu entries become a single **Surcharges**
 form: an object-selector list of all surcharges, reordered by dragging. Each
 row's dialog has the name, the kind, the value (its unit and the "absolute"
 toggle depend on the kind) and a nested schedule list. One Submit saves
-everything. This variant needs conditional field visibility, which was added in
-2026.11 and fixed in 2026.12, so the minimum Home Assistant version rises to
-2026.12.3.
+everything. This variant was expected to need conditional field visibility,
+which was added in 2026.11 and fixed in 2026.12, and so a minimum of 2026.12.3.
+
+> **Spike result:** D works on 2026.10.4, but conditional fields are not
+> available inside rows in any version. Row summaries and nested labels are
+> plainer than drawn here. See [spike.md](../spike.md).
 
 | Step | Screen | Shows |
 |---|---|---|
@@ -87,7 +90,7 @@ everything. This variant needs conditional field visibility, which was added in
 | Edit one scheduled value | ✎ in place | Re-enter the same date | Separate pick, then form | ✎ in place |
 | Preview while editing the schedule | Yes | Yes | Yes | Yes, on the whole list |
 | New flow steps | None | 3 | 4 | Replaces 4 menu entries with 1 form |
-| Minimum Home Assistant | 2026.10.4 (unchanged) | 2026.10.4 | 2026.10.4 | 2026.12.3 |
+| Minimum Home Assistant | 2026.10.4 (unchanged) | 2026.10.4 | 2026.10.4 | 2026.12.3 expected; the spike showed 2026.10.4 suffices |
 | Implementation risk | Low to medium: object selector inside a section, with preview | Low: existing patterns only | Low: existing patterns only | High: rewrites the surcharge UI, nested dialogs, conditional fields |
 | Fits the agreed rule "kind never changes" | Yes | Yes | Yes | Needs a rule: changing a row's kind turns it into a new surcharge |
 
