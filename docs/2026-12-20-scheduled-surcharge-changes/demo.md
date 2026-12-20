@@ -20,6 +20,9 @@ end.
   Assistant **2026.10.4**), with `curl`. The first start of a fresh Home
   Assistant may install core requirements; if a start hangs, stop it and start
   it once more.
+- The chart card of Step 3a needs the apexcharts-card module, which the
+  devcontainer keeps in `config/www/` (installed by `scripts/setup`), and a
+  browser.
 - For the screenshots only, a browser and the capture method in
   [docs/agents/demo-screenshots.md](../agents/demo-screenshots.md). The steps
   themselves run without a browser: `scripts/demo-drive` makes the calls the
@@ -50,7 +53,7 @@ d() { python scripts/demo-drive "$@"; }
 `setup`, `options-menu`, `add-surcharge <kind> <name> <ct-or-%>`,
 `schedule-surcharge <name> <date> <value>`, `surcharges-json [rows]` (submits the
 Surcharges form with a JSON list of rows, or unchanged without an argument),
-`breakdown <today|tomorrow>`, `states` and `files`. Every `add-surcharge` and
+`breakdown <today|tomorrow>`, `chart-dashboard`, `states` and `files`. Every `add-surcharge` and
 `schedule-surcharge` reloads the entry, so wait about ten seconds after each.
 
 Dates below are those of the recorded run (today **2026-12-20**, tomorrow
@@ -62,7 +65,8 @@ name it.
 ```bash
 rm -rf "$DEMO" && mkdir -p "$DEMO/config"
 ln -s "$REPO/custom_components" "$DEMO/config/custom_components"
-printf 'logger:\n  default: info\n  logs:\n    custom_components.german_electricity_prices: debug\nrecorder:\nhistory:\nlogbook:\n' > "$DEMO/config/configuration.yaml"
+printf 'logger:\n  default: info\n  logs:\n    custom_components.german_electricity_prices: debug\nrecorder:\nhistory:\nlogbook:\nfrontend:\n  extra_module_url:\n    - /local/apexcharts-card.js\n' > "$DEMO/config/configuration.yaml"
+mkdir -p "$DEMO/config/www" && cp config/www/apexcharts-card.js "$DEMO/config/www/"
 touch "$DEMO/offline"
 start_hass 8123
 d onboard
@@ -142,6 +146,23 @@ Surcharges** shows the description with each timeline, for example
 2027-07-01: 9.4` and `3. Electricity tax, fixed amount: 2.05 ct/kWh → from
 2026-12-21: 0`, the rows with their names only, and the preview's current
 price under the list. Screenshot [02](screenshots/02-surcharge-list.png).
+
+## Step 3a - The chart card (US-01 AC5)
+
+```bash
+d chart-card
+d chart-dashboard
+```
+
+Expected: `chart-card` prints a `custom:apexcharts-card` with the current price, the
+day-ahead price, one series per surcharge in list order, and the dynamic tariff.
+`chart-dashboard` puts that card, generated once, on a dashboard **Price chart**
+(`saved=True`). Open it in the browser at `/price-chart/price-chart`: the areas
+step at **midnight between today and tomorrow** where the scheduled values take
+effect. The *Electricity tax* area disappears (its value is 0 from tomorrow), the
+*Levies* area gets thinner, and the dynamic tariff line steps down, without the
+card being regenerated. The *Network charges* area stays the same, as its
+scheduled values start in 2027. Screenshot [07](screenshots/07-chart-card.png).
 
 ## Step 4 - The row dialogs (US-02 AC2, US-03 AC1)
 
@@ -261,12 +282,16 @@ screenshot proxy. All expected results were met:
 | 1 | `menu=['data_sources', 'surcharges']`; current price `0.18413` = day-ahead price. |
 | 2 | Five `create_entry`; breakdown for day-ahead `0.21932`: `0.015`, `0.0985`, `0.0205`, `0.0273`, VAT `0.072318`, price `0.452938`. |
 | 3 | Today unchanged (`0.452938`). Tomorrow: `Electricity tax=0.0`, `Levies=0.0251`, VAT `0.068005`, price `0.425925`, which matches the hand calculation. |
+| 3a | The chart steps at the midnight of 2026-12-21 as described: Electricity tax gone, Levies thinner, tariff line lower. |
 | 4 | Dialogs as in the screenshots; nothing stored. |
 | 5 | `duplicate_name` for `network CHARGES` (position 2); `kind_changed_with_schedule` for `Network charges`; in the browser the message names *Network charges*. |
 | 6 | `options unchanged` after submitting the form's own defaults. |
 | 7 | Empty list stored; current price `0.18413`; tomorrow `0.21932`. |
 
-Cleanup was run at the end: Home Assistant and the proxy stopped, and
+Step 3a was added after the first run and run on a rebuilt instance with the
+same data and the apexcharts-card module, behind the same proxy.
+
+Cleanup was run at the end of the first run: Home Assistant and the proxy stopped, and
 `/tmp/gep-demo` removed.
 
 ### Screenshots
@@ -279,6 +304,7 @@ used or is visible.
 |---|---|---|
 | 1 | [01-options-menu.png](screenshots/01-options-menu.png) | Options menu with Data sources and Surcharges |
 | 3 | [02-surcharge-list.png](screenshots/02-surcharge-list.png) | Description with the value timelines, name-only rows, the start of the list |
+| 3a | [07-chart-card.png](screenshots/07-chart-card.png) | The chart card with the step at midnight where scheduled values take effect |
 | 4 | [03-surcharge-dialog.png](screenshots/03-surcharge-dialog.png) | Row dialog: name, kind, unit-less value, absolute switch, scheduled values |
 | 4 | [04-scheduled-value-dialog.png](screenshots/04-scheduled-value-dialog.png) | Nested dialog: date picker and value |
 | 4 | [05-add-surcharge.png](screenshots/05-add-surcharge.png) | Adding a surcharge with the kind list open |

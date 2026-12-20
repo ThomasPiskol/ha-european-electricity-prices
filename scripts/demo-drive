@@ -352,6 +352,56 @@ def prices(day: str, source: str | None = None) -> None:
         print(f"first={intervals[0]['start']} last_end={intervals[-1]['end']}")
 
 
+def chart_dashboard() -> None:
+    """Create the dashboard "price-chart" with the generated chart card on it."""
+    import asyncio  # noqa: PLC0415
+
+    import aiohttp  # noqa: PLC0415
+
+    result = _call(
+        "POST",
+        "/api/services/german_electricity_prices/get_chart_card?return_response",
+        {"config_entry_id": _entry_id()},
+    )
+    card = result["service_response"]  # type: ignore[index]
+    config = {
+        "views": [{"title": "Price chart", "path": "price-chart", "cards": [card]}]
+    }
+
+    async def save() -> None:
+        async with (
+            aiohttp.ClientSession() as session,
+            session.ws_connect(BASE.replace("http", "ws", 1) + "/api/websocket") as ws,
+        ):
+            await ws.receive_json()
+            token = json.loads(STATE.read_text())["token"]
+            await ws.send_json({"type": "auth", "access_token": token})
+            await ws.receive_json()
+            await ws.send_json(
+                {
+                    "id": 1,
+                    "type": "lovelace/dashboards/create",
+                    "url_path": "price-chart",
+                    "title": "Price chart",
+                    "icon": "mdi:chart-areaspline",
+                    "show_in_sidebar": True,
+                    "require_admin": False,
+                }
+            )
+            await ws.receive_json()
+            await ws.send_json(
+                {
+                    "id": 2,
+                    "type": "lovelace/config/save",
+                    "url_path": "price-chart",
+                    "config": config,
+                }
+            )
+            print(f"saved={(await ws.receive_json())['success']}")
+
+    asyncio.run(save())
+
+
 def breakdown(day: str) -> None:
     """Print the price breakdown of the first interval of a delivery day."""
     result = _call(
@@ -408,6 +458,7 @@ COMMANDS = {
     "prices": lambda a: prices(*a),
     "breakdown": lambda a: breakdown(*a),
     "chart-card": lambda _: chart_card(),
+    "chart-dashboard": lambda _: chart_dashboard(),
     "reload": lambda _: reload(),
     "remove": lambda _: remove(),
 }
