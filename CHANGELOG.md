@@ -8,6 +8,8 @@ notes (see [CONTRIBUTING](CONTRIBUTING.md#releases)).
 
 ## Unreleased
 
+## v0.2.0 (2026-12-20)
+
 ### 2026-12-20: Scheduled surcharge changes
 
 [Epic](docs/2026-12-20-scheduled-surcharge-changes/) ·
