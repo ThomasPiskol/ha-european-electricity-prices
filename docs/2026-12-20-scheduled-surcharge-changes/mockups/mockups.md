@@ -59,27 +59,39 @@ each operation on scheduled values.
 
 ![C1](09-C1-surcharge-submenu.png)
 
-## Variant D: one surcharge list (Home Assistant 2026.12.3+)
+## Variant D: one surcharge list (chosen; revised after the spike)
 
 The add, edit, remove and reorder menu entries become a single **Surcharges**
 form: an object-selector list of all surcharges, reordered by dragging. Each
-row's dialog has the name, the kind, the value (its unit and the "absolute"
-toggle depend on the kind) and a nested schedule list. One Submit saves
-everything. This variant was expected to need conditional field visibility,
-which was added in 2026.11 and fixed in 2026.12, and so a minimum of 2026.12.3.
+row's dialog has the name, the kind, one value and a nested schedule list. One
+Submit saves everything. The first draft expected kind-dependent fields and a
+minimum of Home Assistant 2026.12.3. The [spike](../spike.md) showed that D
+works on 2026.10.4, but that rows cannot have kind-dependent fields in any
+version, so these screens follow what the frontend renders. The decisions
+behind them are recorded in
+[ADR-0013](../../adr/0013-edit-all-surcharges-in-one-list-form.md):
 
-> **Spike result:** D works on 2026.10.4, but conditional fields are not
-> available inside rows in any version. Row summaries and nested labels are
-> plainer than drawn here. See [spike.md](../spike.md).
+- Rows show the surcharge name only. The form description lists every
+  surcharge with its kind, value and value timeline, from the stored values.
+- The value field has no unit; its label names both units. The same applies
+  in the nested scheduled-value dialog.
+- The "absolute" toggle is always shown and ignored for other kinds.
+- Labels inside rows are static strings in the system language.
+- Problems anywhere in the list appear above it and name the surcharge.
+- The kind cannot change while a surcharge has scheduled values.
 
 | Step | Screen | Shows |
 |---|---|---|
 | 1 | [12-D1-options-menu.png](12-D1-options-menu.png) | Menu with one Surcharges entry |
-| 2 | [13-D2-surcharge-list.png](13-D2-surcharge-list.png) | Draggable list of surcharges, with preview |
-| 3 | [14-D3-surcharge-dialog.png](14-D3-surcharge-dialog.png) | Row dialog with the nested schedule list |
-| 4 | [15-D4-percentage-dialog.png](15-D4-percentage-dialog.png) | Percentage kind: unit % and absolute toggle |
+| 2 | [13-D2-surcharge-list.png](13-D2-surcharge-list.png) | Timeline description, name-only rows, the preview's current price |
+| 3 | [14-D3-surcharge-dialog.png](14-D3-surcharge-dialog.png) | Row dialog: unit-less value, absolute toggle, nested schedule |
+| 4 | [15-D4-scheduled-value-dialog.png](15-D4-scheduled-value-dialog.png) | Nested dialog: date picker and value |
+| 5 | [16-D5-add-surcharge.png](16-D5-add-surcharge.png) | Adding a surcharge with the kind list open |
+| 6 | [17-D6-list-error.png](17-D6-list-error.png) | Error above the list for a rejected kind change |
 
 ![D2](13-D2-surcharge-list.png)
+
+![D3](14-D3-surcharge-dialog.png)
 
 ## Comparison
 
@@ -90,24 +102,19 @@ which was added in 2026.11 and fixed in 2026.12, and so a minimum of 2026.12.3.
 | Edit one scheduled value | ✎ in place | Re-enter the same date | Separate pick, then form | ✎ in place |
 | Preview while editing the schedule | Yes | Yes | Yes | Yes, on the whole list |
 | New flow steps | None | 3 | 4 | Replaces 4 menu entries with 1 form |
-| Minimum Home Assistant | 2026.10.4 (unchanged) | 2026.10.4 | 2026.10.4 | 2026.12.3 expected; the spike showed 2026.10.4 suffices |
-| Implementation risk | Low to medium: object selector inside a section, with preview | Low: existing patterns only | Low: existing patterns only | High: rewrites the surcharge UI, nested dialogs, conditional fields |
-| Fits the agreed rule "kind never changes" | Yes | Yes | Yes | Needs a rule: changing a row's kind turns it into a new surcharge |
+| Minimum Home Assistant | 2026.10.4 (unchanged) | 2026.10.4 | 2026.10.4 | 2026.10.4 (confirmed by the spike) |
+| Implementation risk | Low to medium: object selector inside a section, with preview | Low: existing patterns only | Low: existing patterns only | Medium to high: rewrites the surcharge UI; nested dialogs confirmed by the spike |
+| Fits the agreed rule "kind never changes" | Yes | Yes | Yes | With a rule: the kind cannot change while scheduled values exist |
 
 ## Notes
 
-- **Row labels are idealised.** Rows in an object-selector list show the values
-  of one label field and one description field, not computed summaries. In A
-  and D, a row will show for example "2027-01-01" and "9.12", possibly without
-  the unit. D2's row summaries ("Fixed · 9.85 ct/kWh · from …") would
-  need a stored summary field or would be reduced to name and kind. Whichever
-  variant is chosen, a short spike against the real frontend should confirm
-  the labels before the tasks are approved.
+- **Row labels.** Rows in an object-selector list show the raw values of one
+  label field and one description field, not computed summaries. The revised
+  D screens match that; A's rows would be equally plain ("2027-01-01" and
+  "9.12").
 - The picker labels with the next change (A1, B2) are ordinary select-option
-  labels and work as shown in every variant.
-- The preview timeline is drawn as a box in the mockups. In Home Assistant's
-  generic preview it becomes an attribute line of the preview entity.
-- Recommendation: **A**. It keeps the schedule beside the value it changes,
-  edits each scheduled value in place, and needs no new Home Assistant
-  minimum. D gives the best overall surcharge UX, but it is a redesign of the
-  existing surcharge screens and could be its own later epic.
+  labels. D has no picker; its description lists the timeline instead.
+- The preview timeline drawn in A, B and C cannot be shown: Home Assistant's
+  generic preview shows only the preview entity's state, without attributes.
+- **Decision:** variant **D**, as revised above, chosen on 2026-12-20 over the
+  recommended A. See [ADR-0013](../../adr/0013-edit-all-surcharges-in-one-list-form.md).
