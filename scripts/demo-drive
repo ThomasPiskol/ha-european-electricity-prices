@@ -235,6 +235,24 @@ def schedule_surcharge(name: str, effective_date: str, value: str) -> None:
     _submit_surcharges(flow, rows)
 
 
+def surcharges_json(rows: str = "") -> None:
+    """
+    Submit the Surcharges form with a JSON list of rows, or unchanged without one.
+
+    Prints the result, and for a rejected list the error and its placeholders.
+    """
+    flow = _options_flow("surcharges")
+    submitted = json.loads(rows) if rows else _surcharge_rows(flow)
+    result = _call(
+        "POST", f"{OPTIONS_FLOW}/{flow['flow_id']}", {"surcharges": submitted}
+    )
+    print(_describe(result))  # type: ignore[arg-type]
+    if result["type"] == "form":  # type: ignore[index]
+        placeholders = result["description_placeholders"]  # type: ignore[index]
+        print(f"placeholders={ {k: placeholders[k] for k in ('name', 'position')} }")
+        _call("DELETE", f"{OPTIONS_FLOW}/{result['flow_id']}")  # type: ignore[index]
+
+
 def files() -> None:
     """Show the stored sources, whether a token is stored, and the cache files."""
     config = STATE.parent / "config" / ".storage"
@@ -334,6 +352,20 @@ def prices(day: str, source: str | None = None) -> None:
         print(f"first={intervals[0]['start']} last_end={intervals[-1]['end']}")
 
 
+def breakdown(day: str) -> None:
+    """Print the price breakdown of the first interval of a delivery day."""
+    result = _call(
+        "POST",
+        "/api/services/german_electricity_prices/get_prices?return_response",
+        {"config_entry_id": _entry_id(), "day": day},
+    )
+    first = result["service_response"]["intervals"][0]  # type: ignore[index]
+    print(f"day={day} start={first['start']} price={first['price']}")
+    print(f"day_ahead_price={first['day_ahead_price']}")
+    for name, amount in first["surcharges"].items():
+        print(f"  {name}={amount}")
+
+
 def chart_card() -> None:
     """Call get_chart_card and print the entities and series of the card."""
     result = _call(
@@ -369,10 +401,12 @@ COMMANDS = {
     "options-priority": lambda a: options_priority(*a),
     "add-surcharge": lambda a: add_surcharge(*a),
     "schedule-surcharge": lambda a: schedule_surcharge(*a),
+    "surcharges-json": lambda a: surcharges_json(*a),
     "files": lambda _: files(),
     "states": lambda _: states(),
     "attributions": lambda _: attributions(),
     "prices": lambda a: prices(*a),
+    "breakdown": lambda a: breakdown(*a),
     "chart-card": lambda _: chart_card(),
     "reload": lambda _: reload(),
     "remove": lambda _: remove(),
