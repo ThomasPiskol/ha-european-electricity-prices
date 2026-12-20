@@ -15,7 +15,8 @@ own API token), [SMARD](https://www.smard.de/) and
 - **Price sensors**: current, next, and today's minimum, maximum and average
   price, in EUR/kWh and ready for the Energy dashboard.
 - **Surcharges**: fixed amounts and percentages (for example VAT), managed in
-  the UI with a live preview.
+  one list in the UI with a live preview, and **scheduled values** that switch
+  a surcharge on a known date, such as a levy that changes on 1 January.
 - **Tomorrow's prices**: a sensor that turns on once tomorrow's complete
   schedule is known, and an action that returns the full schedule to your
   automations.
@@ -212,15 +213,14 @@ Removing the entry also deletes its cached prices.
 ### Change data sources and their priority
 
 Go to **Settings > Devices & services**, open the German Electricity Prices
-entry and choose **Configure**. The menu offers, before the surcharge entries:
+entry and choose **Configure**. The menu offers, before **Surcharges**:
 
 - **Data sources**: a multi-select of ENTSO-E, SMARD and Energy-Charts showing
   the current selection. At least one source must stay selected. A source you
   add ranks last in the source priority. Adding ENTSO-E asks for the security
   token and checks it with a live request, as at setup, unless a token is
   already stored. Removing a source asks for confirmation first.
-- **Source priority**: pick a data source and its new position, the same way
-  surcharges are reordered. It only appears while two or more sources are
+- **Source priority**: pick a data source and its new position. It only appears while two or more sources are
   selected. The combined entities take, for each moment, the price of the
   first source in this order that knows it.
 
@@ -332,7 +332,8 @@ day-ahead prices, so changing a surcharge never contacts a data source.
 | **Percentage of the subtotal** | % | The percentage of the price so far, that is the day-ahead price plus every surcharge above it in the list. Use it for VAT. |
 
 Percentages range from -100 % to +1000 %. Names must be different, ignoring
-case, and you can have up to 20 surcharges.
+case, and you can have up to 20 surcharges. A surcharge's value can change on a
+known date with [scheduled values](#scheduled-values).
 
 ### Calculation order and VAT
 
@@ -388,28 +389,89 @@ the absolute day-ahead price*.
 ### Manage surcharges
 
 Go to **Settings > Devices & services**, open the German Electricity Prices
-entry and choose **Configure**. The menu offers:
+entry and choose **Configure**. The menu offers **Data sources**, **Source
+priority** (with two or more sources) and **Surcharges**. **Surcharges** opens
+one form for everything about surcharges:
 
-- **Add surcharge**: choose the kind, then fill in its form. The new surcharge
-  is appended to the end of the list.
-- **Edit surcharge**: pick a surcharge; its form opens with the current values.
-  The kind cannot be changed; remove the surcharge and add a new one for that.
-- **Remove surcharge**: pick one or more surcharges and confirm.
-- **Reorder surcharges**: pick a surcharge and its new position.
+- The **description** lists every stored surcharge in the order it is applied,
+  with its kind, its value and its scheduled values, for example
+  `2. Network charges, fixed amount: 9.85 ct/kWh → from 2027-01-01: 9.12`.
+- The **list** shows one row per surcharge with its name. **Drag a row** to
+  change the order, in which the surcharges are applied. The pencil opens the
+  row's dialog, the bin deletes the row **without asking for confirmation**,
+  and **Add** adds a surcharge at the end of the list. Nothing is stored until
+  you press **Submit**, so closing the form without it, for example after an
+  accidental delete, changes nothing.
+- The **row dialog** has the name, the kind (see
+  [the three kinds](#the-three-kinds-of-surcharge)), the value, the switch
+  *Use the absolute day-ahead price* and the
+  [scheduled values](#scheduled-values). The value has no fixed unit, because
+  Home Assistant cannot change a field's unit with the kind: enter ct/kWh for a
+  fixed amount, and % for a percentage, with decimals such as 2.05 if you need
+  them. The switch only applies to a *percentage of the day-ahead price* and is
+  ignored for the other kinds. Press **Save** in the dialog, and **Submit** in
+  the form.
+- The labels inside a row dialog follow Home Assistant's language: German for
+  German, English for every other language.
 
-Edit, remove and reorder only appear once a surcharge exists, and adding stops
-at 20. The value fields show their unit (ct/kWh or %) and accept decimals such
-as 2.05. Errors, such as an empty or duplicate name or a percentage out of
-range, are shown on the field.
+**Submit** checks the whole list. It refuses, and saves nothing, when a name is
+empty or used twice (ignoring case), when there are more than 20 surcharges,
+when a percentage is out of range or a value is not a number, and for the
+problems of [scheduled values](#scheduled-values). The message above the list
+names the surcharge it concerns, and the list keeps what you entered. An empty
+list is valid and removes all surcharges.
 
-While you add or edit a surcharge, the form shows a **preview** of what the
-current price would be: the saved surcharges plus the one you are entering, or
-with the edited one in its place. It shows "No current price is known yet." when
-no cached interval covers the present instant.
+While you edit, the form shows a **preview** of what the current price would be
+with the list as it stands, before you submit it. It shows a general error
+instead of a price while the list is not valid, and "No current price is known
+yet." when no cached interval covers the present instant.
 
 Saving reloads the entry and **recalculates every cached interval**, including
 the earlier intervals of today, without any request to a data source. Values already
 recorded in your history and long-term statistics are not changed.
+
+### Scheduled values
+
+When a charge changes on a known date, for example a levy that changes by law
+on 1 January, enter the new value ahead of time instead of editing the
+surcharge on that day. In the row dialog of the surcharge, add a **scheduled
+value** with an **effective date** (a date picker) and the new value.
+
+- **When it applies.** A scheduled value starts at **00:00 Europe/Berlin** on
+  its effective date, the start of the delivery day. Each price interval uses
+  the value in effect at the interval's **start**: the latest scheduled value
+  whose effective date is not after it, or the surcharge's own value (the
+  **base value**) before the first effective date. So the prices published the
+  afternoon before the change already use the new value for tomorrow, while
+  today's prices keep the old one, and this holds for every price the
+  integration reports: the current and next price, the daily statistics, the
+  price horizon, the action and the chart card. Daylight-saving days change
+  nothing about this.
+- **Several values.** Each surcharge has up to **10** scheduled values with
+  different effective dates. They are stored and shown in date order,
+  whatever order you entered them in.
+- **Past and today's dates** are accepted and apply to every interval from that
+  date onwards, which recalculates the cached intervals from that date.
+- **Superseded values stay** until you delete them. Nothing is removed
+  automatically.
+- **Introducing or abolishing a surcharge:** use the value **0**. A surcharge
+  that starts on a date has the base value 0 and a scheduled value from that
+  date; one that ends has a scheduled value of 0, and the price breakdown shows
+  0 for it.
+- **The kind cannot change while a surcharge has scheduled values**, because
+  its values would silently change meaning between ct/kWh and %. Delete the
+  scheduled values first, or add a new surcharge. A surcharge is recognized by
+  its name, ignoring case: a renamed surcharge counts as a new one, and
+  deleting a surcharge and adding one with the same name in one Submit counts
+  as a kind change.
+- A scheduled value of a percentage kind must be between -100 % and +1000 %,
+  like the base value.
+- The preview shows the current price only, so a value that takes effect in the
+  future does not change it. The description's timeline and, after Submit, the
+  `prices` attribute of the price horizon show it.
+
+Only the value can be scheduled, not the name, kind or position, and the
+effective time is always the start of a Berlin delivery day.
 
 ## The `german_electricity_prices.get_prices` action
 
@@ -898,8 +960,8 @@ source. Messages never contain your token or raw responses of a data source.
 | Setup shows "failed to set up, retrying" | No usable cache and the first request of every selected data source failed. | Fix the cause above (connection, token); Home Assistant retries automatically. |
 | Config-flow error "security token was rejected" | Token invalid, or API access not granted. | Check the token and your ENTSO-E API access. |
 | Price sensors unavailable | No known interval of any selected source covers now (for a source's own price sensor: none of that source). Prices are never carried forward or zeroed. | Check the refresh status entities and wait for recovery. |
-| Setup shows "The stored surcharges are invalid" | The surcharge options in the entry are damaged, for example after editing the storage by hand. Nothing is requested and no price is shown. | If the entry offers **Configure**, add the surcharges again; the menu starts from an empty list when the stored ones cannot be read. Otherwise delete the entry and set it up again. |
-| Surcharge preview says "No current price is known yet." | No cached interval covers the present instant. | Check the refresh status entities. You can still save the surcharge. |
+| Setup shows "The stored surcharges are invalid" | The surcharge options in the entry are damaged, for example after editing the storage by hand. Nothing is requested and no price is shown. | If the entry offers **Configure**, enter the surcharges again under **Surcharges**; the form starts from an empty list when the stored ones cannot be read. Otherwise delete the entry and set it up again. |
+| Surcharge preview says "No current price is known yet." | No cached interval covers the present instant. | Check the refresh status entities. You can still save the list. |
 
 Enable debug logging for `custom_components.german_electricity_prices` when reporting a
 problem, and review logs before attaching them: the integration does not log the
