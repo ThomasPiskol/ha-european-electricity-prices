@@ -82,8 +82,13 @@ cp config/www/apexcharts-card.js "$DEMO/config/www/"
 # $DEMO/config/configuration.yaml, before the first start
 frontend:
   extra_module_url:
-    - /local/apexcharts-card.js
+    - /local/apexcharts-card.js?v=3.2.0   # the version scripts/setup pins
 ```
+
+Keep the `?v=` query and change it with the version: Home Assistant lets
+browsers cache `/local/` files for 31 days, and an older card cached from an
+earlier demo on `localhost:8123` fails on the generated card with "Bad yaxis
+min/max format".
 
 Then add the card from `examples/apexcharts-price-chart.yaml` or the
 `get_chart_card` response to a dashboard in the UI.

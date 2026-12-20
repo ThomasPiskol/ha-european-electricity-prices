@@ -1,12 +1,14 @@
 """Verify the dynamic tariff calculation and its stored surcharge options."""
 
 import json
+from datetime import UTC, date, datetime
 from decimal import Decimal
 from typing import Any
 
 import pytest
 
 from custom_components.german_electricity_prices.tariff import (
+    ScheduledValue,
     Surcharge,
     SurchargeError,
     SurchargeKind,
@@ -194,3 +196,172 @@ def test_percentages_at_the_limits_and_twenty_surcharges_are_accepted() -> None:
 
     assert len(surcharges_from_options(limits)) == 2
     assert len(surcharges_from_options(twenty)) == 20
+
+
+def _scheduled(*pairs: tuple[str, str], base: str = "0.10") -> Surcharge:
+    return Surcharge(
+        "Levy",
+        SurchargeKind.FIXED,
+        Decimal(base),
+        schedule=tuple(
+            ScheduledValue(date.fromisoformat(day), Decimal(value))
+            for day, value in pairs
+        ),
+    )
+
+
+def _levy_at(surcharge: Surcharge, instant: datetime) -> Decimal:
+    return price_breakdown(Decimal("0.05"), (surcharge,), instant).amounts[0]
+
+
+def test_value_in_effect_changes_at_each_effective_date() -> None:
+    """Base before the first date, then the latest scheduled value on or before."""
+    levy = _scheduled(("2027-01-01", "0.20"), ("2027-04-01", "0.00"))
+
+    before = datetime(2026, 12, 31, 22, 45, tzinfo=UTC)  # 23:45 in Berlin
+    first = datetime(2026, 12, 31, 23, 0, tzinfo=UTC)  # 00:00 on 2027-01-01
+    between = datetime(2027, 3, 31, 21, 45, tzinfo=UTC)  # 23:45 CEST on 03-31
+    second = datetime(2027, 3, 31, 22, 0, tzinfo=UTC)  # 00:00 CEST on 04-01
+
+    assert _levy_at(levy, before) == Decimal("0.10")
+    assert _levy_at(levy, first) == Decimal("0.20")
+    assert _levy_at(levy, between) == Decimal("0.20")
+    assert _levy_at(levy, second) == Decimal(0)
+
+
+def test_effective_date_starts_at_berlin_midnight_on_daylight_saving_days() -> None:
+    """The spring and autumn transition days still begin at 00:00 Berlin time."""
+    spring = _scheduled(("2027-03-28", "0.20"))  # clocks go forward at 02:00
+    autumn = _scheduled(("2026-10-25", "0.20"))  # clocks go back at 03:00
+
+    assert _levy_at(spring, datetime(2027, 3, 27, 22, 59, tzinfo=UTC)) == Decimal(
+        "0.10"
+    )
+    assert _levy_at(spring, datetime(2027, 3, 27, 23, 0, tzinfo=UTC)) == Decimal("0.20")
+    assert _levy_at(autumn, datetime(2026, 10, 24, 21, 59, tzinfo=UTC)) == Decimal(
+        "0.10"
+    )
+    assert _levy_at(autumn, datetime(2026, 10, 24, 22, 0, tzinfo=UTC)) == Decimal(
+        "0.20"
+    )
+
+
+def test_scheduled_value_applies_to_the_kinds_percentages() -> None:
+    """A scheduled percentage is applied to the subtotal like the base value."""
+    vat = Surcharge(
+        "VAT",
+        SurchargeKind.PERCENT_OF_SUBTOTAL,
+        Decimal("0.19"),
+        schedule=(ScheduledValue(date(2027, 1, 1), Decimal("0.07")),),
+    )
+    fee = _fixed("Fee", "0.05")
+
+    old = price_breakdown(
+        Decimal("0.05"), (fee, vat), datetime(2026, 12, 31, tzinfo=UTC)
+    )
+    new = price_breakdown(
+        Decimal("0.05"), (fee, vat), datetime(2027, 1, 1, 12, tzinfo=UTC)
+    )
+
+    assert old.dynamic_tariff == Decimal("0.119")
+    assert new.dynamic_tariff == Decimal("0.107")
+
+
+def test_options_round_trip_with_scheduled_values_sorted_by_date() -> None:
+    """Scheduled values are written sorted; surcharges without any write none."""
+    stored = [
+        {
+            "name": "Levy",
+            "kind": "fixed",
+            "value": "0.1",
+            "absolute": False,
+            "schedule": [
+                {"effective_date": "2028-01-01", "value": "0"},
+                {"effective_date": "2027-01-01", "value": "0.2"},
+            ],
+        },
+        _option(name="Fee"),
+    ]
+
+    surcharges = surcharges_from_options(stored)
+    written = json.loads(json.dumps(surcharges_to_options(surcharges)))
+
+    assert [s.effective_date for s in surcharges[0].schedule] == [
+        date(2027, 1, 1),
+        date(2028, 1, 1),
+    ]
+    assert [item["effective_date"] for item in written[0]["schedule"]] == [
+        "2027-01-01",
+        "2028-01-01",
+    ]
+    assert written[0]["value"] == "0.1"
+    assert "schedule" not in written[1]
+    assert surcharges_from_options(written) == surcharges
+
+
+def test_empty_schedule_behaves_like_no_schedule() -> None:
+    """An empty list and a missing key give the same surcharge."""
+    assert surcharges_from_options(
+        [{**_option(), "schedule": []}]
+    ) == surcharges_from_options([_option()])
+
+
+def _with_schedule(*items: Any, kind: str = "fixed", value: str = "0.01") -> list:
+    return [{**_option(kind=kind, value=value), "schedule": list(items)}]
+
+
+def _item(day: Any = "2027-01-01", value: Any = "0.02") -> dict:
+    return {"effective_date": day, "value": value}
+
+
+@pytest.mark.parametrize(
+    ("options", "problem"),
+    [
+        (
+            _with_schedule(_item("2027-01-01"), _item("2027-01-01", "0.03")),
+            SurchargeProblem.DUPLICATE_EFFECTIVE_DATE,
+        ),
+        (
+            _with_schedule(*(_item(f"2027-01-{n:02d}") for n in range(1, 12))),
+            SurchargeProblem.TOO_MANY_SCHEDULED_VALUES,
+        ),
+        (
+            _with_schedule(_item("2027-02-30")),
+            SurchargeProblem.INVALID_EFFECTIVE_DATE,
+        ),
+        (
+            _with_schedule(_item("01.01.2027")),
+            SurchargeProblem.INVALID_EFFECTIVE_DATE,
+        ),
+        (_with_schedule(_item(20270101)), SurchargeProblem.INVALID_EFFECTIVE_DATE),
+        (_with_schedule(_item(value="lots")), SurchargeProblem.INVALID_VALUE),
+        (
+            _with_schedule(_item(value="10.01"), kind="percent_of_subtotal"),
+            SurchargeProblem.PERCENTAGE_OUT_OF_RANGE,
+        ),
+        (
+            _with_schedule(_item(value="-1.01"), kind="percent_of_day_ahead"),
+            SurchargeProblem.PERCENTAGE_OUT_OF_RANGE,
+        ),
+    ],
+)
+def test_invalid_scheduled_values_are_rejected_with_the_surcharge_index(
+    options: list, problem: SurchargeProblem
+) -> None:
+    """Each rule reports its own reason and the index of the surcharge."""
+    with pytest.raises(SurchargeError) as error:
+        surcharges_from_options([_option(name="First"), *options])
+
+    assert error.value.problem is problem
+    assert error.value.index == 1
+
+
+def test_ten_scheduled_values_and_limit_percentages_are_accepted() -> None:
+    """Exactly 10 scheduled values and the -100 % and 1000 % limits are valid."""
+    ten = _with_schedule(*(_item(f"2027-01-{n:02d}") for n in range(1, 11)))
+    limits = _with_schedule(
+        _item("2027-01-01", "-1"), _item("2027-02-01", "10"), kind="percent_of_subtotal"
+    )
+
+    assert len(surcharges_from_options(ten)[0].schedule) == 10
+    assert len(surcharges_from_options(limits)[0].schedule) == 2

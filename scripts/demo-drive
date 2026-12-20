@@ -206,16 +206,51 @@ def options_priority(source: str, position: str) -> None:
     print(_describe(result))  # type: ignore[arg-type]
 
 
+def _surcharge_rows(flow: dict) -> list[dict]:
+    """Return the rows the Surcharges form shows by default."""
+    return list(flow["data_schema"][0].get("default", []))
+
+
+def _submit_surcharges(flow: dict, rows: list[dict]) -> None:
+    result = _call("POST", f"{OPTIONS_FLOW}/{flow['flow_id']}", {"surcharges": rows})
+    print(_describe(result))  # type: ignore[arg-type]
+
+
 def add_surcharge(kind: str, name: str, value: str) -> None:
     """Add a surcharge: kind is fixed, percent_of_day_ahead or percent_of_subtotal."""
-    flow = _options_flow("add_surcharge")
-    form = _call("POST", f"{OPTIONS_FLOW}/{flow['flow_id']}", {"kind": kind})
+    flow = _options_flow("surcharges")
+    rows = _surcharge_rows(flow)
+    rows.append({"name": name, "kind": kind, "value": float(value)})
+    _submit_surcharges(flow, rows)
+
+
+def schedule_surcharge(name: str, effective_date: str, value: str) -> None:
+    """Add a scheduled value, in ct/kWh or %, to an existing surcharge."""
+    flow = _options_flow("surcharges")
+    rows = _surcharge_rows(flow)
+    row = next(row for row in rows if row["name"] == name)
+    row.setdefault("schedule", []).append(
+        {"effective_date": effective_date, "value": float(value)}
+    )
+    _submit_surcharges(flow, rows)
+
+
+def surcharges_json(rows: str = "") -> None:
+    """
+    Submit the Surcharges form with a JSON list of rows, or unchanged without one.
+
+    Prints the result, and for a rejected list the error and its placeholders.
+    """
+    flow = _options_flow("surcharges")
+    submitted = json.loads(rows) if rows else _surcharge_rows(flow)
     result = _call(
-        "POST",
-        f"{OPTIONS_FLOW}/{form['flow_id']}",  # type: ignore[index]
-        {"name": name, "value": float(value)},
+        "POST", f"{OPTIONS_FLOW}/{flow['flow_id']}", {"surcharges": submitted}
     )
     print(_describe(result))  # type: ignore[arg-type]
+    if result["type"] == "form":  # type: ignore[index]
+        placeholders = result["description_placeholders"]  # type: ignore[index]
+        print(f"placeholders={ {k: placeholders[k] for k in ('name', 'position')} }")
+        _call("DELETE", f"{OPTIONS_FLOW}/{result['flow_id']}")  # type: ignore[index]
 
 
 def files() -> None:
@@ -317,6 +352,70 @@ def prices(day: str, source: str | None = None) -> None:
         print(f"first={intervals[0]['start']} last_end={intervals[-1]['end']}")
 
 
+def chart_dashboard() -> None:
+    """Create the dashboard "price-chart" with the generated chart card on it."""
+    import asyncio  # noqa: PLC0415
+
+    import aiohttp  # noqa: PLC0415
+
+    result = _call(
+        "POST",
+        "/api/services/german_electricity_prices/get_chart_card?return_response",
+        {"config_entry_id": _entry_id()},
+    )
+    card = result["service_response"]  # type: ignore[index]
+    config = {
+        "views": [{"title": "Price chart", "path": "price-chart", "cards": [card]}]
+    }
+
+    async def save() -> None:
+        async with (
+            aiohttp.ClientSession() as session,
+            session.ws_connect(BASE.replace("http", "ws", 1) + "/api/websocket") as ws,
+        ):
+            await ws.receive_json()
+            token = json.loads(STATE.read_text())["token"]
+            await ws.send_json({"type": "auth", "access_token": token})
+            await ws.receive_json()
+            await ws.send_json(
+                {
+                    "id": 1,
+                    "type": "lovelace/dashboards/create",
+                    "url_path": "price-chart",
+                    "title": "Price chart",
+                    "icon": "mdi:chart-areaspline",
+                    "show_in_sidebar": True,
+                    "require_admin": False,
+                }
+            )
+            await ws.receive_json()
+            await ws.send_json(
+                {
+                    "id": 2,
+                    "type": "lovelace/config/save",
+                    "url_path": "price-chart",
+                    "config": config,
+                }
+            )
+            print(f"saved={(await ws.receive_json())['success']}")
+
+    asyncio.run(save())
+
+
+def breakdown(day: str) -> None:
+    """Print the price breakdown of the first interval of a delivery day."""
+    result = _call(
+        "POST",
+        "/api/services/german_electricity_prices/get_prices?return_response",
+        {"config_entry_id": _entry_id(), "day": day},
+    )
+    first = result["service_response"]["intervals"][0]  # type: ignore[index]
+    print(f"day={day} start={first['start']} price={first['price']}")
+    print(f"day_ahead_price={first['day_ahead_price']}")
+    for name, amount in first["surcharges"].items():
+        print(f"  {name}={amount}")
+
+
 def chart_card() -> None:
     """Call get_chart_card and print the entities and series of the card."""
     result = _call(
@@ -351,11 +450,15 @@ COMMANDS = {
     "options-sources": lambda a: options_sources(*a),
     "options-priority": lambda a: options_priority(*a),
     "add-surcharge": lambda a: add_surcharge(*a),
+    "schedule-surcharge": lambda a: schedule_surcharge(*a),
+    "surcharges-json": lambda a: surcharges_json(*a),
     "files": lambda _: files(),
     "states": lambda _: states(),
     "attributions": lambda _: attributions(),
     "prices": lambda a: prices(*a),
+    "breakdown": lambda a: breakdown(*a),
     "chart-card": lambda _: chart_card(),
+    "chart-dashboard": lambda _: chart_dashboard(),
     "reload": lambda _: reload(),
     "remove": lambda _: remove(),
 }

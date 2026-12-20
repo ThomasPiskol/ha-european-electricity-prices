@@ -440,3 +440,29 @@ async def test_valid_no_data_is_a_publication_outcome_not_a_failure(
     assert await setup_entry(hass, entry) is ConfigEntryState.LOADED
     assert hass.states.get(STATUS).state == "ok"
     assert price(hass) is None
+
+
+async def test_a_scheduled_value_added_to_stored_options_applies_after_reload(
+    hass: HomeAssistant,
+    entry: MockConfigEntry,
+    upstream: FakeUpstream,
+) -> None:
+    """
+    A new scheduled value reprices the cached intervals after a reload.
+
+    The options flow reloads the entry whenever the stored options differ, which
+    includes a change of scheduled values only.
+    """
+    fee = {"name": "Fee", "kind": "fixed", "value": "0.07"}
+    hass.config_entries.async_update_entry(entry, options={"surcharges": [fee]})
+    await setup_entry(hass, entry)
+    assert price(hass) == 0.17
+    upstream.calls.clear()
+
+    scheduled = {**fee, "schedule": [{"effective_date": "2026-12-07", "value": "0.02"}]}
+    hass.config_entries.async_update_entry(entry, options={"surcharges": [scheduled]})
+    await hass.config_entries.async_reload(entry.entry_id)
+    await wait_until_loaded(hass, entry)
+
+    assert price(hass) == 0.12
+    assert upstream.calls == []

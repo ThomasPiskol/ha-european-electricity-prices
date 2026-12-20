@@ -8,6 +8,34 @@ notes (see [CONTRIBUTING](CONTRIBUTING.md#releases)).
 
 ## Unreleased
 
+### 2026-12-20: Scheduled surcharge changes
+
+[Epic](docs/2026-12-20-scheduled-surcharge-changes/) ·
+[Demo](docs/2026-12-20-scheduled-surcharge-changes/demo.md)
+
+#### Features
+
+- Enter a change of a surcharge ahead of time. A surcharge can have up to 10
+  **scheduled values**, each with an effective date at 00:00 Berlin time. Every
+  price uses the values in effect at the start of its interval, so the tariff
+  switches by itself, including for prices published the day before
+  ([README](README.md#scheduled-values)).
+- The options menu has one **Surcharges** entry. It opens one list for all
+  surcharges: drag to reorder, edit a surcharge and its scheduled values in a
+  dialog, add and delete, and save everything with one Submit. The form
+  describes every surcharge with its value timeline, and the preview prices the
+  unsaved list ([README](README.md#manage-surcharges)).
+- A change of a surcharge's kind is refused while it has scheduled values, and
+  every problem names the surcharge it concerns.
+- Existing surcharges keep working unchanged and need no action. The previous
+  add, edit, remove and reorder entries are gone; their functions are in the
+  list.
+
+#### Infrastructure and cleanup
+
+- Tests for the effective-date switch across daylight-saving days, the list
+  form, its errors and the preview.
+
 ## v0.1.0 (2026-12-19)
 
 ### 2026-12-19: German multi-source prices
