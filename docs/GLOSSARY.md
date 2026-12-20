@@ -20,8 +20,21 @@ _Avoid_: Household tariff, total energy cost, grid price
 A named charge added to the day-ahead price to form the price a customer pays
 per kWh, such as a supplier markup, network charges, levies or VAT. Surcharges
 apply in their configured order, each to the running subtotal, and their values
-exclude VAT.
+exclude VAT. A surcharge keeps its name, kind and position over time; only its
+value can change, through scheduled values.
 _Avoid_: Grid price, fee (unqualified), price line, component, formula
+
+**Scheduled value**:
+A value a surcharge takes for every price interval from its effective date
+onwards, until the next scheduled value of that surcharge. Before its first
+effective date a surcharge uses its base value. A surcharge introduced or
+abolished on a date has a value of 0 before or after it.
+_Avoid_: Version, rate period, future price
+
+**Effective date**:
+The delivery day from whose start a scheduled value applies. Each scheduled
+value of one surcharge has a different effective date.
+_Avoid_: Valid-from timestamp, change time
 
 **Surcharge amount**:
 What one surcharge adds to the subtotal for one price interval. It is signed:
