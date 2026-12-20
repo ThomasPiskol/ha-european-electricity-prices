@@ -721,3 +721,30 @@ async def test_records_use_the_values_effective_at_their_interval_start(
     assert {(r["price"], r["surcharges"]["Levy"]) for r in tomorrow["intervals"]} == {
         (0.12, 0.02)
     }
+
+
+async def test_card_needs_no_regeneration_for_scheduled_values(
+    hass: HomeAssistant,
+    entry: MockConfigEntry,
+    upstream: FakeUpstream,  # noqa: ARG001
+) -> None:
+    """The card reads each interval's amounts by name, which hold the values then."""
+    levy = {"name": "Levy", "kind": "fixed", "value": "0.07"}
+    scheduled = {
+        **levy,
+        "schedule": [{"effective_date": "2026-12-08", "value": "0.02"}],
+    }
+    hass.config_entries.async_update_entry(entry, options={"surcharges": [levy]})
+    await setup_entry(hass, entry)
+    card = await get_chart_card(hass, config_entry_id=entry.entry_id)
+
+    hass.config_entries.async_update_entry(entry, options={"surcharges": [scheduled]})
+    await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done()
+
+    assert await get_chart_card(hass, config_entry_id=entry.entry_id) == card
+    amounts = [
+        record["surcharges"]["Levy"]
+        for record in hass.states.get(PRICE_HORIZON).attributes["prices"]
+    ]
+    assert amounts == [0.07] * 24 + [0.02] * 24

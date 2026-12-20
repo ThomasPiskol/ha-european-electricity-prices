@@ -803,6 +803,22 @@ async def test_an_invalid_list_is_an_error_on_the_list_that_names_the_surcharge(
     assert entry.options == {"surcharges": [NETWORK]}
 
 
+async def test_a_row_that_is_not_an_object_is_a_form_error(
+    hass: HomeAssistant,
+    no_requests: AsyncMock,  # noqa: ARG001
+) -> None:
+    """A caller of the flow API that skips the frontend still gets an error."""
+    entry = surcharge_entry(hass, NETWORK)
+    result = await open_options_step(hass, entry, "surcharges")
+    flow = hass.config_entries.options._progress[result["flow_id"]]  # noqa: SLF001
+
+    result = await flow.async_step_surcharges({"surcharges": ["not a row"]})
+
+    assert result["errors"] == {"surcharges": "malformed"}
+    assert result["description_placeholders"]["name"] == "#1"
+    assert entry.options == {"surcharges": [NETWORK]}
+
+
 async def test_every_error_has_a_message_that_takes_the_placeholders(
     hass: HomeAssistant,
 ) -> None:

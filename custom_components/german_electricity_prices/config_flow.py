@@ -732,7 +732,8 @@ def _error_placeholders(error: SurchargeError, rows: object) -> dict[str, str]:
     position = "" if error.index is None else str(error.index + 1)
     name = ""
     if error.index is not None and isinstance(rows, list) and error.index < len(rows):
-        name = str(rows[error.index].get("name", "")).strip()
+        row = rows[error.index]
+        name = str(row.get("name", "")).strip() if isinstance(row, dict) else ""
     return {
         "name": name or f"#{position}",
         "position": position,

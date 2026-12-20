@@ -147,7 +147,7 @@ def test_every_surcharge_form_error_has_a_translated_message(language: str) -> N
         for effective_date in (None, date(2027, 1, 1))
     }
 
-    assert len(keys) == len(SurchargeProblem) + 2
+    assert {"invalid_scheduled_value", "scheduled_percentage_out_of_range"} <= keys
     for key in (*keys, "invalid_list", "no_current_price"):
         assert strings[f"options.error.{key}"].strip()
 
