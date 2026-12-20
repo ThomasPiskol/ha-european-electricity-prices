@@ -385,285 +385,453 @@ def no_requests() -> Generator[AsyncMock]:
         fetch.assert_not_awaited()
 
 
-async def test_menu_hides_edit_remove_and_reorder_without_surcharges(
+NETWORK_ROW = {"name": "Network", "kind": "fixed", "value": 12.0, "absolute": False}
+MARGIN_ROW = {
+    "name": "Margin",
+    "kind": "percent_of_day_ahead",
+    "value": 3.0,
+    "absolute": True,
+}
+VAT_ROW = {
+    "name": "VAT",
+    "kind": "percent_of_subtotal",
+    "value": 19.0,
+    "absolute": False,
+}
+STROMSTEUER = {
+    "name": "Stromsteuer",
+    "kind": "fixed",
+    "value": "0.0205",
+    "absolute": False,
+}
+STROMSTEUER_ROW = {
+    "name": "Stromsteuer",
+    "kind": "fixed",
+    "value": 2.05,
+    "absolute": False,
+}
+
+
+def surcharge_form(result: dict[str, Any]) -> dict[str, Any]:
+    """Return the list field's selector configuration of the Surcharges form."""
+    [selector] = result["data_schema"].schema.values()
+    return selector.config
+
+
+def row_labels(result: dict[str, Any]) -> dict[str, str]:
+    """Return the labels a surcharge row dialog shows."""
+    fields = surcharge_form(result)["fields"]
+    return {name: field["label"] for name, field in fields.items()}
+
+
+async def test_menu_without_surcharges_offers_data_sources_and_surcharges(
     hass: HomeAssistant,
 ) -> None:
-    """With one source and no surcharge, only the two adding entries are offered."""
+    """One source needs no priority, and surcharges are one entry."""
     entry = surcharge_entry(hass)
 
     result = await hass.config_entries.options.async_init(entry.entry_id)
 
     assert result["type"] is FlowResultType.MENU
-    assert result["menu_options"] == ["data_sources", "add_surcharge"]
+    assert result["menu_options"] == ["data_sources", "surcharges"]
 
 
-async def test_menu_offers_every_entry_with_surcharges(hass: HomeAssistant) -> None:
-    """Existing surcharges unlock editing, removing and reordering."""
+async def test_menu_is_the_same_with_surcharges(hass: HomeAssistant) -> None:
+    """There are no separate add, edit, remove or reorder entries."""
     entry = surcharge_entry(hass, NETWORK)
 
     result = await hass.config_entries.options.async_init(entry.entry_id)
 
-    assert result["menu_options"] == [
-        "data_sources",
-        "add_surcharge",
-        "edit_surcharge",
-        "remove_surcharge",
-        "reorder_surcharges",
-    ]
+    assert result["menu_options"] == ["data_sources", "surcharges"]
 
 
-async def test_add_aborts_with_an_explanation_at_twenty_surcharges(
+async def test_form_lists_the_stored_surcharges_in_entered_units(
     hass: HomeAssistant,
 ) -> None:
-    """The twenty-first surcharge is refused before any form is shown."""
-    entry = surcharge_entry(
-        hass,
-        *({**NETWORK, "name": f"Charge {number}"} for number in range(20)),
-    )
-
-    result = await open_options_step(hass, entry, "add_surcharge")
-
-    assert result["type"] is FlowResultType.ABORT
-    assert result["reason"] == "too_many_surcharges"
-
-
-@pytest.mark.parametrize(
-    ("kind", "user_input", "stored"),
-    [
-        ("fixed", {"name": "Network", "value": 12}, NETWORK),
-        (
-            "fixed",
-            {"name": "Stromsteuer", "value": 2.05},
-            {
-                "name": "Stromsteuer",
-                "kind": "fixed",
-                "value": "0.0205",
-                "absolute": False,
-            },
-        ),
-        (
-            "percent_of_day_ahead",
-            {"name": "Margin", "value": 3, "absolute": True},
-            MARGIN,
-        ),
-        ("percent_of_subtotal", {"name": "VAT", "value": 19}, VAT),
-    ],
-)
-async def test_add_surcharge_appends_in_the_stored_format(
-    hass: HomeAssistant,
-    no_requests: AsyncMock,  # noqa: ARG001
-    kind: str,
-    user_input: dict[str, Any],
-    stored: dict[str, Any],
-) -> None:
-    """Each kind has its own form; ct/kWh and % are stored as EUR and fractions."""
-    entry = surcharge_entry(hass, {**NETWORK, "name": "First"})
-
-    result = await open_options_step(hass, entry, "add_surcharge")
-    assert result["step_id"] == "add_surcharge"
-    result = await configure(hass, result, {"kind": kind})
-    assert result["type"] is FlowResultType.FORM
-    assert result["step_id"] == f"surcharge_{kind}"
-    result = await configure(hass, result, user_input)
-
-    assert result["type"] is FlowResultType.CREATE_ENTRY
-    assert entry.options["surcharges"] == [{**NETWORK, "name": "First"}, stored]
-
-
-@pytest.mark.parametrize(
-    ("kind", "unit", "fields"),
-    [
-        ("fixed", "ct/kWh", {"name", "value"}),
-        ("percent_of_day_ahead", "%", {"name", "value", "absolute"}),
-        ("percent_of_subtotal", "%", {"name", "value"}),
-    ],
-)
-async def test_forms_show_their_fields_and_the_unit_of_the_value(
-    hass: HomeAssistant, kind: str, unit: str, fields: set[str]
-) -> None:
-    """The value is a decimal box input that names its unit."""
-    entry = surcharge_entry(hass)
-    result = await open_options_step(hass, entry, "add_surcharge")
-
-    result = await configure(hass, result, {"kind": kind})
-
-    schema = result["data_schema"].schema
-    assert {str(key) for key in schema} == fields
-    value = next(item for key, item in schema.items() if key == "value")
-    assert value.config["unit_of_measurement"] == unit
-    assert value.config["mode"] == "box"
-    assert value.config["step"] == "any"
-
-
-@pytest.mark.parametrize(
-    ("kind", "user_input", "errors"),
-    [
-        ("fixed", {"name": "", "value": 1}, {"name": "empty_name"}),
-        ("fixed", {"name": "   ", "value": 1}, {"name": "empty_name"}),
-        ("fixed", {"name": "network", "value": 1}, {"name": "duplicate_name"}),
-        ("fixed", {"name": "New", "value": float("nan")}, {"value": "invalid_value"}),
-        ("fixed", {"name": "New", "value": float("inf")}, {"value": "invalid_value"}),
-        (
-            "percent_of_subtotal",
-            {"name": "New", "value": 1000.5},
-            {"value": "percentage_out_of_range"},
-        ),
-        (
-            "percent_of_day_ahead",
-            {"name": "New", "value": -100.5, "absolute": False},
-            {"value": "percentage_out_of_range"},
-        ),
-    ],
-)
-async def test_invalid_input_shows_the_error_on_the_affected_field(
-    hass: HomeAssistant,
-    no_requests: AsyncMock,  # noqa: ARG001
-    kind: str,
-    user_input: dict[str, Any],
-    errors: dict[str, str],
-) -> None:
-    """T-01's rules surface per field and nothing is stored."""
-    entry = surcharge_entry(hass, NETWORK)
-    result = await open_options_step(hass, entry, "add_surcharge")
-    result = await configure(hass, result, {"kind": kind})
-
-    result = await configure(hass, result, user_input)
-
-    assert result["type"] is FlowResultType.FORM
-    assert result["errors"] == errors
-    assert entry.options["surcharges"] == [NETWORK]
-
-
-async def test_percentage_limits_are_accepted(
-    hass: HomeAssistant,
-    no_requests: AsyncMock,  # noqa: ARG001
-) -> None:
-    """-100 % and +1000 % are the inclusive limits."""
-    entry = surcharge_entry(hass)
-    for name, percent in (("Low", -100), ("High", 1000)):
-        result = await open_options_step(hass, entry, "add_surcharge")
-        result = await configure(hass, result, {"kind": "percent_of_subtotal"})
-        result = await configure(hass, result, {"name": name, "value": percent})
-        assert result["type"] is FlowResultType.CREATE_ENTRY
-
-    assert [item["value"] for item in entry.options["surcharges"]] == ["-1", "10"]
-
-
-async def test_edit_fills_the_form_and_keeps_kind_and_position(
-    hass: HomeAssistant,
-    no_requests: AsyncMock,  # noqa: ARG001
-) -> None:
-    """The current values come back in entered units; the kind is fixed."""
-    entry = surcharge_entry(hass, NETWORK, MARGIN, VAT)
-
-    result = await open_options_step(hass, entry, "edit_surcharge")
-    assert result["step_id"] == "edit_surcharge"
-    result = await configure(hass, result, {"surcharge": "1"})
-    assert result["step_id"] == "surcharge_percent_of_day_ahead"
-    assert defaults_of(result) == {"name": "Margin", "value": 3, "absolute": True}
-    result = await configure(
-        hass, result, {"name": "Margin 2", "value": 4.5, "absolute": False}
-    )
-
-    assert result["type"] is FlowResultType.CREATE_ENTRY
-    assert entry.options["surcharges"] == [
-        NETWORK,
-        {**MARGIN, "name": "Margin 2", "value": "0.045", "absolute": False},
-        VAT,
-    ]
-
-
-async def test_edit_may_keep_its_own_name(
-    hass: HomeAssistant,
-    no_requests: AsyncMock,  # noqa: ARG001
-) -> None:
-    """Changing only the value is not a duplicate of itself."""
-    entry = surcharge_entry(hass, NETWORK)
-    result = await open_options_step(hass, entry, "edit_surcharge")
-    result = await configure(hass, result, {"surcharge": "0"})
-
-    result = await configure(hass, result, {"name": "Network", "value": 13})
-
-    assert result["type"] is FlowResultType.CREATE_ENTRY
-    assert entry.options["surcharges"] == [{**NETWORK, "value": "0.13"}]
-
-
-async def test_edit_keeps_the_scheduled_values_of_the_surcharge(
-    hass: HomeAssistant,
-    no_requests: AsyncMock,  # noqa: ARG001
-) -> None:
-    """The form edits the base value only; stored scheduled values stay."""
-    scheduled = {
+    """Values show in ct/kWh or %, scheduled values in date order."""
+    network = {
         **NETWORK,
-        "schedule": [{"effective_date": "2027-01-01", "value": "0.1"}],
+        "value": "0.0985",
+        "schedule": [
+            {"effective_date": "2027-01-01", "value": "0.0912"},
+            {"effective_date": "2027-07-01", "value": "0.094"},
+        ],
     }
-    entry = surcharge_entry(hass, scheduled)
-    result = await open_options_step(hass, entry, "edit_surcharge")
-    result = await configure(hass, result, {"surcharge": "0"})
+    entry = surcharge_entry(hass, network, MARGIN, VAT)
 
-    result = await configure(hass, result, {"name": "Network", "value": 13})
+    result = await open_options_step(hass, entry, "surcharges")
 
-    assert result["type"] is FlowResultType.CREATE_ENTRY
-    assert entry.options["surcharges"] == [{**scheduled, "value": "0.13"}]
+    assert result["type"] is FlowResultType.FORM
+    assert result["step_id"] == "surcharges"
+    assert defaults_of(result) == {
+        "surcharges": [
+            {
+                "name": "Network",
+                "kind": "fixed",
+                "value": 9.85,
+                "absolute": False,
+                "schedule": [
+                    {"effective_date": "2027-01-01", "value": 9.12},
+                    {"effective_date": "2027-07-01", "value": 9.4},
+                ],
+            },
+            {**MARGIN_ROW},
+            {**VAT_ROW},
+        ]
+    }
+    assert result["preview"] == DOMAIN
 
 
-async def test_remove_asks_for_confirmation_before_storing(
+async def test_form_is_one_list_with_a_row_dialog_and_nested_scheduled_values(
     hass: HomeAssistant,
-    no_requests: AsyncMock,  # noqa: ARG001
 ) -> None:
-    """Several surcharges can be removed in one go, after confirmation."""
-    entry = surcharge_entry(hass, NETWORK, MARGIN, VAT)
-
-    result = await open_options_step(hass, entry, "remove_surcharge")
-    result = await configure(hass, result, {"surcharges": []})
-    assert result["errors"] == {"surcharges": "nothing_selected"}
-    result = await configure(hass, result, {"surcharges": ["0", "2"]})
-    assert result["step_id"] == "confirm_remove"
-    assert result["description_placeholders"] == {"names": "Network, VAT"}
-    assert entry.options["surcharges"] == [NETWORK, MARGIN, VAT]
-    result = await configure(hass, result, {})
-
-    assert result["type"] is FlowResultType.CREATE_ENTRY
-    assert entry.options["surcharges"] == [MARGIN]
-
-
-async def test_removing_the_last_surcharge_leaves_none(
-    hass: HomeAssistant,
-    no_requests: AsyncMock,  # noqa: ARG001
-) -> None:
-    """An empty list means no surcharges."""
+    """One object-selector list labelled by name; the schedule nests inside."""
     entry = surcharge_entry(hass, NETWORK)
-    result = await open_options_step(hass, entry, "remove_surcharge")
-    result = await configure(hass, result, {"surcharges": ["0"]})
 
-    await configure(hass, result, {})
+    result = await open_options_step(hass, entry, "surcharges")
 
-    assert entry.options["surcharges"] == []
+    form = surcharge_form(result)
+    assert list(result["data_schema"].schema) == ["surcharges"]
+    assert form["multiple"] is True
+    assert form["label_field"] == "name"
+    assert "description_field" not in form
+    assert list(form["fields"]) == ["name", "kind", "value", "absolute", "schedule"]
+    assert [f.get("required") for f in form["fields"].values()] == [
+        True,
+        True,
+        True,
+        None,
+        None,
+    ]
+    kinds = form["fields"]["kind"]["selector"].config["options"]
+    assert [kind["value"] for kind in kinds] == list(KINDS)
+    schedule = form["fields"]["schedule"]["selector"].config
+    assert schedule["multiple"] is True
+    assert list(schedule["fields"]) == ["effective_date", "value"]
+    assert schedule["label_field"] == "effective_date"
+    assert schedule["description_field"] == "value"
 
 
-async def test_reorder_moves_a_surcharge_to_a_position(
+@pytest.mark.parametrize(
+    ("language", "labels", "kind_label"),
+    [
+        (
+            "en",
+            {
+                "name": "Name",
+                "kind": "Kind",
+                "value": "Value (ct/kWh for a fixed amount, % for a percentage)",
+                "absolute": (
+                    "Use the absolute day-ahead price (only for % of day-ahead price)"
+                ),
+                "schedule": "Scheduled values",
+            },
+            "Fixed amount (ct/kWh)",
+        ),
+        (
+            "de",
+            {
+                "name": "Name",
+                "kind": "Art",
+                "value": "Wert (ct/kWh bei festem Betrag, % bei Prozentsatz)",
+                "absolute": (
+                    "Absoluten Day-Ahead-Preis verwenden"
+                    " (nur für % des Day-Ahead-Preises)"
+                ),
+                "schedule": "Geplante Werte",
+            },
+            "Fester Betrag (ct/kWh)",
+        ),
+        (
+            "fr",
+            {
+                "name": "Name",
+                "kind": "Kind",
+                "value": "Value (ct/kWh for a fixed amount, % for a percentage)",
+                "absolute": (
+                    "Use the absolute day-ahead price (only for % of day-ahead price)"
+                ),
+                "schedule": "Scheduled values",
+            },
+            "Fixed amount (ct/kWh)",
+        ),
+    ],
+)
+async def test_row_labels_follow_the_system_language_and_fall_back_to_english(
+    hass: HomeAssistant, language: str, labels: dict[str, str], kind_label: str
+) -> None:
+    """Frontends do not translate fields inside rows, so the flow does."""
+    hass.config.language = language
+    entry = surcharge_entry(hass, NETWORK)
+
+    result = await open_options_step(hass, entry, "surcharges")
+
+    assert row_labels(result) == labels
+    form = surcharge_form(result)
+    kinds = form["fields"]["kind"]["selector"].config["options"]
+    assert kinds[0]["label"] == kind_label
+    nested = form["fields"]["schedule"]["selector"].config["fields"]
+    assert nested["value"]["label"] == labels["value"]
+    assert nested["effective_date"]["label"] == (
+        "Gültig ab" if language == "de" else "Effective date"
+    )
+
+
+async def test_description_lists_every_surcharge_with_its_value_timeline(
+    hass: HomeAssistant,
+) -> None:
+    """Kind, value in entered units and every scheduled value, in order."""
+    network = {
+        "name": "Network charges",
+        "kind": "fixed",
+        "value": "0.0985",
+        "absolute": False,
+        "schedule": [
+            {"effective_date": "2027-07-01", "value": "0.094"},
+            {"effective_date": "2027-01-01", "value": "0.0912"},
+        ],
+    }
+    margin = {**MARGIN, "name": "Levy_*1"}
+    entry = surcharge_entry(hass, network, margin, VAT)
+
+    result = await open_options_step(hass, entry, "surcharges")
+
+    assert result["description_placeholders"]["surcharges"] == (
+        "1. Network charges, fixed amount: 9.85 ct/kWh"
+        " → from 2027-01-01: 9.12 → from 2027-07-01: 9.4\n"
+        "2. Levy\\_\\*1, % of day-ahead price: 3 %\n"
+        "3. VAT, % of subtotal: 19 %"
+    )
+
+
+async def test_description_says_so_without_surcharges(hass: HomeAssistant) -> None:
+    """An empty list is described, in German too."""
+    hass.config.language = "de"
+    entry = surcharge_entry(hass)
+
+    result = await open_options_step(hass, entry, "surcharges")
+
+    assert result["description_placeholders"]["surcharges"] == "Noch keine Aufschläge."
+    assert defaults_of(result) == {"surcharges": []}
+
+
+async def test_submit_stores_entered_values_sorted_and_keeps_other_options(
     hass: HomeAssistant,
     no_requests: AsyncMock,  # noqa: ARG001
 ) -> None:
-    """Positions run from 1 to the number of surcharges."""
-    entry = surcharge_entry(hass, NETWORK, MARGIN, VAT)
+    """9.85 ct becomes 0.0985, 3 % becomes 0.03, and the schedule is sorted."""
+    entry = surcharge_entry(hass, NETWORK, other="kept")
+    result = await open_options_step(hass, entry, "surcharges")
 
-    result = await open_options_step(hass, entry, "reorder_surcharges")
-    position = next(
-        item for key, item in result["data_schema"].schema.items() if key == "position"
+    result = await configure(
+        hass,
+        result,
+        {
+            "surcharges": [
+                {
+                    "name": "Network",
+                    "kind": "fixed",
+                    "value": 9.85,
+                    "schedule": [
+                        {"effective_date": "2027-07-01", "value": 9.4},
+                        {"effective_date": "2027-01-01", "value": 9.12},
+                    ],
+                },
+                {**MARGIN_ROW},
+                {"name": "Fee", "kind": "fixed", "value": -2.5, "absolute": True},
+                {**VAT_ROW, "absolute": True},
+            ]
+        },
     )
-    assert (position.config["min"], position.config["max"]) == (1, 3)
-    result = await configure(hass, result, {"surcharge": "2", "position": 1})
 
     assert result["type"] is FlowResultType.CREATE_ENTRY
-    assert entry.options["surcharges"] == [VAT, NETWORK, MARGIN]
+    assert entry.options == {
+        "other": "kept",
+        "surcharges": [
+            {
+                "name": "Network",
+                "kind": "fixed",
+                "value": "0.0985",
+                "absolute": False,
+                "schedule": [
+                    {"effective_date": "2027-01-01", "value": "0.0912"},
+                    {"effective_date": "2027-07-01", "value": "0.094"},
+                ],
+            },
+            MARGIN | {"value": "0.03"},
+            {"name": "Fee", "kind": "fixed", "value": "-0.025", "absolute": False},
+            VAT,
+        ],
+    }
+
+
+async def test_rows_keep_their_order_when_reordered(
+    hass: HomeAssistant,
+    no_requests: AsyncMock,  # noqa: ARG001
+) -> None:
+    """The submitted order is the stored order, which is the calculation order."""
+    entry = surcharge_entry(hass, NETWORK, MARGIN, VAT)
+    result = await open_options_step(hass, entry, "surcharges")
+
+    await configure(hass, result, {"surcharges": [VAT_ROW, NETWORK_ROW, MARGIN_ROW]})
+
+    assert [item["name"] for item in entry.options["surcharges"]] == [
+        "VAT",
+        "Network",
+        "Margin",
+    ]
+
+
+async def test_submitting_an_empty_list_removes_every_surcharge(
+    hass: HomeAssistant,
+    no_requests: AsyncMock,  # noqa: ARG001
+) -> None:
+    """No confirmation is asked; the options hold an empty list."""
+    entry = surcharge_entry(hass, NETWORK, VAT)
+    result = await open_options_step(hass, entry, "surcharges")
+
+    result = await configure(hass, result, {"surcharges": []})
+
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert entry.options == {"surcharges": []}
+
+
+async def test_submitting_the_stored_list_unchanged_stores_it_unchanged(
+    hass: HomeAssistant,
+    no_requests: AsyncMock,  # noqa: ARG001
+) -> None:
+    """Options of the earlier format survive a round trip through the form."""
+    stored = [NETWORK, MARGIN, STROMSTEUER, VAT]
+    entry = surcharge_entry(hass, *stored)
+    result = await open_options_step(hass, entry, "surcharges")
+
+    await configure(hass, result, {"surcharges": defaults_of(result)["surcharges"]})
+
+    assert entry.options == {"surcharges": stored}
+
+
+async def test_a_past_effective_date_is_stored_like_any_other(
+    hass: HomeAssistant,
+    no_requests: AsyncMock,  # noqa: ARG001
+) -> None:
+    """Today's and earlier dates are accepted and kept."""
+    entry = surcharge_entry(hass)
+    result = await open_options_step(hass, entry, "surcharges")
+
+    await configure(
+        hass,
+        result,
+        {
+            "surcharges": [
+                {
+                    **NETWORK_ROW,
+                    "schedule": [
+                        {"effective_date": "2020-01-01", "value": 10},
+                        {"effective_date": "2026-12-07", "value": 11},
+                    ],
+                }
+            ]
+        },
+    )
+
+    assert entry.options["surcharges"][0]["schedule"] == [
+        {"effective_date": "2020-01-01", "value": "0.1"},
+        {"effective_date": "2026-12-07", "value": "0.11"},
+    ]
+
+
+@pytest.mark.parametrize(
+    ("rows", "key", "name", "position"),
+    [
+        (
+            [NETWORK_ROW, {"name": "", "kind": "fixed", "value": 1}],
+            "empty_name",
+            "#2",
+            "2",
+        ),
+        (
+            [NETWORK_ROW, {**NETWORK_ROW, "name": "network"}],
+            "duplicate_name",
+            "network",
+            "2",
+        ),
+        (
+            [{**NETWORK_ROW, "value": float("nan")}],
+            "invalid_value",
+            "Network",
+            "1",
+        ),
+        (
+            [NETWORK_ROW, {**VAT_ROW, "value": 1001.0}],
+            "percentage_out_of_range",
+            "VAT",
+            "2",
+        ),
+        (
+            [{**VAT_ROW, "value": -100.5}],
+            "percentage_out_of_range",
+            "VAT",
+            "1",
+        ),
+        (
+            [{**NETWORK_ROW, "name": f"Fee {number}"} for number in range(21)],
+            "too_many_surcharges",
+            "#",
+            "",
+        ),
+    ],
+)
+async def test_an_invalid_list_is_an_error_on_the_list_that_names_the_surcharge(
+    hass: HomeAssistant,
+    no_requests: AsyncMock,  # noqa: ARG001
+    rows: list[dict[str, Any]],
+    key: str,
+    name: str,
+    position: str,
+) -> None:
+    """Nothing is saved, and the submitted list stays in the form."""
+    entry = surcharge_entry(hass, NETWORK)
+    result = await open_options_step(hass, entry, "surcharges")
+
+    result = await configure(hass, result, {"surcharges": rows})
+
+    assert result["type"] is FlowResultType.FORM
+    assert result["errors"] == {"surcharges": key}
+    placeholders = result["description_placeholders"]
+    assert (placeholders["name"], placeholders["position"]) == (name, position)
+    assert defaults_of(result) == {"surcharges": rows}
+    assert entry.options == {"surcharges": [NETWORK]}
+
+
+async def test_every_error_has_a_message_that_takes_the_placeholders(
+    hass: HomeAssistant,
+) -> None:
+    """The message names the surcharge: placeholders fill it without leftovers."""
+    english = json.loads(
+        (Path(__file__).parent.parent / PACKAGE.replace(".", "/") / "translations")
+        .joinpath("en.json")
+        .read_text(encoding="utf-8")
+    )["options"]["error"]
+    entry = surcharge_entry(hass)
+    result = await open_options_step(hass, entry, "surcharges")
+    result = await configure(
+        hass,
+        result,
+        {"surcharges": [NETWORK_ROW, {**NETWORK_ROW, "name": "network"}]},
+    )
+
+    message = english[result["errors"]["surcharges"]].format(
+        **result["description_placeholders"]
+    )
+
+    assert message == "network: another surcharge already has this name."
 
 
 async def test_surcharge_actions_ask_nothing_of_entsoe(
     hass: HomeAssistant,
     upstream: FakeUpstream,
 ) -> None:
-    """A real reload after adding a surcharge reprices without any request."""
+    """A real reload after submitting reprices from the cache without a request."""
     entry = MockConfigEntry(
         domain=DOMAIN,
         unique_id=DE_LU.eic,
@@ -675,9 +843,8 @@ async def test_surcharge_actions_ask_nothing_of_entsoe(
     upstream.calls.clear()
 
     with patch(FETCH, new_callable=AsyncMock) as fetch:
-        result = await open_options_step(hass, entry, "add_surcharge")
-        result = await configure(hass, result, {"kind": "fixed"})
-        result = await configure(hass, result, {"name": "Network", "value": 12})
+        result = await open_options_step(hass, entry, "surcharges")
+        result = await configure(hass, result, {"surcharges": [NETWORK_ROW]})
         await hass.async_block_till_done()
         fetch.assert_not_awaited()
 
@@ -687,12 +854,36 @@ async def test_surcharge_actions_ask_nothing_of_entsoe(
     assert upstream.calls == []
 
 
-STROMSTEUER = {
-    "name": "Stromsteuer",
-    "kind": "fixed",
-    "value": "0.0205",
-    "absolute": False,
-}
+async def test_changing_only_a_scheduled_value_reloads_the_entry(
+    hass: HomeAssistant,
+    upstream: FakeUpstream,
+) -> None:
+    """Submitting a new scheduled value takes effect without a restart."""
+    entry = surcharge_entry(hass, NETWORK)
+    await setup_entry(hass, entry)
+    assert hass.states.get(CURRENT).state == "0.22"
+    upstream.calls.clear()
+
+    result = await open_options_step(hass, entry, "surcharges")
+    result = await configure(
+        hass,
+        result,
+        {
+            "surcharges": [
+                {
+                    **NETWORK_ROW,
+                    "schedule": [{"effective_date": "2026-12-07", "value": 20}],
+                }
+            ]
+        },
+    )
+    await hass.async_block_till_done()
+
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert hass.states.get(CURRENT).state == "0.3"
+    assert upstream.calls == []
+
+
 START_PREVIEW = f"{DOMAIN}/start_preview"
 
 
@@ -732,31 +923,20 @@ async def preview(
     return messages
 
 
-@pytest.mark.parametrize("kind", KINDS)
-async def test_every_surcharge_form_declares_a_preview(
-    hass: HomeAssistant, kind: str
-) -> None:
-    """Add and edit use the same forms, which both carry the preview."""
-    entry = surcharge_entry(hass, NETWORK)
-    result = await open_options_step(hass, entry, "add_surcharge")
-
-    result = await configure(hass, result, {"kind": kind})
-
-    assert result["preview"] == DOMAIN
-
-
-async def test_preview_of_an_added_surcharge_follows_the_saved_ones(
+async def test_preview_prices_the_unsaved_list(
     hass: HomeAssistant,
     upstream: FakeUpstream,
     hass_ws_client: WebSocketGenerator,
 ) -> None:
-    """The T-01 worked example: VAT is previewed after the saved surcharges."""
-    entry = await loaded_entry_with_prices(hass, upstream, NETWORK, STROMSTEUER)
-    result = await open_options_step(hass, entry, "add_surcharge")
-    result = await configure(hass, result, {"kind": "percent_of_subtotal"})
+    """The worked example: 0.0841 + 12 ct + 2.05 ct, then 19 % VAT, not saved."""
+    entry = await loaded_entry_with_prices(hass, upstream, NETWORK)
+    result = await open_options_step(hass, entry, "surcharges")
 
     result_message, event = await preview(
-        hass, hass_ws_client, result, {"name": "VAT", "value": 19}
+        hass,
+        hass_ws_client,
+        result,
+        {"surcharges": [NETWORK_ROW, STROMSTEUER_ROW, VAT_ROW]},
     )
 
     assert result_message["success"] is True
@@ -770,7 +950,51 @@ async def test_preview_of_an_added_surcharge_follows_the_saved_ones(
             "surcharges": {"Network": 0.12, "Stromsteuer": 0.0205, "VAT": 0.042674},
         },
     }
-    assert entry.options["surcharges"] == [NETWORK, STROMSTEUER]
+    assert entry.options["surcharges"] == [NETWORK]
+
+
+@pytest.mark.parametrize(
+    ("effective_date", "price"),
+    [
+        # Effective today, so it already applies to the current interval.
+        ("2026-12-07", "0.2841"),
+        # Effective tomorrow, so the current price keeps the base value.
+        ("2026-12-08", "0.2041"),
+    ],
+)
+async def test_preview_applies_values_effective_at_the_current_interval(
+    hass: HomeAssistant,
+    upstream: FakeUpstream,
+    hass_ws_client: WebSocketGenerator,
+    effective_date: str,
+    price: str,
+) -> None:
+    """A fixed 12 ct becomes 20 ct on the effective date: 0.0841 + 0.2 or 0.12."""
+    entry = await loaded_entry_with_prices(hass, upstream)
+    result = await open_options_step(hass, entry, "surcharges")
+    row = {
+        **NETWORK_ROW,
+        "schedule": [{"effective_date": effective_date, "value": 20}],
+    }
+
+    _, event = await preview(hass, hass_ws_client, result, {"surcharges": [row]})
+
+    assert event["event"]["state"] == price
+
+
+async def test_preview_of_an_empty_list_is_the_day_ahead_price(
+    hass: HomeAssistant,
+    upstream: FakeUpstream,
+    hass_ws_client: WebSocketGenerator,
+) -> None:
+    """With the last surcharge deleted, the tariff equals the day-ahead price."""
+    entry = await loaded_entry_with_prices(hass, upstream, NETWORK)
+    result = await open_options_step(hass, entry, "surcharges")
+
+    _, event = await preview(hass, hass_ws_client, result, {"surcharges": []})
+
+    assert event["event"]["state"] == "0.0841"
+    assert event["event"]["attributes"]["surcharges"] == {}
 
 
 async def test_preview_uses_the_combined_current_interval(
@@ -797,96 +1021,55 @@ async def test_preview_uses_the_combined_current_interval(
     )
     entry.add_to_hass(hass)
     await setup_entry(hass, entry)
-    result = await open_options_step(hass, entry, "add_surcharge")
-    result = await configure(hass, result, {"kind": "fixed"})
+    result = await open_options_step(hass, entry, "surcharges")
 
     _, event = await preview(
-        hass, hass_ws_client, result, {"name": "Stromsteuer", "value": 3}
+        hass, hass_ws_client, result, {"surcharges": [NETWORK_ROW, STROMSTEUER_ROW]}
     )
 
-    assert event["event"]["state"] == "0.2341"
+    assert event["event"]["state"] == "0.2246"
     assert event["event"]["attributes"]["day_ahead_price"] == 0.0841
 
 
-async def test_preview_of_an_edited_surcharge_replaces_it_in_place(
-    hass: HomeAssistant,
-    upstream: FakeUpstream,
-    hass_ws_client: WebSocketGenerator,
-) -> None:
-    """Stromsteuer 3 ct instead of 2.05 ct: (0.0841 + 0.12 + 0.03) * 1.19."""
-    entry = await loaded_entry_with_prices(hass, upstream, NETWORK, STROMSTEUER, VAT)
-    result = await open_options_step(hass, entry, "edit_surcharge")
-    result = await configure(hass, result, {"surcharge": "1"})
-
-    _, event = await preview(
-        hass, hass_ws_client, result, {"name": "Stromsteuer", "value": 3}
-    )
-
-    assert event["event"]["state"] == "0.278579"
-    assert event["event"]["attributes"]["surcharges"] == {
-        "Network": 0.12,
-        "Stromsteuer": 0.03,
-        "VAT": 0.044479,
-    }
-    assert entry.options["surcharges"] == [NETWORK, STROMSTEUER, VAT]
-
-
 @pytest.mark.parametrize(
-    ("user_input", "errors"),
+    "user_input",
     [
-        ({"name": "", "value": 1}, {"name": "empty_name"}),
-        ({"name": "network", "value": 1}, {"name": "duplicate_name"}),
-        ({"name": "New", "value": "x"}, {"value": "invalid_value"}),
+        {"surcharges": [{"name": "", "kind": "fixed", "value": 1}]},
+        {"surcharges": [NETWORK_ROW, {**NETWORK_ROW, "name": "network"}]},
+        {"surcharges": [{"name": "New", "kind": "fixed", "value": "x"}]},
+        {"surcharges": [{**VAT_ROW, "value": 1001}]},
+        {
+            "surcharges": [
+                {
+                    **NETWORK_ROW,
+                    "schedule": [
+                        {"effective_date": "2027-01-01", "value": 1},
+                        {"effective_date": "2027-01-01", "value": 2},
+                    ],
+                }
+            ]
+        },
+        {"surcharges": "not a list"},
+        {"surcharges": ["not a row"]},
     ],
 )
-async def test_invalid_input_previews_the_validation_error_not_a_price(
+async def test_invalid_list_previews_the_validation_error_not_a_price(
     hass: HomeAssistant,
     upstream: FakeUpstream,
     hass_ws_client: WebSocketGenerator,
     user_input: dict[str, Any],
-    errors: dict[str, str],
 ) -> None:
-    """The errors reach the form fields, as when submitting."""
+    """The error is general, as the frontend cannot fill in a surcharge's name."""
     entry = await loaded_entry_with_prices(hass, upstream, NETWORK)
-    result = await open_options_step(hass, entry, "add_surcharge")
-    result = await configure(hass, result, {"kind": "fixed"})
+    result = await open_options_step(hass, entry, "surcharges")
 
     [message] = await preview(hass, hass_ws_client, result, user_input)
 
     assert message["success"] is False
-    assert message["error"] == {"code": "invalid_user_input", "message": errors}
-
-
-async def test_preview_without_a_name_reports_the_empty_name(
-    hass: HomeAssistant,
-    upstream: FakeUpstream,
-    hass_ws_client: WebSocketGenerator,
-) -> None:
-    """A frontend that omits the untouched name field still gets a field error."""
-    entry = await loaded_entry_with_prices(hass, upstream)
-    result = await open_options_step(hass, entry, "add_surcharge")
-    result = await configure(hass, result, {"kind": "fixed"})
-
-    [message] = await preview(hass, hass_ws_client, result, {"value": 1})
-
-    assert message["error"]["message"] == {"name": "empty_name"}
-
-
-async def test_percentage_out_of_range_is_a_preview_error(
-    hass: HomeAssistant,
-    upstream: FakeUpstream,
-    hass_ws_client: WebSocketGenerator,
-) -> None:
-    """The range rule of T-01 applies to the preview too."""
-    entry = await loaded_entry_with_prices(hass, upstream)
-    result = await open_options_step(hass, entry, "add_surcharge")
-    result = await configure(hass, result, {"kind": "percent_of_subtotal"})
-
-    [message] = await preview(
-        hass, hass_ws_client, result, {"name": "VAT", "value": 1001}
-    )
-
-    assert message["error"]["message"] == {"value": "percentage_out_of_range"}
+    assert message["error"] == {
+        "code": "invalid_user_input",
+        "message": {"base": "invalid_list"},
+    }
 
 
 @pytest.mark.parametrize(
@@ -912,27 +1095,13 @@ async def test_preview_without_a_current_price_says_so(
     upstream.responses[TOMORROW] = day_schedule(TOMORROW, status=ScheduleStatus.NO_DATA)
     entry = surcharge_entry(hass)
     await setup_entry(hass, entry)
-    result = await open_options_step(hass, entry, "add_surcharge")
-    result = await configure(hass, result, {"kind": "fixed"})
+    result = await open_options_step(hass, entry, "surcharges")
 
-    _, event = await preview(hass, hass_ws_client, result, {"name": "Fee", "value": 1})
+    _, event = await preview(
+        hass, hass_ws_client, result, {"surcharges": [NETWORK_ROW]}
+    )
 
     assert event["event"] == {"error": message}
-
-
-async def test_preview_waits_for_a_value(
-    hass: HomeAssistant,
-    upstream: FakeUpstream,
-    hass_ws_client: WebSocketGenerator,
-) -> None:
-    """Before a value is typed the form shows no price and no error."""
-    entry = await loaded_entry_with_prices(hass, upstream)
-    result = await open_options_step(hass, entry, "add_surcharge")
-    result = await configure(hass, result, {"kind": "fixed"})
-
-    [message] = await preview(hass, hass_ws_client, result, {"name": ""}, events=0)
-
-    assert message["success"] is True
 
 
 async def start_reauth(hass: HomeAssistant, entry: MockConfigEntry) -> dict[str, Any]:

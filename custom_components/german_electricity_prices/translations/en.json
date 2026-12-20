@@ -43,10 +43,7 @@
                 "menu_options": {
                     "data_sources": "Data sources",
                     "source_priority": "Source priority",
-                    "add_surcharge": "Add surcharge",
-                    "edit_surcharge": "Edit surcharge",
-                    "remove_surcharge": "Remove surcharge",
-                    "reorder_surcharges": "Reorder surcharges"
+                    "surcharges": "Surcharges"
                 }
             },
             "data_sources": {
@@ -77,73 +74,24 @@
                     "position": "1 is the preferred source."
                 }
             },
-            "add_surcharge": {
-                "description": "Choose the kind of surcharge to add. It is applied after the existing surcharges.",
+            "surcharges": {
+                "description": "Surcharges apply from top to bottom, each to the price so far. Drag a surcharge to reorder it. Open a surcharge to change its name, kind, value and scheduled values; a scheduled value replaces the value from its effective date on, at 00:00 Berlin time. Closing this dialog without Submit changes nothing.\n\n{surcharges}",
                 "data": {
-                    "kind": "Kind"
+                    "surcharges": "Surcharges",
+                    "row_name": "Name",
+                    "row_kind": "Kind",
+                    "row_value": "Value (ct/kWh for a fixed amount, % for a percentage)",
+                    "row_absolute": "Use the absolute day-ahead price (only for % of day-ahead price)",
+                    "row_schedule": "Scheduled values",
+                    "row_effective_date": "Effective date",
+                    "summary_none": "No surcharges yet.",
+                    "summary_fixed": "{position}. {name}, fixed amount: {value} ct/kWh",
+                    "summary_percent_of_day_ahead": "{position}. {name}, % of day-ahead price: {value} %",
+                    "summary_percent_of_subtotal": "{position}. {name}, % of subtotal: {value} %",
+                    "summary_from": " → from {date}: {value}"
                 },
                 "data_description": {
-                    "kind": "A fixed amount adds ct/kWh. A percentage of the day-ahead price adds a share of the wholesale price. A percentage of the subtotal adds a share of the price so far, for example VAT."
-                }
-            },
-            "surcharge_fixed": {
-                "description": "A fixed amount in ct/kWh. It may be negative. It is added to the price so far.",
-                "data": {
-                    "name": "Name",
-                    "value": "Amount"
-                },
-                "data_description": {
-                    "name": "Shown in the price breakdown. Names must differ, ignoring case.",
-                    "value": "In ct/kWh. Decimals such as 2.05 are allowed."
-                }
-            },
-            "surcharge_percent_of_day_ahead": {
-                "description": "A percentage of the day-ahead price, added to the price so far. A negative day-ahead price gives a negative amount unless the absolute price is used.",
-                "data": {
-                    "name": "Name",
-                    "value": "Percentage",
-                    "absolute": "Use the absolute day-ahead price"
-                },
-                "data_description": {
-                    "name": "Shown in the price breakdown. Names must differ, ignoring case.",
-                    "value": "In %. Decimals are allowed, from -100 to 1000.",
-                    "absolute": "Apply the percentage to the day-ahead price without its sign, so a negative price adds a positive amount."
-                }
-            },
-            "surcharge_percent_of_subtotal": {
-                "description": "A percentage of the price so far, including all surcharges above it in the order. Use this for VAT, and place it last.",
-                "data": {
-                    "name": "Name",
-                    "value": "Percentage"
-                },
-                "data_description": {
-                    "name": "Shown in the price breakdown. Names must differ, ignoring case.",
-                    "value": "In %. Decimals are allowed, from -100 to 1000."
-                }
-            },
-            "edit_surcharge": {
-                "description": "Choose the surcharge to edit. Its kind cannot be changed; remove it and add a new one for that.",
-                "data": {
-                    "surcharge": "Surcharge"
-                }
-            },
-            "remove_surcharge": {
-                "description": "Choose the surcharges to remove.",
-                "data": {
-                    "surcharges": "Surcharges"
-                }
-            },
-            "confirm_remove": {
-                "description": "Remove these surcharges: {names}? Submit to confirm, or close this dialog to keep them."
-            },
-            "reorder_surcharges": {
-                "description": "Surcharges apply in order, each one to the price so far. Choose a surcharge and its new position.",
-                "data": {
-                    "surcharge": "Surcharge",
-                    "position": "Position"
-                },
-                "data_description": {
-                    "position": "1 is applied first."
+                    "surcharges": "At most {max_surcharges} surcharges, each with at most {max_scheduled_values} scheduled values. Names must differ, ignoring case."
                 }
             }
         },
@@ -154,16 +102,19 @@
             "rate_limit": "ENTSO-E is temporarily rate limiting requests.",
             "invalid_data": "ENTSO-E returned unusable price data.",
             "unknown": "ENTSO-E rejected the price request.",
-            "empty_name": "Enter a name.",
-            "duplicate_name": "Another surcharge already has this name.",
-            "invalid_value": "Enter a finite number.",
-            "percentage_out_of_range": "A percentage must be between -100 % and 1000 %.",
-            "nothing_selected": "Select at least one surcharge.",
-            "invalid_surcharges": "The stored surcharges are invalid.",
-            "no_current_price": "No current price is known yet."
-        },
-        "abort": {
-            "too_many_surcharges": "There are already 20 surcharges, the maximum. Remove one before adding another."
+            "no_current_price": "No current price is known yet.",
+            "empty_name": "Surcharge {position}: enter a name.",
+            "duplicate_name": "{name}: another surcharge already has this name.",
+            "invalid_value": "{name}: enter a finite number as the value.",
+            "percentage_out_of_range": "{name}: a percentage must be between -100 % and 1000 %.",
+            "too_many_surcharges": "There can be at most {max_surcharges} surcharges.",
+            "malformed": "{name}: the surcharge is incomplete. Enter a name, a kind and a value.",
+            "too_many_scheduled_values": "{name}: there can be at most {max_scheduled_values} scheduled values.",
+            "duplicate_effective_date": "{name}: two scheduled values have the effective date {date}.",
+            "invalid_effective_date": "{name}: enter a valid effective date for each scheduled value.",
+            "invalid_scheduled_value": "{name}: enter a finite number as the scheduled value from {date}.",
+            "scheduled_percentage_out_of_range": "{name}: the scheduled value from {date} must be between -100 % and 1000 %.",
+            "invalid_list": "The list is not valid yet. Submit it to see what to fix."
         }
     },
     "selector": {

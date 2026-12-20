@@ -206,16 +206,33 @@ def options_priority(source: str, position: str) -> None:
     print(_describe(result))  # type: ignore[arg-type]
 
 
+def _surcharge_rows(flow: dict) -> list[dict]:
+    """Return the rows the Surcharges form shows by default."""
+    return list(flow["data_schema"][0].get("default", []))
+
+
+def _submit_surcharges(flow: dict, rows: list[dict]) -> None:
+    result = _call("POST", f"{OPTIONS_FLOW}/{flow['flow_id']}", {"surcharges": rows})
+    print(_describe(result))  # type: ignore[arg-type]
+
+
 def add_surcharge(kind: str, name: str, value: str) -> None:
     """Add a surcharge: kind is fixed, percent_of_day_ahead or percent_of_subtotal."""
-    flow = _options_flow("add_surcharge")
-    form = _call("POST", f"{OPTIONS_FLOW}/{flow['flow_id']}", {"kind": kind})
-    result = _call(
-        "POST",
-        f"{OPTIONS_FLOW}/{form['flow_id']}",  # type: ignore[index]
-        {"name": name, "value": float(value)},
+    flow = _options_flow("surcharges")
+    rows = _surcharge_rows(flow)
+    rows.append({"name": name, "kind": kind, "value": float(value)})
+    _submit_surcharges(flow, rows)
+
+
+def schedule_surcharge(name: str, effective_date: str, value: str) -> None:
+    """Add a scheduled value, in ct/kWh or %, to an existing surcharge."""
+    flow = _options_flow("surcharges")
+    rows = _surcharge_rows(flow)
+    row = next(row for row in rows if row["name"] == name)
+    row.setdefault("schedule", []).append(
+        {"effective_date": effective_date, "value": float(value)}
     )
-    print(_describe(result))  # type: ignore[arg-type]
+    _submit_surcharges(flow, rows)
 
 
 def files() -> None:
@@ -351,6 +368,7 @@ COMMANDS = {
     "options-sources": lambda a: options_sources(*a),
     "options-priority": lambda a: options_priority(*a),
     "add-surcharge": lambda a: add_surcharge(*a),
+    "schedule-surcharge": lambda a: schedule_surcharge(*a),
     "files": lambda _: files(),
     "states": lambda _: states(),
     "attributions": lambda _: attributions(),

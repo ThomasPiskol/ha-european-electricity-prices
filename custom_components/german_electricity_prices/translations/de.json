@@ -43,10 +43,7 @@
                 "menu_options": {
                     "data_sources": "Datenquellen",
                     "source_priority": "Rangfolge der Datenquellen",
-                    "add_surcharge": "Aufschlag hinzufügen",
-                    "edit_surcharge": "Aufschlag bearbeiten",
-                    "remove_surcharge": "Aufschlag entfernen",
-                    "reorder_surcharges": "Aufschläge neu anordnen"
+                    "surcharges": "Aufschläge"
                 }
             },
             "data_sources": {
@@ -77,73 +74,24 @@
                     "position": "1 ist die bevorzugte Quelle."
                 }
             },
-            "add_surcharge": {
-                "description": "Wähle die Art des Aufschlags, der hinzugefügt werden soll. Er wird nach den vorhandenen Aufschlägen angewendet.",
+            "surcharges": {
+                "description": "Aufschläge werden von oben nach unten angewendet, jeder auf den bisherigen Preis. Ziehe einen Aufschlag, um ihn zu verschieben. Öffne einen Aufschlag, um Name, Art, Wert und geplante Werte zu ändern; ein geplanter Wert ersetzt den Wert ab seinem Gültigkeitsdatum, um 00:00 Uhr Berliner Zeit. Wenn du den Dialog ohne Absenden schließt, ändert sich nichts.\n\n{surcharges}",
                 "data": {
-                    "kind": "Art"
+                    "surcharges": "Aufschläge",
+                    "row_name": "Name",
+                    "row_kind": "Art",
+                    "row_value": "Wert (ct/kWh bei festem Betrag, % bei Prozentsatz)",
+                    "row_absolute": "Absoluten Day-Ahead-Preis verwenden (nur für % des Day-Ahead-Preises)",
+                    "row_schedule": "Geplante Werte",
+                    "row_effective_date": "Gültig ab",
+                    "summary_none": "Noch keine Aufschläge.",
+                    "summary_fixed": "{position}. {name}, fester Betrag: {value} ct/kWh",
+                    "summary_percent_of_day_ahead": "{position}. {name}, % des Day-Ahead-Preises: {value} %",
+                    "summary_percent_of_subtotal": "{position}. {name}, % der Zwischensumme: {value} %",
+                    "summary_from": " → ab {date}: {value}"
                 },
                 "data_description": {
-                    "kind": "Ein fester Betrag addiert ct/kWh. Ein Prozentsatz des Day-Ahead-Preises addiert einen Anteil des Börsenpreises. Ein Prozentsatz der Zwischensumme addiert einen Anteil des bisherigen Preises, zum Beispiel die Umsatzsteuer."
-                }
-            },
-            "surcharge_fixed": {
-                "description": "Ein fester Betrag in ct/kWh. Er darf negativ sein. Er wird zum bisherigen Preis addiert.",
-                "data": {
-                    "name": "Name",
-                    "value": "Betrag"
-                },
-                "data_description": {
-                    "name": "Wird in der Preisaufschlüsselung angezeigt. Namen müssen sich unterscheiden, ohne Beachtung der Groß- und Kleinschreibung.",
-                    "value": "In ct/kWh. Dezimalzahlen wie 2,05 sind erlaubt."
-                }
-            },
-            "surcharge_percent_of_day_ahead": {
-                "description": "Ein Prozentsatz des Day-Ahead-Preises, addiert zum bisherigen Preis. Ein negativer Day-Ahead-Preis ergibt einen negativen Betrag, außer du verwendest den Absolutwert.",
-                "data": {
-                    "name": "Name",
-                    "value": "Prozentsatz",
-                    "absolute": "Absoluten Day-Ahead-Preis verwenden"
-                },
-                "data_description": {
-                    "name": "Wird in der Preisaufschlüsselung angezeigt. Namen müssen sich unterscheiden, ohne Beachtung der Groß- und Kleinschreibung.",
-                    "value": "In %. Dezimalzahlen sind erlaubt, von -100 bis 1000.",
-                    "absolute": "Wendet den Prozentsatz auf den Day-Ahead-Preis ohne Vorzeichen an, sodass ein negativer Preis einen positiven Betrag ergibt."
-                }
-            },
-            "surcharge_percent_of_subtotal": {
-                "description": "Ein Prozentsatz des bisherigen Preises, einschließlich aller Aufschläge davor. Verwende das für die Umsatzsteuer und setze sie ans Ende.",
-                "data": {
-                    "name": "Name",
-                    "value": "Prozentsatz"
-                },
-                "data_description": {
-                    "name": "Wird in der Preisaufschlüsselung angezeigt. Namen müssen sich unterscheiden, ohne Beachtung der Groß- und Kleinschreibung.",
-                    "value": "In %. Dezimalzahlen sind erlaubt, von -100 bis 1000."
-                }
-            },
-            "edit_surcharge": {
-                "description": "Wähle den Aufschlag, der bearbeitet werden soll. Seine Art lässt sich nicht ändern; entferne ihn dafür und lege einen neuen an.",
-                "data": {
-                    "surcharge": "Aufschlag"
-                }
-            },
-            "remove_surcharge": {
-                "description": "Wähle die Aufschläge, die entfernt werden sollen.",
-                "data": {
-                    "surcharges": "Aufschläge"
-                }
-            },
-            "confirm_remove": {
-                "description": "Diese Aufschläge entfernen: {names}? Sende das Formular zum Bestätigen ab oder schließe den Dialog, um sie zu behalten."
-            },
-            "reorder_surcharges": {
-                "description": "Aufschläge werden der Reihe nach angewendet, jeder auf den bisherigen Preis. Wähle einen Aufschlag und seine neue Position.",
-                "data": {
-                    "surcharge": "Aufschlag",
-                    "position": "Position"
-                },
-                "data_description": {
-                    "position": "1 wird zuerst angewendet."
+                    "surcharges": "Höchstens {max_surcharges} Aufschläge, jeder mit höchstens {max_scheduled_values} geplanten Werten. Namen müssen sich unterscheiden, ohne Beachtung der Groß- und Kleinschreibung."
                 }
             }
         },
@@ -154,16 +102,19 @@
             "rate_limit": "ENTSO-E begrenzt vorübergehend die Anzahl der Anfragen.",
             "invalid_data": "ENTSO-E hat unbrauchbare Preisdaten geliefert.",
             "unknown": "ENTSO-E hat die Preisanfrage abgelehnt.",
-            "empty_name": "Gib einen Namen ein.",
-            "duplicate_name": "Ein anderer Aufschlag hat bereits diesen Namen.",
-            "invalid_value": "Gib eine endliche Zahl ein.",
-            "percentage_out_of_range": "Ein Prozentsatz muss zwischen -100 % und 1000 % liegen.",
-            "nothing_selected": "Wähle mindestens einen Aufschlag aus.",
-            "invalid_surcharges": "Die gespeicherten Aufschläge sind ungültig.",
-            "no_current_price": "Es ist noch kein aktueller Preis bekannt."
-        },
-        "abort": {
-            "too_many_surcharges": "Es gibt bereits 20 Aufschläge, das Maximum. Entferne einen, bevor du einen weiteren hinzufügst."
+            "no_current_price": "Es ist noch kein aktueller Preis bekannt.",
+            "empty_name": "Aufschlag {position}: Gib einen Namen ein.",
+            "duplicate_name": "{name}: Ein anderer Aufschlag hat bereits diesen Namen.",
+            "invalid_value": "{name}: Gib eine endliche Zahl als Wert ein.",
+            "percentage_out_of_range": "{name}: Ein Prozentsatz muss zwischen -100 % und 1000 % liegen.",
+            "too_many_surcharges": "Es kann höchstens {max_surcharges} Aufschläge geben.",
+            "malformed": "{name}: Der Aufschlag ist unvollständig. Gib Name, Art und Wert ein.",
+            "too_many_scheduled_values": "{name}: Es kann höchstens {max_scheduled_values} geplante Werte geben.",
+            "duplicate_effective_date": "{name}: Zwei geplante Werte haben das Gültigkeitsdatum {date}.",
+            "invalid_effective_date": "{name}: Gib für jeden geplanten Wert ein gültiges Gültigkeitsdatum ein.",
+            "invalid_scheduled_value": "{name}: Gib eine endliche Zahl als geplanten Wert ab {date} ein.",
+            "scheduled_percentage_out_of_range": "{name}: Der geplante Wert ab {date} muss zwischen -100 % und 1000 % liegen.",
+            "invalid_list": "Die Liste ist noch nicht gültig. Sende sie ab, um zu sehen, was zu korrigieren ist."
         }
     },
     "selector": {

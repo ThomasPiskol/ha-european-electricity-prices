@@ -206,14 +206,14 @@ async def test_the_menu_orders_sources_only_when_there_are_several(
         add_entry(hass, DataSource.SMARD).entry_id
     )
 
-    assert single["menu_options"] == ["data_sources", "add_surcharge"]
+    assert single["menu_options"] == ["data_sources", "surcharges"]
 
 
 async def test_the_menu_offers_source_priority_with_several_sources(
     hass: HomeAssistant,
     sources: dict[DataSource, FakeUpstream],  # noqa: ARG001
 ) -> None:
-    """Both source entries come before the surcharge entries."""
+    """Both source entries come before the surcharges entry."""
     entry = add_entry(hass, DataSource.SMARD, DataSource.ENERGY_CHARTS)
 
     result = await hass.config_entries.options.async_init(entry.entry_id)
@@ -221,7 +221,7 @@ async def test_the_menu_offers_source_priority_with_several_sources(
     assert result["menu_options"] == [
         "data_sources",
         "source_priority",
-        "add_surcharge",
+        "surcharges",
     ]
 
 

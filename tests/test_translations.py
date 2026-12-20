@@ -2,6 +2,7 @@
 
 import json
 import re
+from datetime import date
 from pathlib import Path
 from typing import Any
 
@@ -9,7 +10,13 @@ import pytest
 from homeassistant.helpers.typing import UNDEFINED
 
 from custom_components.german_electricity_prices import binary_sensor, sensor
+from custom_components.german_electricity_prices.config_flow import _error_key
 from custom_components.german_electricity_prices.price_source import DataSource
+from custom_components.german_electricity_prices.tariff import (
+    SurchargeError,
+    SurchargeKind,
+    SurchargeProblem,
+)
 
 TRANSLATIONS = (
     Path(__file__).parents[1]
@@ -134,17 +141,38 @@ def test_every_surcharge_form_error_has_a_translated_message(language: str) -> N
     """Each validation outcome the options flow can show is worded."""
     strings = _strings(TRANSLATIONS / f"{language}.json")
 
-    for key in (
-        "empty_name",
-        "duplicate_name",
-        "invalid_value",
-        "percentage_out_of_range",
-        "nothing_selected",
-        "invalid_surcharges",
-        "no_current_price",
-    ):
+    keys = {
+        _error_key(SurchargeError(problem, effective_date=effective_date))
+        for problem in SurchargeProblem
+        for effective_date in (None, date(2027, 1, 1))
+    }
+
+    assert len(keys) == len(SurchargeProblem) + 2
+    for key in (*keys, "invalid_list", "no_current_price"):
         assert strings[f"options.error.{key}"].strip()
-    assert strings["options.abort.too_many_surcharges"].strip()
+
+
+@pytest.mark.parametrize("language", ["en", "de"])
+def test_surcharge_list_rows_and_summary_are_worded(language: str) -> None:
+    """The texts the flow reads itself exist: labels, summary phrases, kinds."""
+    strings = _strings(TRANSLATIONS / f"{language}.json")
+
+    for key in (
+        "surcharges",
+        "row_name",
+        "row_kind",
+        "row_value",
+        "row_absolute",
+        "row_schedule",
+        "row_effective_date",
+        "summary_none",
+        "summary_from",
+        *(f"summary_{kind.value}" for kind in SurchargeKind),
+    ):
+        assert strings[f"options.step.surcharges.data.{key}"].strip()
+    for kind in SurchargeKind:
+        assert strings[f"selector.surcharge_kind.options.{kind.value}"].strip()
+    assert strings["options.step.init.menu_options.surcharges"].strip()
 
 
 @pytest.mark.parametrize("language", ["en", "de"])

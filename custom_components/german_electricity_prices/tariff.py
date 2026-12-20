@@ -49,13 +49,24 @@ class SurchargeProblem(StrEnum):
 
 
 class SurchargeError(ValueError):
-    """Stored surcharge options are invalid; `index` locates the entry."""
+    """
+    Stored surcharge options are invalid.
 
-    def __init__(self, problem: SurchargeProblem, index: int | None = None) -> None:
-        """Record the problem and the zero-based index of the offending entry."""
+    `index` locates the surcharge, and `effective_date` the scheduled value when
+    the problem concerns one.
+    """
+
+    def __init__(
+        self,
+        problem: SurchargeProblem,
+        index: int | None = None,
+        effective_date: date | None = None,
+    ) -> None:
+        """Record the problem and where it was found."""
         super().__init__(problem.value if index is None else f"{problem.value}@{index}")
         self.problem = problem
         self.index = index
+        self.effective_date = effective_date
 
 
 @dataclass(frozen=True, slots=True)
@@ -187,7 +198,7 @@ def surcharges_from_options(
         try:
             surcharge = _surcharge_from_option(option)
         except SurchargeError as error:
-            raise SurchargeError(error.problem, index) from None
+            raise SurchargeError(error.problem, index, error.effective_date) from None
         if (key := surcharge.name.casefold()) in names:
             raise SurchargeError(SurchargeProblem.DUPLICATE_NAME, index)
         names.add(key)
@@ -249,10 +260,15 @@ def _schedule_from_option(
             raise SurchargeError(SurchargeProblem.MALFORMED)
         effective_date = _to_date(item["effective_date"])
         if effective_date in scheduled_values:
-            raise SurchargeError(SurchargeProblem.DUPLICATE_EFFECTIVE_DATE)
-        scheduled_values[effective_date] = ScheduledValue(
-            effective_date, _checked_value(kind, item["value"])
-        )
+            raise SurchargeError(
+                SurchargeProblem.DUPLICATE_EFFECTIVE_DATE,
+                effective_date=effective_date,
+            )
+        try:
+            value = _checked_value(kind, item["value"])
+        except SurchargeError as error:
+            raise SurchargeError(error.problem, effective_date=effective_date) from None
+        scheduled_values[effective_date] = ScheduledValue(effective_date, value)
     return tuple(scheduled_values[day] for day in sorted(scheduled_values))
 
 

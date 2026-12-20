@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from datetime import datetime, timedelta
 from typing import TYPE_CHECKING, Any
 
@@ -11,9 +12,12 @@ from homeassistant.core import callback
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.selector import (
     BooleanSelector,
+    DateSelector,
     NumberSelector,
     NumberSelectorConfig,
     NumberSelectorMode,
+    ObjectSelector,
+    ObjectSelectorConfig,
     SelectOptionDict,
     SelectSelector,
     SelectSelectorConfig,
@@ -22,6 +26,7 @@ from homeassistant.helpers.selector import (
     TextSelectorConfig,
     TextSelectorType,
 )
+from homeassistant.helpers.translation import async_get_translations
 
 from .const import (
     CONF_DATA_SOURCES,
@@ -31,7 +36,7 @@ from .const import (
     DOMAIN,
 )
 from .data import entry_source_priority, entry_surcharges, store_prefetched
-from .preview import async_setup_preview, form_errors
+from .preview import async_setup_preview
 from .price_client import EntsoePriceClient
 from .price_models import DE_LU, PriceSchedule
 from .price_source import (
@@ -46,10 +51,12 @@ from .price_source import (
     PriceSourceError,
 )
 from .tariff import (
+    MAX_SCHEDULED_VALUES,
     MAX_SURCHARGES,
     Surcharge,
     SurchargeError,
     SurchargeKind,
+    SurchargeProblem,
     entered_value,
     stored_value,
     surcharges_from_options,
@@ -58,6 +65,7 @@ from .tariff import (
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
+    from decimal import Decimal
 
     from homeassistant.core import HomeAssistant
 
@@ -243,10 +251,7 @@ class ElectricityPricesOptionsFlow(config_entries.OptionsFlowWithReload):
     """Manage the data sources and surcharges of an entry."""
 
     def __init__(self) -> None:
-        """Remember which surcharge a form adds or edits, and pending changes."""
-        self._kind = SurchargeKind.FIXED
-        self._index: int | None = None
-        self._removal_indexes: list[int] = []
+        """Remember the data sources chosen while the flow runs."""
         self._selection: list[DataSource] = []
 
     def _surcharges(self) -> tuple[Surcharge, ...]:
@@ -272,9 +277,7 @@ class ElectricityPricesOptionsFlow(config_entries.OptionsFlowWithReload):
         menu = ["data_sources"]
         if len(entry_source_priority(self.config_entry)) > 1:
             menu.append("source_priority")
-        menu.append("add_surcharge")
-        if self._surcharges():
-            menu += ["edit_surcharge", "remove_surcharge", "reorder_surcharges"]
+        menu.append("surcharges")
         return self.async_show_menu(step_id="init", menu_options=menu)
 
     def _save_sources(
@@ -443,241 +446,293 @@ class ElectricityPricesOptionsFlow(config_entries.OptionsFlowWithReload):
             ),
         )
 
-    async def async_step_add_surcharge(
+    async def async_step_surcharges(
         self, user_input: dict | None = None
     ) -> config_entries.ConfigFlowResult:
-        """Ask which kind of surcharge to add, then show that kind's form."""
-        if len(self._surcharges()) >= MAX_SURCHARGES:
-            return self.async_abort(reason="too_many_surcharges")
-        if user_input is None:
-            return self.async_show_form(
-                step_id="add_surcharge",
-                data_schema=vol.Schema(
-                    {
-                        vol.Required("kind", default=SurchargeKind.FIXED): (
-                            SelectSelector(
-                                SelectSelectorConfig(
-                                    options=[kind.value for kind in SurchargeKind],
-                                    translation_key="surcharge_kind",
-                                )
-                            )
-                        )
-                    }
-                ),
-            )
-        self._index = None
-        return await self._async_step_for_kind(SurchargeKind(user_input["kind"]))
+        """
+        Edit all surcharges in one list and store them with one Submit.
 
-    async def async_step_edit_surcharge(
-        self, user_input: dict | None = None
-    ) -> config_entries.ConfigFlowResult:
-        """Pick the surcharge to edit; its kind stays as it is."""
-        surcharges = self._surcharges()
-        if user_input is None:
-            return self.async_show_form(
-                step_id="edit_surcharge",
-                data_schema=vol.Schema(
-                    {vol.Required("surcharge"): _surcharge_selector(surcharges)}
-                ),
-            )
-        self._index = int(user_input["surcharge"])
-        return await self._async_step_for_kind(surcharges[self._index].kind)
-
-    async def _async_step_for_kind(
-        self, kind: SurchargeKind
-    ) -> config_entries.ConfigFlowResult:
-        self._kind = kind
-        if kind is SurchargeKind.FIXED:
-            return await self.async_step_surcharge_fixed()
-        if kind is SurchargeKind.PERCENT_OF_DAY_AHEAD:
-            return await self.async_step_surcharge_percent_of_day_ahead()
-        return await self.async_step_surcharge_percent_of_subtotal()
-
-    async def async_step_surcharge_fixed(
-        self, user_input: dict | None = None
-    ) -> config_entries.ConfigFlowResult:
-        """Add or edit a fixed amount in ct/kWh."""
-        return await self._async_surcharge_form("surcharge_fixed", user_input)
-
-    async def async_step_surcharge_percent_of_day_ahead(
-        self, user_input: dict | None = None
-    ) -> config_entries.ConfigFlowResult:
-        """Add or edit a percentage of the day-ahead price."""
-        return await self._async_surcharge_form(
-            "surcharge_percent_of_day_ahead", user_input
-        )
-
-    async def async_step_surcharge_percent_of_subtotal(
-        self, user_input: dict | None = None
-    ) -> config_entries.ConfigFlowResult:
-        """Add or edit a percentage of the subtotal, such as VAT."""
-        return await self._async_surcharge_form(
-            "surcharge_percent_of_subtotal", user_input
-        )
-
-    async def _async_surcharge_form(
-        self, step_id: str, user_input: dict | None
-    ) -> config_entries.ConfigFlowResult:
-        surcharges = self._surcharges()
+        Rows are edited in the frontend's dialogs, so a problem can only be shown
+        for the whole list, and its message names the surcharge.
+        """
         errors: dict[str, str] = {}
+        placeholders: dict[str, str] = {}
         if user_input is not None:
             try:
                 return self._save(self.surcharges_with(user_input))
             except SurchargeError as error:
-                errors = form_errors(error)
-            current = user_input
-        elif self._index is not None:
-            current = _entered_values(surcharges[self._index])
-        else:
-            current = {}
-
-        fields: dict[Any, Any] = {
-            vol.Required("name", default=current.get("name", "")): TextSelector(),
-            vol.Required("value", default=current.get("value", vol.UNDEFINED)): (
-                NumberSelector(
-                    NumberSelectorConfig(
-                        mode=NumberSelectorMode.BOX,
-                        step="any",
-                        unit_of_measurement=(
-                            "ct/kWh" if self._kind is SurchargeKind.FIXED else "%"
-                        ),
-                    )
+                errors = {CONF_SURCHARGES: _error_key(error)}
+                placeholders = _error_placeholders(
+                    error, user_input.get(CONF_SURCHARGES)
                 )
-            ),
-        }
-        if self._kind is SurchargeKind.PERCENT_OF_DAY_AHEAD:
-            fields[vol.Optional("absolute", default=current.get("absolute", False))] = (
-                BooleanSelector()
-            )
+        texts = await _async_row_texts(self.hass)
+        stored = self._surcharges()
+        default = (
+            user_input[CONF_SURCHARGES]
+            if user_input is not None
+            else [_row(surcharge) for surcharge in stored]
+        )
         return self.async_show_form(
-            step_id=step_id,
-            data_schema=vol.Schema(fields),
+            step_id="surcharges",
+            data_schema=vol.Schema(
+                {
+                    vol.Required(CONF_SURCHARGES, default=default): ObjectSelector(
+                        _row_selector_config(texts)
+                    )
+                }
+            ),
             errors=errors,
+            description_placeholders={
+                **placeholders,
+                "surcharges": _summary(stored, texts),
+                "max_surcharges": str(MAX_SURCHARGES),
+                "max_scheduled_values": str(MAX_SCHEDULED_VALUES),
+            },
             preview=DOMAIN,
         )
 
     @staticmethod
     async def async_setup_preview(hass: HomeAssistant) -> None:
-        """Register the websocket command behind the forms' preview."""
+        """Register the websocket command behind the form's preview."""
         async_setup_preview(hass)
 
     def surcharges_with(self, user_input: dict) -> tuple[Surcharge, ...]:
         """
-        Return the surcharges as they would be with this form input applied.
+        Return the surcharges of the form's list, entered in ct/kWh and %.
 
-        The input replaces the surcharge being edited, or comes last when adding.
-        Invalid input raises a `SurchargeError`.
+        Invalid input raises a `SurchargeError` with the position of the row.
         """
-        options = surcharges_to_options(self._surcharges())
-        new = {
-            "name": user_input.get("name", ""),
-            "kind": self._kind.value,
-            "value": f"{stored_value(user_input['value']).normalize():f}",
-            "absolute": bool(user_input.get("absolute", False)),
-        }
-        if self._index is None:
-            options.append(new)
-        else:
-            # This form cannot edit scheduled values, so the surcharge keeps them.
-            if "schedule" in options[self._index]:
-                new["schedule"] = options[self._index]["schedule"]
-            options[self._index] = new
-        return surcharges_from_options(options)
-
-    async def async_step_remove_surcharge(
-        self, user_input: dict | None = None
-    ) -> config_entries.ConfigFlowResult:
-        """Pick the surcharges to remove."""
-        surcharges = self._surcharges()
-        errors: dict[str, str] = {}
-        if user_input is not None:
-            if user_input["surcharges"]:
-                self._removal_indexes = sorted(
-                    int(index) for index in user_input["surcharges"]
-                )
-                return await self.async_step_confirm_remove()
-            errors["surcharges"] = "nothing_selected"
-        return self.async_show_form(
-            step_id="remove_surcharge",
-            data_schema=vol.Schema(
-                {
-                    vol.Required("surcharges", default=[]): _surcharge_selector(
-                        surcharges, multiple=True
-                    )
-                }
-            ),
-            errors=errors,
-        )
-
-    async def async_step_confirm_remove(
-        self, user_input: dict | None = None
-    ) -> config_entries.ConfigFlowResult:
-        """Remove the picked surcharges once the operator confirms."""
-        surcharges = self._surcharges()
-        if user_input is not None:
-            return self._save(
-                [
-                    surcharge
-                    for index, surcharge in enumerate(surcharges)
-                    if index not in self._removal_indexes
-                ]
-            )
-        names = ", ".join(surcharges[index].name for index in self._removal_indexes)
-        return self.async_show_form(
-            step_id="confirm_remove",
-            data_schema=vol.Schema({}),
-            description_placeholders={"names": names},
-        )
-
-    async def async_step_reorder_surcharges(
-        self, user_input: dict | None = None
-    ) -> config_entries.ConfigFlowResult:
-        """Move one surcharge to a new position."""
-        surcharges = list(self._surcharges())
-        if user_input is not None:
-            moved = surcharges.pop(int(user_input["surcharge"]))
-            surcharges.insert(int(user_input["position"]) - 1, moved)
-            return self._save(surcharges)
-        return self.async_show_form(
-            step_id="reorder_surcharges",
-            data_schema=vol.Schema(
-                {
-                    vol.Required("surcharge"): _surcharge_selector(tuple(surcharges)),
-                    vol.Required("position", default=1): NumberSelector(
-                        NumberSelectorConfig(
-                            mode=NumberSelectorMode.BOX,
-                            min=1,
-                            max=len(surcharges),
-                            step=1,
-                        )
-                    ),
-                }
-            ),
+        rows = user_input.get(CONF_SURCHARGES) or []
+        if not isinstance(rows, list):
+            raise SurchargeError(SurchargeProblem.MALFORMED)
+        return surcharges_from_options(
+            [_option(index, row) for index, row in enumerate(rows)]
         )
 
 
-def _surcharge_selector(
-    surcharges: Sequence[Surcharge], *, multiple: bool = False
-) -> SelectSelector:
-    """List surcharges by position and name; the value is the zero-based index."""
-    return SelectSelector(
-        SelectSelectorConfig(
-            options=[
-                SelectOptionDict(
-                    value=str(index), label=f"{index + 1}. {surcharge.name}"
-                )
-                for index, surcharge in enumerate(surcharges)
-            ],
-            multiple=multiple,
-            mode=SelectSelectorMode.DROPDOWN,
-        )
-    )
+def _option(index: int, row: object) -> dict[str, Any]:
+    """Convert a form row to its stored option, converting entered values."""
+    scheduled = row.get("schedule") or [] if isinstance(row, dict) else None
+    if (
+        not isinstance(row, dict)
+        or not isinstance(scheduled, list)
+        or not all(isinstance(item, dict) for item in scheduled)
+    ):
+        raise SurchargeError(SurchargeProblem.MALFORMED, index)
+    option: dict[str, Any] = {
+        "name": row.get("name", ""),
+        "kind": row.get("kind"),
+        "value": _stored_text(row.get("value")),
+        "absolute": bool(row.get("absolute", False)),
+    }
+    if scheduled:
+        option["schedule"] = [
+            {
+                "effective_date": item.get("effective_date"),
+                "value": _stored_text(item.get("value")),
+            }
+            for item in scheduled
+        ]
+    return option
 
 
-def _entered_values(surcharge: Surcharge) -> dict[str, Any]:
-    """Return a surcharge as the form shows it: ct/kWh or %."""
-    return {
+def _stored_text(entered: object) -> object:
+    """
+    Convert an entered number to its exact stored decimal text.
+
+    Anything that is not a finite number is passed on, so that the validation
+    of the stored options rejects it with the surcharge it belongs to.
+    """
+    try:
+        return f"{stored_value(entered).normalize():f}"
+    except SurchargeError:
+        return entered
+
+
+def _row(surcharge: Surcharge) -> dict[str, Any]:
+    """Return a surcharge as a form row: ct/kWh or %."""
+    row: dict[str, Any] = {
         "name": surcharge.name,
-        "value": float(entered_value(surcharge.value)),
+        "kind": surcharge.kind.value,
+        "value": _entered_number(surcharge.value),
         "absolute": surcharge.absolute,
+    }
+    if surcharge.schedule:
+        row["schedule"] = [
+            {
+                "effective_date": scheduled.effective_date.isoformat(),
+                "value": _entered_number(scheduled.value),
+            }
+            for scheduled in surcharge.schedule
+        ]
+    return row
+
+
+def _entered_number(stored: Decimal) -> float:
+    return float(entered_value(stored))
+
+
+def _entered_text(stored: Decimal) -> str:
+    return f"{entered_value(stored).normalize():f}"
+
+
+async def _async_row_texts(hass: HomeAssistant) -> dict[str, str]:
+    """
+    Return the labels of the list's rows and the summary's phrases.
+
+    Frontends do not translate fields inside rows, so they are static strings in
+    the system language: German, or English for every other language.
+    """
+    language = "de" if hass.config.language.split("-")[0].lower() == "de" else "en"
+    texts: dict[str, str] = {}
+    for category, prefix, name in (
+        ("options", f"component.{DOMAIN}.options.step.surcharges.data.", "{}"),
+        ("selector", f"component.{DOMAIN}.selector.surcharge_kind.options.", "kind_{}"),
+    ):
+        translations = await async_get_translations(hass, language, category, [DOMAIN])
+        texts |= {
+            name.format(key.removeprefix(prefix)): text
+            for key, text in translations.items()
+            if key.startswith(prefix)
+        }
+    return texts
+
+
+def _row_selector_config(texts: dict[str, str]) -> ObjectSelectorConfig:
+    """Describe a surcharge row, with its scheduled values nested inside."""
+    return {
+        "multiple": True,
+        "label_field": "name",
+        "fields": {
+            "name": {
+                "selector": TextSelector(),
+                "required": True,
+                "label": texts.get("row_name", "Name"),
+            },
+            "kind": {
+                "selector": SelectSelector(
+                    SelectSelectorConfig(
+                        options=[
+                            SelectOptionDict(
+                                value=kind.value,
+                                label=texts.get(f"kind_{kind.value}", kind.value),
+                            )
+                            for kind in SurchargeKind
+                        ],
+                        mode=SelectSelectorMode.DROPDOWN,
+                    )
+                ),
+                "required": True,
+                "default": SurchargeKind.FIXED.value,
+                "label": texts.get("row_kind", "Kind"),
+            },
+            "value": {
+                "selector": _value_selector(),
+                "required": True,
+                "label": texts.get("row_value", "Value"),
+            },
+            "absolute": {
+                "selector": BooleanSelector(),
+                "default": False,
+                "label": texts.get("row_absolute", "Absolute"),
+            },
+            "schedule": {
+                "selector": ObjectSelector(
+                    {
+                        "multiple": True,
+                        "label_field": "effective_date",
+                        "description_field": "value",
+                        "fields": {
+                            "effective_date": {
+                                "selector": DateSelector(),
+                                "required": True,
+                                "label": texts.get(
+                                    "row_effective_date", "Effective date"
+                                ),
+                            },
+                            "value": {
+                                "selector": _value_selector(),
+                                "required": True,
+                                "label": texts.get("row_value", "Value"),
+                            },
+                        },
+                    }
+                ),
+                "label": texts.get("row_schedule", "Scheduled values"),
+            },
+        },
+    }
+
+
+def _value_selector() -> NumberSelector:
+    return NumberSelector(NumberSelectorConfig(mode=NumberSelectorMode.BOX, step="any"))
+
+
+def _summary(surcharges: Sequence[Surcharge], texts: dict[str, str]) -> str:
+    """List every surcharge with its kind, value and value timeline."""
+    if not surcharges:
+        return texts.get("summary_none", "No surcharges.")
+    lines = []
+    for position, surcharge in enumerate(surcharges, start=1):
+        line = texts.get(
+            f"summary_{surcharge.kind.value}", "{position}. {name}: {value}"
+        ).format(
+            position=position,
+            name=_escape_markdown(surcharge.name),
+            value=_entered_text(surcharge.value),
+        )
+        lines.append(
+            line
+            + "".join(
+                texts.get("summary_from", " → from {date}: {value}").format(
+                    date=scheduled.effective_date.isoformat(),
+                    value=_entered_text(scheduled.value),
+                )
+                for scheduled in surcharge.schedule
+            )
+        )
+    return "\n".join(lines)
+
+
+def _escape_markdown(text: str) -> str:
+    """Show a name literally in a Markdown description."""
+    return re.sub(r"([\\`*_{}\[\]<>#|~])", r"\\\1", text)
+
+
+_ERROR_KEYS = {
+    SurchargeProblem.EMPTY_NAME: "empty_name",
+    SurchargeProblem.DUPLICATE_NAME: "duplicate_name",
+    SurchargeProblem.INVALID_VALUE: "invalid_value",
+    SurchargeProblem.PERCENTAGE_OUT_OF_RANGE: "percentage_out_of_range",
+    SurchargeProblem.TOO_MANY: "too_many_surcharges",
+    SurchargeProblem.MALFORMED: "malformed",
+    SurchargeProblem.TOO_MANY_SCHEDULED_VALUES: "too_many_scheduled_values",
+    SurchargeProblem.DUPLICATE_EFFECTIVE_DATE: "duplicate_effective_date",
+    SurchargeProblem.INVALID_EFFECTIVE_DATE: "invalid_effective_date",
+}
+_SCHEDULED_ERROR_KEYS = {
+    SurchargeProblem.INVALID_VALUE: "invalid_scheduled_value",
+    SurchargeProblem.PERCENTAGE_OUT_OF_RANGE: "scheduled_percentage_out_of_range",
+}
+
+
+def _error_key(error: SurchargeError) -> str:
+    """Name the translated message; scheduled values have their own wording."""
+    if error.effective_date is not None and error.problem in _SCHEDULED_ERROR_KEYS:
+        return _SCHEDULED_ERROR_KEYS[error.problem]
+    return _ERROR_KEYS[error.problem]
+
+
+def _error_placeholders(error: SurchargeError, rows: object) -> dict[str, str]:
+    """Name the surcharge, and the date where the problem has one."""
+    position = "" if error.index is None else str(error.index + 1)
+    name = ""
+    if error.index is not None and isinstance(rows, list) and error.index < len(rows):
+        name = str(rows[error.index].get("name", "")).strip()
+    return {
+        "name": name or f"#{position}",
+        "position": position,
+        "date": ""
+        if error.effective_date is None
+        else error.effective_date.isoformat(),
     }

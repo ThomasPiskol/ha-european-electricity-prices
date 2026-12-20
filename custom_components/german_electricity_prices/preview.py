@@ -1,4 +1,4 @@
-"""Live preview of the dynamic tariff while a surcharge is added or edited."""
+"""Live preview of the dynamic tariff while the surcharge list is edited."""
 
 from __future__ import annotations
 
@@ -12,7 +12,7 @@ from homeassistant.util import dt as dt_util
 
 from .const import DOMAIN
 from .price_stats import breakdown_data, current_interval
-from .tariff import SurchargeError, SurchargeProblem
+from .tariff import SurchargeError
 
 if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant
@@ -25,18 +25,6 @@ NO_CURRENT_PRICE = "No current price is known yet."
 def async_setup_preview(hass: HomeAssistant) -> None:
     """Register the websocket command that the generic flow preview calls."""
     websocket_api.async_register_command(hass, ws_start_preview)
-
-
-def form_errors(error: SurchargeError) -> dict[str, str]:
-    """Place a validation problem on the form field it belongs to."""
-    if error.problem in (SurchargeProblem.EMPTY_NAME, SurchargeProblem.DUPLICATE_NAME):
-        return {"name": error.problem.value}
-    if error.problem in (
-        SurchargeProblem.INVALID_VALUE,
-        SurchargeProblem.PERCENTAGE_OUT_OF_RANGE,
-    ):
-        return {"value": error.problem.value}
-    return {"base": "invalid_surcharges"}
 
 
 @websocket_api.websocket_command(
@@ -53,7 +41,7 @@ async def ws_start_preview(
     connection: websocket_api.ActiveConnection,
     msg: dict[str, Any],
 ) -> None:
-    """Preview the current interval's tariff with the surcharge being entered."""
+    """Preview the current interval's tariff with the unsaved surcharge list."""
     flow: ElectricityPricesOptionsFlow | None = (
         hass.config_entries.options._progress.get(  # noqa: SLF001
             msg["flow_id"]
@@ -63,20 +51,20 @@ async def ws_start_preview(
         connection.send_error(msg["id"], "not_found", "Flow not found")
         return
 
-    user_input = msg["user_input"]
-    if user_input.get("value") in (None, ""):
-        # Nothing to calculate until the operator has typed a value.
-        _accept(connection, msg)
-        return
     try:
-        surcharges = flow.surcharges_with(user_input)
-    except SurchargeError as error:
+        surcharges = flow.surcharges_with(msg["user_input"])
+    except SurchargeError:
+        # The frontend would show placeholders of the form's last description,
+        # so the message names no surcharge; Submit says which one it is.
         connection.send_message(
             {
                 "id": msg["id"],
                 "type": websocket_api.TYPE_RESULT,
                 "success": False,
-                "error": {"code": "invalid_user_input", "message": form_errors(error)},
+                "error": {
+                    "code": "invalid_user_input",
+                    "message": {"base": "invalid_list"},
+                },
             }
         )
         return
