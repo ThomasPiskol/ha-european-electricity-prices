@@ -112,6 +112,7 @@
             "too_many_scheduled_values": "{name}: Es kann höchstens {max_scheduled_values} geplante Werte geben.",
             "duplicate_effective_date": "{name}: Zwei geplante Werte haben das Gültigkeitsdatum {date}.",
             "invalid_effective_date": "{name}: Gib für jeden geplanten Wert ein gültiges Gültigkeitsdatum ein.",
+            "kind_changed_with_schedule": "{name}: Die Art kann sich nicht ändern, solange der Aufschlag geplante Werte hat. Entferne sie zuerst.",
             "invalid_scheduled_value": "{name}: Gib eine endliche Zahl als geplanten Wert ab {date} ein.",
             "scheduled_percentage_out_of_range": "{name}: Der geplante Wert ab {date} muss zwischen -100 % und 1000 % liegen.",
             "invalid_list": "Die Liste ist noch nicht gültig. Sende sie ab, um zu sehen, was zu korrigieren ist."

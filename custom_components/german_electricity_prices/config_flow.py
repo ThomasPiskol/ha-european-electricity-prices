@@ -57,6 +57,7 @@ from .tariff import (
     SurchargeError,
     SurchargeKind,
     SurchargeProblem,
+    check_kind_changes,
     entered_value,
     stored_value,
     surcharges_from_options,
@@ -505,9 +506,11 @@ class ElectricityPricesOptionsFlow(config_entries.OptionsFlowWithReload):
         rows = user_input.get(CONF_SURCHARGES) or []
         if not isinstance(rows, list):
             raise SurchargeError(SurchargeProblem.MALFORMED)
-        return surcharges_from_options(
+        surcharges = surcharges_from_options(
             [_option(index, row) for index, row in enumerate(rows)]
         )
+        check_kind_changes(self._surcharges(), surcharges)
+        return surcharges
 
 
 def _option(index: int, row: object) -> dict[str, Any]:
@@ -709,6 +712,7 @@ _ERROR_KEYS = {
     SurchargeProblem.TOO_MANY_SCHEDULED_VALUES: "too_many_scheduled_values",
     SurchargeProblem.DUPLICATE_EFFECTIVE_DATE: "duplicate_effective_date",
     SurchargeProblem.INVALID_EFFECTIVE_DATE: "invalid_effective_date",
+    SurchargeProblem.KIND_CHANGED_WITH_SCHEDULE: "kind_changed_with_schedule",
 }
 _SCHEDULED_ERROR_KEYS = {
     SurchargeProblem.INVALID_VALUE: "invalid_scheduled_value",

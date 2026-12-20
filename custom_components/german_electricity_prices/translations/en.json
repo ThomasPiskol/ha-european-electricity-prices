@@ -112,6 +112,7 @@
             "too_many_scheduled_values": "{name}: there can be at most {max_scheduled_values} scheduled values.",
             "duplicate_effective_date": "{name}: two scheduled values have the effective date {date}.",
             "invalid_effective_date": "{name}: enter a valid effective date for each scheduled value.",
+            "kind_changed_with_schedule": "{name}: the kind cannot change while it has scheduled values. Remove them first.",
             "invalid_scheduled_value": "{name}: enter a finite number as the scheduled value from {date}.",
             "scheduled_percentage_out_of_range": "{name}: the scheduled value from {date} must be between -100 % and 1000 %.",
             "invalid_list": "The list is not valid yet. Submit it to see what to fix."

@@ -44,6 +44,7 @@ class SurchargeProblem(StrEnum):
     TOO_MANY = "too_many"
     DUPLICATE_EFFECTIVE_DATE = "duplicate_effective_date"
     INVALID_EFFECTIVE_DATE = "invalid_effective_date"
+    KIND_CHANGED_WITH_SCHEDULE = "kind_changed_with_schedule"
     TOO_MANY_SCHEDULED_VALUES = "too_many_scheduled_values"
     MALFORMED = "malformed"
 
@@ -157,6 +158,23 @@ def stored_value(entered: Decimal | float | str) -> Decimal:
 def entered_value(stored: Decimal) -> Decimal:
     """Convert EUR/kWh to ct/kWh, or a fraction to %, exactly."""
     return _EXACT.scaleb(stored, -_PERCENT_SCALE)
+
+
+def check_kind_changes(
+    stored: Sequence[Surcharge], submitted: Sequence[Surcharge]
+) -> None:
+    """
+    Reject a changed kind while the submitted surcharge has scheduled values.
+
+    A surcharge is identified by its name, ignoring case, because it has no other
+    stable identity. A renamed surcharge therefore counts as a new one, and one
+    deleted and recreated under the same name counts as the same one.
+    """
+    kinds = {surcharge.name.casefold(): surcharge.kind for surcharge in stored}
+    for index, surcharge in enumerate(submitted):
+        previous = kinds.get(surcharge.name.casefold())
+        if surcharge.schedule and previous not in (None, surcharge.kind):
+            raise SurchargeError(SurchargeProblem.KIND_CHANGED_WITH_SCHEDULE, index)
 
 
 def surcharges_to_options(surcharges: Sequence[Surcharge]) -> list[dict[str, Any]]:

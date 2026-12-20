@@ -827,6 +827,202 @@ async def test_every_error_has_a_message_that_takes_the_placeholders(
     assert message == "network: another surcharge already has this name."
 
 
+def english_message(result: dict[str, Any]) -> str:
+    """Fill the English message of a form's error with its placeholders."""
+    english = json.loads(
+        (Path(__file__).parent.parent / PACKAGE.replace(".", "/") / "translations")
+        .joinpath("en.json")
+        .read_text(encoding="utf-8")
+    )["options"]["error"]
+    return english[result["errors"]["surcharges"]].format(
+        **result["description_placeholders"]
+    )
+
+
+def scheduled(row: dict[str, Any], *values: tuple[str, Any]) -> dict[str, Any]:
+    """Return the row with scheduled values (effective date, value)."""
+    return {
+        **row,
+        "schedule": [{"effective_date": day, "value": value} for day, value in values],
+    }
+
+
+VAT_SCHEDULED_RANGE = (
+    "VAT: the scheduled value from 2027-01-01 must be between -100 % and 1000 %."
+)
+
+
+@pytest.mark.parametrize(
+    ("rows", "message"),
+    [
+        (
+            [
+                scheduled(
+                    NETWORK_ROW,
+                    ("2027-01-01", 10),
+                    ("2027-07-01", 11),
+                    ("2027-01-01", 12),
+                )
+            ],
+            "Network: two scheduled values have the effective date 2027-01-01.",
+        ),
+        (
+            [
+                NETWORK_ROW,
+                scheduled(
+                    {**NETWORK_ROW, "name": "Levies"},
+                    *((f"2027-01-{day:02d}", 1) for day in range(1, 12)),
+                ),
+            ],
+            "Levies: there can be at most 10 scheduled values.",
+        ),
+        (
+            [scheduled(NETWORK_ROW, ("2027-01-01", 10), ("2027-02-01", float("inf")))],
+            "Network: enter a finite number as the scheduled value from 2027-02-01.",
+        ),
+        (
+            [scheduled(VAT_ROW, ("2027-01-01", 1000.5))],
+            VAT_SCHEDULED_RANGE,
+        ),
+        (
+            [scheduled(VAT_ROW, ("2027-01-01", -101))],
+            VAT_SCHEDULED_RANGE,
+        ),
+    ],
+)
+async def test_each_scheduled_value_problem_is_worded_with_the_surcharge(
+    hass: HomeAssistant,
+    no_requests: AsyncMock,  # noqa: ARG001
+    rows: list[dict[str, Any]],
+    message: str,
+) -> None:
+    """Nothing is saved, the list stays, and the message names the surcharge."""
+    entry = surcharge_entry(hass, NETWORK)
+    result = await open_options_step(hass, entry, "surcharges")
+
+    result = await configure(hass, result, {"surcharges": rows})
+
+    assert result["type"] is FlowResultType.FORM
+    assert english_message(result) == message
+    assert defaults_of(result) == {"surcharges": rows}
+    assert entry.options == {"surcharges": [NETWORK]}
+
+
+async def test_ten_scheduled_values_are_accepted(
+    hass: HomeAssistant,
+    no_requests: AsyncMock,  # noqa: ARG001
+) -> None:
+    """The limit is more than ten."""
+    entry = surcharge_entry(hass)
+    result = await open_options_step(hass, entry, "surcharges")
+    row = scheduled(NETWORK_ROW, *((f"2027-01-{day:02d}", day) for day in range(1, 11)))
+
+    result = await configure(hass, result, {"surcharges": [row]})
+
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert len(entry.options["surcharges"][0]["schedule"]) == 10
+
+
+KIND_CHANGE = (
+    "Network: the kind cannot change while it has scheduled values. Remove them first."
+)
+
+
+@pytest.mark.parametrize(
+    "rows",
+    [
+        # The kind changes while the surcharge has scheduled values.
+        [scheduled({**VAT_ROW, "name": "Network"}, ("2027-01-01", 7))],
+        # The name matches ignoring case.
+        [scheduled({**VAT_ROW, "name": "NETWORK"}, ("2027-01-01", 7))],
+        # Deleting and recreating it in one Submit is a kind change as well.
+        [
+            VAT_ROW,
+            scheduled({**VAT_ROW, "name": "network"}, ("2027-01-01", 7)),
+        ],
+    ],
+)
+async def test_the_kind_cannot_change_while_the_surcharge_has_scheduled_values(
+    hass: HomeAssistant,
+    no_requests: AsyncMock,  # noqa: ARG001
+    rows: list[dict[str, Any]],
+) -> None:
+    """Its values would silently change meaning between ct/kWh and %."""
+    stored = {**NETWORK, "schedule": [{"effective_date": "2027-01-01", "value": "0.1"}]}
+    entry = surcharge_entry(hass, stored)
+    result = await open_options_step(hass, entry, "surcharges")
+
+    result = await configure(hass, result, {"surcharges": rows})
+
+    assert result["type"] is FlowResultType.FORM
+    assert result["errors"] == {"surcharges": "kind_changed_with_schedule"}
+    assert english_message(result).endswith(
+        "the kind cannot change while it has scheduled values. Remove them first."
+    )
+    assert result["description_placeholders"]["name"] == rows[-1]["name"]
+    assert defaults_of(result) == {"surcharges": rows}
+    assert entry.options == {"surcharges": [stored]}
+
+
+async def test_the_kind_change_message_names_the_surcharge(
+    hass: HomeAssistant,
+    no_requests: AsyncMock,  # noqa: ARG001
+) -> None:
+    """The text a person reads, in full."""
+    entry = surcharge_entry(hass, NETWORK)
+    result = await open_options_step(hass, entry, "surcharges")
+
+    result = await configure(
+        hass,
+        result,
+        {"surcharges": [scheduled({**VAT_ROW, "name": "Network"}, ("2027-01-01", 7))]},
+    )
+
+    assert english_message(result) == KIND_CHANGE
+
+
+async def test_the_kind_changes_without_scheduled_values_and_a_renamed_surcharge_is_new(
+    hass: HomeAssistant,
+    no_requests: AsyncMock,  # noqa: ARG001
+) -> None:
+    """Only a surcharge that keeps its name and has scheduled values is held back."""
+    entry = surcharge_entry(hass, NETWORK, MARGIN)
+    result = await open_options_step(hass, entry, "surcharges")
+    renamed = scheduled({**VAT_ROW, "name": "Mehrwertsteuer"}, ("2027-01-01", 7))
+
+    result = await configure(
+        hass,
+        result,
+        {"surcharges": [{**VAT_ROW, "name": "Network"}, renamed]},
+    )
+
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert [(item["name"], item["kind"]) for item in entry.options["surcharges"]] == [
+        ("Network", "percent_of_subtotal"),
+        ("Mehrwertsteuer", "percent_of_subtotal"),
+    ]
+
+
+async def test_a_surcharge_with_scheduled_values_keeps_its_kind_in_the_preview_rule(
+    hass: HomeAssistant,
+    upstream: FakeUpstream,
+    hass_ws_client: WebSocketGenerator,
+) -> None:
+    """The preview refuses the same list, as it cannot be saved."""
+    stored = {**NETWORK, "schedule": [{"effective_date": "2027-01-01", "value": "0.1"}]}
+    entry = await loaded_entry_with_prices(hass, upstream, stored)
+    result = await open_options_step(hass, entry, "surcharges")
+
+    [message] = await preview(
+        hass,
+        hass_ws_client,
+        result,
+        {"surcharges": [scheduled({**VAT_ROW, "name": "Network"}, ("2027-01-01", 7))]},
+    )
+
+    assert message["error"]["message"] == {"base": "invalid_list"}
+
+
 async def test_surcharge_actions_ask_nothing_of_entsoe(
     hass: HomeAssistant,
     upstream: FakeUpstream,
