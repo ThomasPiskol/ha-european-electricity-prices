@@ -20,6 +20,10 @@ end.
   Assistant **2026.10.4**), with `curl`. The first start of a fresh Home
   Assistant may install core requirements; if a start hangs, stop it and start
   it once more.
+- The module URL carries a version (`?v=3.2.0`, the version `scripts/setup`
+  pins). Home Assistant lets browsers cache `/local/` files for 31 days, so a
+  browser that once loaded another apexcharts-card from `localhost:8123` would
+  keep it and fail with "Bad yaxis min/max format".
 - The chart card of Step 3a needs the apexcharts-card module, which the
   devcontainer keeps in `config/www/` (installed by `scripts/setup`), and a
   browser.
@@ -65,7 +69,7 @@ name it.
 ```bash
 rm -rf "$DEMO" && mkdir -p "$DEMO/config"
 ln -s "$REPO/custom_components" "$DEMO/config/custom_components"
-printf 'logger:\n  default: info\n  logs:\n    custom_components.german_electricity_prices: debug\nrecorder:\nhistory:\nlogbook:\nfrontend:\n  extra_module_url:\n    - /local/apexcharts-card.js\n' > "$DEMO/config/configuration.yaml"
+printf 'logger:\n  default: info\n  logs:\n    custom_components.german_electricity_prices: debug\nrecorder:\nhistory:\nlogbook:\nfrontend:\n  extra_module_url:\n    - /local/apexcharts-card.js?v=3.2.0\n' > "$DEMO/config/configuration.yaml"
 mkdir -p "$DEMO/config/www" && cp config/www/apexcharts-card.js "$DEMO/config/www/"
 touch "$DEMO/offline"
 start_hass 8123
