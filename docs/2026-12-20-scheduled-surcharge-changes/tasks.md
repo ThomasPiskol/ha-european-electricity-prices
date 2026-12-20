@@ -88,3 +88,8 @@ dependencies, they also share files:
 - 2026-12-20: user stories approved as a whole set.
 - 2026-12-20: task and verification plan approved as a whole, in sequential
   mode on the epic branch, with kind-change rule (b) and matching by name.
+- 2026-12-20: plan re-approved after a completeness check. T-01 gained the
+  reload on a schedule-only change. T-02 gained placeholders in error
+  messages, an English fallback for other languages, past effective dates,
+  `tests/test_options_sources.py` and a manual check of an error message.
+  The glossary gained **Base value**.

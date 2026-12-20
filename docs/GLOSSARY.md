@@ -24,6 +24,11 @@ exclude VAT. A surcharge keeps its name, kind and position over time; only its
 value can change, through scheduled values.
 _Avoid_: Grid price, fee (unqualified), price line, component, formula
 
+**Base value**:
+The value a surcharge has before the effective date of its first scheduled
+value, and always when it has none.
+_Avoid_: Default value, initial value, current value
+
 **Scheduled value**:
 A value a surcharge takes for every price interval from its effective date
 onwards, until the next scheduled value of that surcharge. Before its first

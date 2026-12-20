@@ -35,7 +35,7 @@ scheduled values, and saves everything with one Submit.
    Values are shown in ct/kWh or %, as entered today.
 3. Field and option labels inside rows are static strings, taken from the
    integration's English or German translations according to the system
-   language.
+   language. Any other system language falls back to English.
 4. The form description lists every stored surcharge in order with its kind,
    value and timeline, in entered units, e.g. "2. Network charges, fixed
    amount: 9.85 ct/kWh → from 2027-01-01: 9.12". With no surcharges, it says so.
@@ -47,11 +47,14 @@ scheduled values, and saves everything with one Submit.
    as today.
 7. Any `SurchargeError` from the submitted list is shown as an error on the
    list field. The message names the surcharge and the problem, saves nothing,
-   and keeps the submitted list in the form.
+   and keeps the submitted list in the form. The translated message takes the
+   surcharge's name, and where relevant the date, as placeholders.
 8. The preview receives the unsaved list and shows the current price under it,
    applying values effective at the current interval's start. It shows a
    validation error instead of a price for an invalid list, and still says
    when no current price is known.
+9. Scheduled values with today's or a past effective date are stored like any
+   other.
 
 ## Verification
 
@@ -63,9 +66,14 @@ Agreed seams: the **options flow API** and the **preview websocket command**.
   - the form's default list, labels in English and German, and description;
   - stored options after Submit, including the conversion of ct/kWh and %,
     sorting, an empty list, and the unchanged round trip;
-  - each error message naming its surcharge.
+  - each error message naming its surcharge;
+  - storing a past effective date;
+  - labels for a language other than English and German.
+- `tests/test_options_sources.py`: its menu assertions follow the new menu.
 - Preview tests for an unsaved list, an invalid list and no current price.
 - `tests/test_translations.py` stays green for the removed and new keys.
+- The report records a manual check, in the running UI, that an error message
+  shows the surcharge's name. The demo's screenshots show it again.
 
 ## Definition of done
 

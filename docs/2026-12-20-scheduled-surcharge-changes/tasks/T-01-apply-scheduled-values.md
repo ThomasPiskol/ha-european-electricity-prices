@@ -40,6 +40,8 @@ this task; scheduled values are set through stored options.
    tomorrow's the scheduled value. This holds in every reported price listed in
    the outcome, including on a daylight-saving transition day.
 6. Options stored before this epic give the same reported prices as before.
+7. Storing options that differ from the loaded ones only in scheduled values
+   reloads the entry, so the change takes effect without a restart.
 
 ## Verification
 
@@ -59,6 +61,9 @@ Agreed seams: the **tariff calculation** and the **entities and service**.
   - the `prices` attribute of the price horizon;
   - the service response.
   Expected values are worked by hand from fixture prices.
+- A lifecycle test (`tests/test_lifecycle.py`): updating the stored options
+  with only a new scheduled value reloads the entry, and the entities report
+  it.
 - The existing suite stays green unchanged, which covers criterion 6.
 
 ## Definition of done
