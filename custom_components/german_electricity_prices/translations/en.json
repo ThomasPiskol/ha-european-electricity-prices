@@ -88,7 +88,7 @@
                     "summary_fixed": "{position}. {name}, fixed amount: {value} ct/kWh",
                     "summary_percent_of_day_ahead": "{position}. {name}, % of day-ahead price: {value} %",
                     "summary_percent_of_subtotal": "{position}. {name}, % of subtotal: {value} %",
-                    "summary_from": " → from {date}: {value}"
+                    "summary_from": "→ from {date}: {value}"
                 },
                 "data_description": {
                     "surcharges": "At most {max_surcharges} surcharges, each with at most {max_scheduled_values} scheduled values. Names must differ, ignoring case."

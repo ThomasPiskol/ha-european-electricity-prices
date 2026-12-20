@@ -685,13 +685,17 @@ def _summary(surcharges: Sequence[Surcharge], texts: dict[str, str]) -> str:
             value=_entered_text(surcharge.value),
         )
         lines.append(
-            line
-            + "".join(
-                texts.get("summary_from", " → from {date}: {value}").format(
-                    date=scheduled.effective_date.isoformat(),
-                    value=_entered_text(scheduled.value),
-                )
-                for scheduled in surcharge.schedule
+            " ".join(
+                [
+                    line,
+                    *(
+                        texts.get("summary_from", "→ from {date}: {value}").format(
+                            date=scheduled.effective_date.isoformat(),
+                            value=_entered_text(scheduled.value),
+                        )
+                        for scheduled in surcharge.schedule
+                    ),
+                ]
             )
         )
     return "\n".join(lines)

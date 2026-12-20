@@ -74,6 +74,12 @@ def test_no_translation_text_is_empty(path: Path) -> None:
     assert [key for key, text in _strings(path).items() if not text.strip()] == []
 
 
+@pytest.mark.parametrize("path", sorted(TRANSLATIONS.glob("*.json")))
+def test_no_translation_text_has_surrounding_spaces(path: Path) -> None:
+    """Hassfest rejects leading and trailing spaces."""
+    assert [key for key, text in _strings(path).items() if text != text.strip()] == []
+
+
 def _is_entity_description(item: object) -> bool:
     """Match by name: Home Assistant's frozen-dataclass shim defeats isinstance."""
     return any(cls.__name__ == "EntityDescription" for cls in type(item).__mro__)
