@@ -10,7 +10,8 @@ flowchart TB
   classDef inflight fill:#f5b942,stroke:#7d4e00,color:#000000,stroke-width:4px
   classDef todo fill:#cf222e,stroke:#82071e,color:#ffffff,stroke-width:2px,stroke-dasharray:6 4
   class T01 done
-  class T02,T03,T04 todo
+  class T02 inflight
+  class T03,T04 todo
 ```
 
 🟢 done · 🔶 in flight · 🟥 not done
@@ -18,7 +19,7 @@ flowchart TB
 | Task | Prerequisites | Merge commit |
 |---|---|---|
 | 🟢 [T-01: Apply scheduled values per price interval](tasks/T-01-apply-scheduled-values.md) | none | `7b7ee35` |
-| 🟥 [T-02: Surcharge list form](tasks/T-02-surcharge-list-form.md) | T-01 | |
+| 🔶 [T-02: Surcharge list form](tasks/T-02-surcharge-list-form.md) | T-01 | |
 | 🟥 [T-03: Kind-change rule and scheduled-value errors](tasks/T-03-kind-change-and-schedule-errors.md) | T-02 | |
 | 🟥 [T-04: README](tasks/T-04-readme.md) | T-03 | |
 
