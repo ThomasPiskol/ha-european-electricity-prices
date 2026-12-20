@@ -83,6 +83,15 @@ the version Home Assistant 2026.10.4 requires. The tests do not need it; it lets
 a disposable Home Assistant serve its dashboard for the demos. Update it together
 with Home Assistant.
 
+`scripts/setup` also downloads the
+[apexcharts-card](https://github.com/RomRider/apexcharts-card) release pinned in
+that script (version and SHA-256) to `config/www/`, and `config/configuration.yaml`
+loads it through `frontend: extra_module_url`, so the example chart renders in
+the development instance without HACS or a YAML-mode dashboard. Renovate proposes
+new versions; update the checksum in the same pull request
+(`sha256sum apexcharts-card.js` of the release asset). If the download fails,
+setup warns and continues, because the tests do not need the card.
+
 Run the smallest relevant selector:
 
 ```bash
