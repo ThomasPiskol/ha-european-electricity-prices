@@ -1,6 +1,6 @@
 # T-01: Apply scheduled values per price interval
 
-Status: open
+Status: claimed
 
 - **ID:** T-01
 - **Stories:** [US-01](../user-stories.md#us-01-the-tariff-switches-on-the-effective-date),
